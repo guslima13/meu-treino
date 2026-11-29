@@ -9357,7 +9357,7 @@ function renderWeeklyEvolution(){
     let paths='';for(let i=1;i<chartWeeks.length;i++){const a=chartWeeks[i-1],b=chartWeeks[i];if(a.average!==null&&b.average!==null)paths+=`<line class="trend${b.current?' current-trend':''}" x1="${x(i-1)}" y1="${y(a.average)}" x2="${x(i)}" y2="${y(b.average)}"/>`;}
     const dots=available.map(w=>`<circle class="dot${w.current?' current-dot':''}" cx="${x(w.i)}" cy="${y(w.average)}" r="5"><title>${w.current?'Semana atual':'Semana '+(4-w.i)}: ${esc(weeklyFmtAvg(w.average,aerobic))}</title></circle><text x="${x(w.i)}" y="${y(w.average)-13}" text-anchor="middle">${esc(weeklyFmtAvg(w.average,aerobic))}</text>`).join('');
     const labels=chartWeeks.map((w,i)=>`<text x="${x(i)}" y="${height-19}" text-anchor="middle" class="${w.current?'current-label':''}">${w.current?'Atual':'Sem. '+(4-i)}</text>`).join('');
-    return `<div class="weekly-chart-wrap"><svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Média de ${aerobic?'tempos':'cargas'} por semana, da mais antiga à mais recente, com lacunas nas semanas sem dados">${grid}${paths}${dots}${labels}</svg><p class="weekly-chart-legend">${weeks.map((w,i)=>`${w.current?'Atual':'Sem. '+i}: ${esc(w.label)} — ${w.current&&!w.finished&&w.planned.length>0&&w.average===null?weeklyMissingIcon(true):esc(weeklyFmtAvg(w.average,aerobic))}`).join('<br>')}</p><p class="weekly-week-status">Semanas sem ${aerobic?'tempos registrados':'cargas concluídas'} não recebem ponto no gráfico. A linha não atravessa períodos sem registros.</p></div>`;
+    return `<div class="weekly-chart-wrap"><svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Média de ${aerobic?'tempos':'cargas'} por semana, da mais antiga à mais recente, com lacunas nas semanas sem dados">${grid}${paths}${dots}${labels}</svg><p class="weekly-chart-legend">${weeks.map((w,i)=>`${w.current?'Atual':'Sem. '+i}: ${esc(w.label)} — ${w.average===null?weeklyMissingIcon(w.current&&!w.finished&&w.planned.length>0):esc(weeklyFmtAvg(w.average,aerobic))}`).join('<br>')}</p><p class="weekly-week-status">Semanas sem ${aerobic?'tempos registrados':'cargas concluídas'} não recebem ponto no gráfico. A linha não atravessa períodos sem registros.</p></div>`;
   }
   }
   const target=document.getElementById('weeklyEvolutionContent');
@@ -11235,7 +11235,8 @@ window.addEventListener('storage',event=>{if(event.key!==null&&!['smartWorkoutDa
 .weekly-series .weekly-series-value{font-size:12px;min-width:0;overflow-wrap:anywhere;}
 .weekly-series .weekly-series-status{width:20px;height:20px;flex:0 0 20px;color:#a0aaa3;}
 .weekly-series .weekly-series-status.not-done{color:#cf7474;}
-.weekly-chart-wrap .weekly-chart-legend .weekly-series-status{display:inline-block;width:20px;height:20px;vertical-align:middle;color:#a0aaa3;}
+.weekly-chart-wrap .weekly-chart-legend .weekly-series-status{display:inline-block;width:18px;height:18px;vertical-align:middle;color:#a0aaa3;}
+.weekly-chart-wrap .weekly-chart-legend .weekly-series-status.not-done{color:#cf7474;}
 .weekly-series .weekly-series-session{font-size:10px;color:#a0aaa3;margin:3px 0 0;}
 @media(min-width:601px){.bottom-dashboard .finish-control.paired-mode>.workout-btn:not([hidden]){height:55px!important;min-height:55px!important}}
 </style>
