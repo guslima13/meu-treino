@@ -9635,6 +9635,7 @@ document.getElementById('headerMenuTrigger')?.addEventListener('click',toggleHea
   let expanded=false;
   try{expanded=localStorage.getItem(key)==='1';}catch(_){}
   function apply(){
+    menu.classList.toggle('menu-descriptions-expanded',expanded);
     toggle.setAttribute('aria-expanded',String(expanded));
     toggle.setAttribute('aria-label',expanded?'Recolher descrições':'Expandir descrições');
     toggle.title=expanded?'Recolher descrições':'Expandir descrições';
@@ -11431,7 +11432,10 @@ body:has(#exerciseReplaceModal) #undoToast{visibility:hidden;pointer-events:none
 .bottom-dashboard .finish-control.paired-mode>:is(#buildCancelBtn,#editWorkoutCancelBtn):not([hidden]){grid-column:1;}
 .bottom-dashboard .finish-control.paired-mode>:is(#buildFinishBtn,#editWorkoutFinishBtn):not([hidden]){grid-column:2;}
 .bottom-dashboard .finish-control.paired-mode>.workout-btn:not([hidden]){max-height:none!important;transform:none!important;}
-html.header-menu-scroll-locked,html.header-menu-scroll-locked body{overflow:hidden!important;overscroll-behavior:none;}
+/* Trava apenas a rolagem do viewport. O body não pode virar um contêiner
+   de rolagem, pois isso desloca o cabeçalho sticky quando o menu abre. */
+html.header-menu-scroll-locked{overflow:hidden!important;overscroll-behavior:none;}
+html.header-menu-scroll-locked body{overflow-x:clip!important;overflow-y:visible!important;overscroll-behavior:none;}
 #headerMenu{overscroll-behavior:contain;touch-action:pan-y;}
 </style>
 <style id="menu-descriptions-refinement">
@@ -11444,5 +11448,10 @@ html.header-menu-scroll-locked,html.header-menu-scroll-locked body{overflow:hidd
 #headerMenu .menu-item-copy{display:flex;flex-direction:column;min-width:0;gap:3px;}
 #headerMenu .menu-item-description{display:block;contain:inline-size;width:100%;font-size:11px;font-weight:500;line-height:1.3;letter-spacing:0;color:#d7ff00;white-space:normal;overflow-wrap:anywhere;}
 #headerMenu .menu-item-description[hidden]{display:none!important;}
+/* No modo expandido, o texto participa da largura intrínseca do menu.
+   Em telas excepcionalmente estreitas, quebra de linha evita corte horizontal. */
+.hero #headerMenu.menu-descriptions-expanded{width:max-content;max-width:calc(100vw - 28px);}
+#headerMenu.menu-descriptions-expanded .menu-item-description{contain:none;width:auto;white-space:normal;overflow-wrap:normal;}
+
 </style></body>
 </html>
