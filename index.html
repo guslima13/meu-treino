@@ -5,6 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#101010">
+<link rel="manifest" href="./manifest.json">
 <title>Meu Treino</title>
 
 <meta name="mobile-web-app-capable" content="yes">
@@ -4860,7 +4861,12 @@ body.weekly-evolution-open{overflow:hidden}
       <span class="menu-item-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h14M4 12h10M4 18h10M19 10v8M15 14h8"/></svg></span><span class="menu-item-copy"><span class="menu-item-title">CADASTROS</span><span class="menu-item-description" id="menuDescriptionCatalog" hidden>Gerenciar informações</span></span>
     </button>
     <button type="button" class="header-menu-item" onclick="closeHeaderMenu();openDataBackup()"><span class="menu-item-icon"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/></svg></span><span class="menu-item-copy"><span class="menu-item-title">BACKUP DE DADOS</span><span class="menu-item-description" id="menuDescriptionBackup" hidden>Gerenciar a segurança dos dados</span></span></button>
-    <div class="menu-version">Versão 1.1.7</div>
+    <div class="menu-category">CONEXÕES</div>
+    <div class="menu-connections" aria-label="Conexões com aplicativos">
+      <a class="menu-connection" href="https://open.spotify.com/" onclick="openTrainingConnection(event,'spotify')" aria-label="Abrir Spotify"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#1DB954"/><path d="M6 9c4-1 8-.6 12 1.5M7 12.5c3.4-.8 6.6-.3 10 1.1M8 16c2.6-.5 5-.2 7.6.9" fill="none" stroke="#101010" stroke-width="1.7" stroke-linecap="round"/></svg><span>Spotify</span></a>
+      <a class="menu-connection" href="https://www.youtube.com/" onclick="openTrainingConnection(event,'youtube')" aria-label="Abrir YouTube"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="4" width="22" height="16" rx="5" fill="#FF0033"/><path d="m10 8 6 4-6 4z" fill="#fff"/></svg><span>YouTube</span></a>
+    </div>
+    <div class="menu-version">Versão 1.1.8</div>
     </nav>
   </div>
 </div>
@@ -5224,7 +5230,7 @@ body.weekly-evolution-open{overflow:hidden}
     </div>
     <h1>MINHA EVOLUÇÃO</h1>
     <select id="weeklyEvolutionExercise" aria-label="Selecione o exercício" onchange="weeklySelectedExercise=this.value;renderWeeklyEvolution()"></select>
-    <nav class="summary-tabs weekly-evolution-tabs" aria-label="Visualização da evolução semanal">
+    <nav class="summary-tabs weekly-evolution-tabs" id="weeklyEvolutionTabs" hidden aria-label="Visualização da evolução semanal">
       <button type="button" class="summary-tab active" id="weeklyNumbersTab" onclick="weeklyView='numbers';renderWeeklyEvolution()">Cargas por semana</button>
       <button type="button" class="summary-tab" id="weeklyChartTab" onclick="weeklyView='chart';renderWeeklyEvolution()">Gráfico de evolução</button>
     </nav>
@@ -9336,6 +9342,8 @@ function renderWeeklyEvolution(){
   weeklyLastRenderedWeek=weeklyDateKey(weeklyStart(new Date()));
   const page=document.getElementById('weeklyEvolutionPage');if(!page||page.hidden)return;
   const groups=weeklyGroups(), select=document.getElementById('weeklyEvolutionExercise');
+  const tabs=document.getElementById('weeklyEvolutionTabs');
+  tabs.hidden=true;
   if(!groups.length){select.innerHTML='<option value="" disabled selected>Selecione um exercício</option>';document.getElementById('weeklyEvolutionContent').innerHTML='<div class="summary-empty-state">Cadastre exercícios ativos para acompanhar sua evolução.</div>';return;}
   if(!groups.some(entry=>entry.key===weeklySelectedExercise) && !days.some(d=>weeklySelectedExercise==='day:'+d && groups.some(e=>e.day===d)))weeklySelectedExercise='';
   select.innerHTML='<option value="" disabled '+(!weeklySelectedExercise?'selected':'')+'>Selecione um exercício ou um dia da semana</option>'+
@@ -9347,6 +9355,7 @@ function renderWeeklyEvolution(){
   const selectedDay=weeklySelectedExercise.startsWith('day:')?weeklySelectedExercise.slice(4):'';
   const selectedEntries=selectedDay?groups.filter(entry=>entry.day===selectedDay):selectedEntry?[selectedEntry]:[];
   const group=selectedEntry?.group;
+  tabs.hidden=!selectedEntries.length;
   document.getElementById('weeklyNumbersTab').classList.toggle('active',weeklyView==='numbers');
   document.getElementById('weeklyChartTab').classList.toggle('active',weeklyView==='chart');
   if(!selectedEntries.length){
@@ -11835,5 +11844,22 @@ html.modal-background-locked body{overflow:hidden!important;overscroll-behavior:
 })();
 </script>
 
+<style id="connections-118">
+.header-menu .menu-connections{display:flex;gap:8px;padding:5px 3px 8px}
+.header-menu .menu-connection{display:flex;flex:1;min-width:0;align-items:center;justify-content:center;gap:6px;padding:9px 5px;border:1px solid #414b43;border-radius:9px;color:var(--text);font-size:12px;font-weight:700;text-decoration:none}
+.header-menu .menu-connection svg{width:20px;height:20px;flex:0 0 20px}
+.header-menu .menu-connection:hover,.header-menu .menu-connection:focus-visible{background:#303d31;outline:1px solid var(--accent)}
+#weeklyEvolutionPage #weeklyEvolutionTabs[hidden]{display:none!important}
+</style>
+<script id="connections-118-script">
+function openTrainingConnection(event,app){
+  const configs={spotify:{intent:'intent://open.spotify.com/#Intent;scheme=https;package=com.spotify.music;S.browser_fallback_url=https%3A%2F%2Fopen.spotify.com%2F;end'},youtube:{intent:'intent://www.youtube.com/#Intent;scheme=https;package=com.google.android.youtube;S.browser_fallback_url=https%3A%2F%2Fwww.youtube.com%2F;end'}};
+  if(typeof closeHeaderMenu==='function')closeHeaderMenu();
+  if(/Android/i.test(navigator.userAgent)&&configs[app]){
+    event.preventDefault();
+    window.location.href=configs[app].intent;
+  }
+}
+</script>
 </body>
 </html>
