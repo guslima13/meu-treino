@@ -4860,7 +4860,7 @@ body.weekly-evolution-open{overflow:hidden}
       <span class="menu-item-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h14M4 12h10M4 18h10M19 10v8M15 14h8"/></svg></span><span class="menu-item-copy"><span class="menu-item-title">CADASTROS</span><span class="menu-item-description" id="menuDescriptionCatalog" hidden>Gerenciar informações</span></span>
     </button>
     <button type="button" class="header-menu-item" onclick="closeHeaderMenu();openDataBackup()"><span class="menu-item-icon"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/></svg></span><span class="menu-item-copy"><span class="menu-item-title">BACKUP DE DADOS</span><span class="menu-item-description" id="menuDescriptionBackup" hidden>Gerenciar a segurança dos dados</span></span></button>
-    <div class="menu-version">Versão 1.1.3</div>
+    <div class="menu-version">Versão 1.1.4</div>
     </nav>
   </div>
 </div>
@@ -11575,11 +11575,14 @@ function futureDeleteCompleted(){const ficha=futureCurrent().meta.id;ruleConfirm
 #futureImportPreview{margin:10px 0;gap:6px}
 #futureImportPreview p{grid-column:1/-1;margin:4px 0 0;line-height:1.45;font-size:12px;color:var(--muted)}
 #futureImportPreview p.import-loss{color:#d7ff00}
-/* Só alterar a geometria durante a abertura efetiva do teclado. */
-body.keyboard-review-open .keyboard-review-target:not([hidden]){position:fixed!important;inset:auto!important;top:var(--review-vp-top)!important;left:var(--review-vp-left)!important;width:var(--review-vp-width)!important;height:var(--review-vp-height)!important;max-height:var(--review-vp-height)!important;box-sizing:border-box!important;overflow:auto!important;overscroll-behavior:contain}
-body.keyboard-review-open .confirm-backdrop.keyboard-review-target:not([hidden]){padding:8px!important;align-items:center!important;justify-content:center!important}
-body.keyboard-review-open .confirm-backdrop.keyboard-review-target>.confirm-dialog{max-height:100%!important;min-height:0!important;overflow-y:auto!important;overscroll-behavior:contain}
-body.keyboard-review-open #modal.keyboard-review-target .dialog{max-height:calc(var(--review-vp-height) - 20px)!important;overflow-y:auto!important}
+/* Uma única área de rolagem por janela durante a abertura do teclado. */
+body.keyboard-review-open .keyboard-review-target:not([hidden]),body.keyboard-review-open #modal.modal.open.keyboard-review-target{position:fixed!important;inset:auto!important;top:var(--review-vp-top)!important;left:var(--review-vp-left)!important;width:var(--review-vp-width)!important;height:var(--review-vp-height)!important;max-height:var(--review-vp-height)!important;box-sizing:border-box!important;overflow:auto!important;overscroll-behavior:contain;overflow-anchor:none}
+body.keyboard-review-open .confirm-backdrop.keyboard-review-target:not([hidden]){padding:8px!important;align-items:center!important;justify-content:center!important;overflow:hidden!important}
+body.keyboard-review-open .confirm-backdrop.keyboard-review-target>.confirm-dialog{max-height:100%!important;min-height:0!important;overflow-y:auto!important;overscroll-behavior:contain;overflow-anchor:none}
+body.keyboard-review-open #modal.edit-mode.modal.open.keyboard-review-target{padding:10px!important;overflow:hidden!important}
+body.keyboard-review-open #modal.edit-mode.keyboard-review-target .exercise-page-shell{display:flex;flex-direction:column;min-height:0;max-height:100%;overflow:hidden}
+body.keyboard-review-open #modal.edit-mode.keyboard-review-target .dialog{max-height:calc(var(--review-vp-height) - 20px)!important;min-height:0;overflow-y:auto!important;overscroll-behavior:contain;overflow-anchor:none}
+body.keyboard-review-open #modal.add-page-mode.keyboard-review-target .dialog{max-height:none!important;overflow:visible!important}
 body.keyboard-review-open .keyboard-review-target .confirm-actions,body.keyboard-review-open .keyboard-review-target .modalactions{flex-shrink:0}
 #reviewUpdateNotice{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:14000;width:max-content;max-width:calc(100vw - 28px);border:1px solid #46564b;border-radius:10px;background:#202923;color:var(--muted);padding:8px 12px;font-family:inherit;font-size:12px;font-weight:600;box-shadow:0 4px 12px #0006;pointer-events:none;text-align:center}
 #reviewUpdateNotice[hidden]{display:none!important}
@@ -11650,23 +11653,50 @@ document.getElementById('auditRestoreFuture').addEventListener('change',refreshF
  const mo=new MutationObserver(sync);mo.observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','class']});
  document.addEventListener('click',()=>queueMicrotask(sync));sync();
 })();
-// Ajuste pelo visualViewport, sem alterar a geometria normal das janelas.
+// Ajuste pelo visualViewport: acompanha a geometria, sem rolar a página de fundo.
 (function(){
- let previous=null,raf=0;
+ let previous=null,raf=0,settle=0,lastHeight=0;
+ const selector='textarea,input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=file]):not([type=submit]):not([type=hidden]):not([type=range]):not([readonly]):not([disabled])';
+ const visible=el=>!!el&&!el.hidden&&el.getClientRects().length>0;
+ const activeTarget=field=>field?.matches(selector)?field.closest('.confirm-backdrop,#modal,.summary-page,.catalog-page'):null;
+ function clear(){clearTimeout(settle);if(previous)previous.classList.remove('keyboard-review-target');document.body.classList.remove('keyboard-review-open');previous=null;}
+ function reveal(field,target){
+  if(document.activeElement!==field||!visible(target)||previous!==target)return;
+  const vp=window.visualViewport;if(!vp)return;
+  // Ajustar somente um contêiner interno; scrollIntoView pode mover a página e o viewport.
+  for(let box=field.parentElement;box&&target.contains(box);box=box.parentElement){
+   if(/auto|scroll/.test(getComputedStyle(box).overflowY)&&box.scrollHeight>box.clientHeight+2){
+    const r=field.getBoundingClientRect(),b=box.getBoundingClientRect();
+    const top=Math.max(b.top,vp.offsetTop)+8,bottom=Math.min(b.bottom,vp.offsetTop+vp.height)-8;
+    if(bottom>top){const delta=r.bottom>bottom?r.bottom-bottom:r.top<top?r.top-top:0;if(delta)box.scrollTop+=delta;}
+    break;
+   }
+   if(box===target)break;
+  }
+ }
  function fit(){
-  raf=0;const vp=window.visualViewport;const field=document.activeElement;
-  const editing=field?.matches('textarea,input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=file]):not([type=submit])');
-  const target=editing?field.closest('.confirm-backdrop,#modal,.summary-page,.catalog-page'):null;
-  const opened=!!(target&&vp&&window.innerHeight-vp.height>90&&vp.scale<1.15);
-  if(previous&&(!opened||previous!==target))previous.classList.remove('keyboard-review-target');
-  document.body.classList.toggle('keyboard-review-open',opened);
-  if(!opened){previous=null;return;}
-  previous=target;target.classList.add('keyboard-review-target');
-  for(const [k,v] of Object.entries({top:vp.offsetTop,left:vp.offsetLeft,width:vp.width,height:vp.height}))document.body.style.setProperty('--review-vp-'+k,v+'px');
-  requestAnimationFrame(()=>{if(document.activeElement!==field)return;const r=field.getBoundingClientRect();if(r.top<vp.offsetTop+8||r.bottom>vp.offsetTop+vp.height-12)field.scrollIntoView({block:'nearest',inline:'nearest'});});
+  raf=0;const vp=window.visualViewport;if(!vp||vp.scale>=1.15){clear();return;}
+  const field=document.activeElement,focus=activeTarget(field);
+  // Ajustes futuros já têm um mecanismo próprio: não aplicar dois redimensionamentos.
+  if(focus?.id==='futureEditor'){clear();return;}
+  const target=visible(focus)?focus:visible(previous)?previous:null;
+  if(!previous&&!focus)lastHeight=window.innerHeight;
+  if(!lastHeight)lastHeight=window.innerHeight;
+  const gap=Math.max(window.innerHeight,lastHeight)-vp.height;
+  const opened=!!target&&gap>(previous?45:90);
+  if(!opened){clear();if(gap<45)lastHeight=window.innerHeight;return;}
+  if(previous&&previous!==target)previous.classList.remove('keyboard-review-target');
+  // Atualizar primeiro as dimensões e só depois ativar as regras de layout.
+  for(const [k,v] of Object.entries({top:vp.offsetTop,left:vp.offsetLeft,width:vp.width,height:vp.height})){
+   const name='--review-vp-'+k,value=v+'px';if(document.body.style.getPropertyValue(name)!==value)document.body.style.setProperty(name,value);
+  }
+  previous=target;target.classList.add('keyboard-review-target');document.body.classList.add('keyboard-review-open');
+  // Aguardar a animação do teclado estabilizar antes de corrigir a rolagem interna.
+  clearTimeout(settle);if(focus===target)settle=setTimeout(()=>reveal(field,target),140);
  }
  function schedule(){if(!raf)raf=requestAnimationFrame(fit);}
- window.visualViewport?.addEventListener('resize',schedule);window.visualViewport?.addEventListener('scroll',schedule);window.addEventListener('resize',schedule);document.addEventListener('focusin',schedule);document.addEventListener('focusout',schedule);
+ function onFocus(){if(!previous&&window.visualViewport&&window.innerHeight-window.visualViewport.height<45)lastHeight=window.innerHeight;schedule();}
+ window.visualViewport?.addEventListener('resize',schedule);window.visualViewport?.addEventListener('scroll',schedule);window.addEventListener('resize',schedule);window.addEventListener('orientationchange',()=>{clear();lastHeight=0;schedule();});document.addEventListener('focusin',onFocus);document.addEventListener('focusout',schedule);
 })();
 // Atualização: a instalação fica aguardando; somente o usuário autoriza a ativação.
 if('serviceWorker' in navigator)window.addEventListener('load',()=>{
