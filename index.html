@@ -9074,7 +9074,7 @@ function refreshStyledSelect(select){
       }
       if(isWeeklyPicker){
         const day=option.parentElement?.tagName==='OPTGROUP'?option.parentElement.label:'';
-        if(day && day!==lastWeeklyDay){
+        if(day && day!=='Dias da semana' && day!==lastWeeklyDay){
           const heading=document.createElement('button');
           heading.type='button';
           heading.className='weekly-select-day-heading weekly-select-day-button';
@@ -9397,7 +9397,7 @@ function renderWeeklyEvolution(){
     (weeklyEvolutionSort==='default'?days.map(day=>{
       const entries=groups.filter(entry=>entry.day===day);
       return entries.length?`<optgroup label="${esc(day)}">${entries.map(optionMarkup).join('')}</optgroup>`:'';
-    }).join(''):sortedGroups.map(optionMarkup).join(''));
+    }).join(''):sortedGroups.map(optionMarkup).join('')+`<optgroup label="Dias da semana">${days.filter(day=>groups.some(e=>e.day===day)).map(day=>`<option value="day:${esc(day)}" ${weeklySelectedExercise==='day:'+day?'selected':''}>${esc(day)} · Todos os exercícios</option>`).join('')}</optgroup>`);
   const selectedEntry=groups.find(entry=>entry.key===weeklySelectedExercise);
   const selectedDay=weeklySelectedExercise.startsWith('day:')?weeklySelectedExercise.slice(4):'';
   const selectedEntries=selectedDay?sortedGroups.filter(entry=>entry.day===selectedDay):selectedEntry?[selectedEntry]:[];
@@ -9435,13 +9435,27 @@ function renderWeeklyEvolution(){
     const available=chartWeeks.map((w,i)=>({...w,i})).filter(w=>w.average!==null);
     const legend=`<p class="weekly-chart-legend">${weeks.map((w,i)=>`${w.current?'Atual':'Sem. '+i}: ${esc(w.label)}${weeklyChartAverageLabel(w,aerobic)}`).join('<br>')}</p>`;
     if(!available.length){return `<div class="weekly-chart-wrap"><div class="summary-empty-state">Ainda não há ${aerobic?'tempos concluídos':'cargas numéricas concluídas'} nas últimas cinco semanas para gerar o gráfico.</div>${legend}</div>`;}
-    const width=680,height=270,left=65,right=30,top=28,bottom=58;
+    const width=680,height=290,left=70,right=65,top=42,bottom=70;
     const vals=available.map(w=>w.average), min=Math.min(...vals),max=Math.max(...vals),pad=Math.max((max-min)*.15,1),low=Math.max(0,min-pad),high=max+pad;
     const x=i=>left+i*(width-left-right)/4,y=v=>top+(high-v)/(high-low)*(height-top-bottom);
     const grid=[0,.25,.5,.75,1].map(f=>{const yy=top+f*(height-top-bottom);return `<line class="gridline" x1="${left}" y1="${yy}" x2="${width-right}" y2="${yy}"/><text x="${left-9}" y="${yy+4}" text-anchor="end">${esc(aerobic?formatDurationLabel(high-f*(high-low)):(high-f*(high-low)).toLocaleString('pt-BR',{maximumFractionDigits:1}))}</text>`}).join('');
     // Interrompe a linha em semanas sem dados, sem sugerir uma evolução inexistente.
     let paths='';for(let i=1;i<chartWeeks.length;i++){const a=chartWeeks[i-1],b=chartWeeks[i];if(a.average!==null&&b.average!==null)paths+=`<line class="trend${b.current?' current-trend':''}" x1="${x(i-1)}" y1="${y(a.average)}" x2="${x(i)}" y2="${y(b.average)}"/>`;}
-    const dots=available.map(w=>`<circle class="dot${w.current?' current-dot':''}" cx="${x(w.i)}" cy="${y(w.average)}" r="5"><title>${w.current?'Semana atual':'Semana '+(4-w.i)}: ${esc(weeklyFmtAvg(w.average,aerobic))}</title></circle><text x="${x(w.i)}" y="${y(w.average)-13}" text-anchor="middle"${aerobic?'':' style="font-size:14px" font-weight="700"'}>${esc(weeklyFmtAvg(w.average,aerobic))}</text>`).join('');
+    // Labels use collision-free positions; the reserved top band is always outside the trend.
+    const segments=[];for(let i=1;i<chartWeeks.length;i++){const a=chartWeeks[i-1],b=chartWeeks[i];if(a.average!==null&&b.average!==null)segments.push({x1:x(i-1),y1:y(a.average),x2:x(i),y2:y(b.average)});}
+    const usedBoxes=[];
+    const overlaps=(a,b)=>a.l<b.r&&a.r>b.l&&a.t<b.b&&a.b>b.t;
+    const intersects=(box,seg)=>{const l=Math.max(box.l-5,seg.x1),r=Math.min(box.r+5,seg.x2);if(l>r)return false;const at=xx=>seg.y1+(seg.y2-seg.y1)*(xx-seg.x1)/(seg.x2-seg.x1);return Math.min(at(l),at(r))<=box.b+5&&Math.max(at(l),at(r))>=box.t-5;};
+    const dots=available.map(w=>{
+      const px=x(w.i),py=y(w.average),value=weeklyFmtAvg(w.average,aerobic);
+      const boxWidth=Math.min(126,Math.max(68,value.length*9+12));
+      const cx=Math.max(boxWidth/2+2,Math.min(width-boxWidth/2-2,px));
+      const candidates=[py-17,py+28,py-36,py+47,18,height-bottom+37];
+      const boxAt=baseline=>({l:cx-boxWidth/2,r:cx+boxWidth/2,t:baseline-17,b:baseline+4});
+      const fits=baseline=>{const box=boxAt(baseline);return box.t>=0&&box.b<height-36&&!segments.some(seg=>intersects(box,seg))&&!usedBoxes.some(other=>overlaps(box,other))&&!available.some(other=>{const ox=x(other.i),oy=y(other.average);return ox>=box.l-7&&ox<=box.r+7&&oy>=box.t-7&&oy<=box.b+7;});};
+      const baseline=candidates.find(fits)??18;usedBoxes.push(boxAt(baseline));
+      return `<circle class="dot${w.current?' current-dot':''}" cx="${px}" cy="${py}" r="5"><title>${w.current?'Semana atual':'Semana '+(4-w.i)}: ${esc(value)}</title></circle><text class="weekly-point-label" x="${cx}" y="${baseline}" text-anchor="middle" font-weight="700" textLength="${Math.min(boxWidth-12,Math.max(25,value.length*7.5))}" lengthAdjust="spacingAndGlyphs">${esc(value)}</text>`;
+    }).join('');
     const labels=chartWeeks.map((w,i)=>`<text x="${x(i)}" y="${height-19}" text-anchor="middle" class="${w.current?'current-label':''}">${w.current?'Atual':'Sem. '+(4-i)}</text>`).join('');
     return `<div class="weekly-chart-wrap"><svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Média de ${aerobic?'tempos':'cargas'} por semana, da mais antiga à mais recente, com lacunas nas semanas sem dados">${grid}${paths}${dots}${labels}</svg>${legend}</div>`;
   }
@@ -9472,6 +9486,7 @@ function openWeeklyEvolution(restoring=false){
 }
 function closeWeeklyEvolution(){
   document.getElementById('weeklyEvolutionPage').hidden=true;
+  document.getElementById('weeklyEvolutionFilter').open=false;
   document.body.classList.remove('weekly-evolution-open');
   persistUiState();
 }
@@ -11898,6 +11913,7 @@ html.modal-background-locked body{overflow:hidden!important;overscroll-behavior:
 .header-menu .menu-connection:hover,.header-menu .menu-connection:focus-visible{background:#303d31;outline:1px solid var(--accent)}
 #weeklyEvolutionPage #weeklyEvolutionTabs[hidden]{display:none!important}
 #weeklyEvolutionPage h1{margin-bottom:19px!important}
+.weekly-chart-wrap text.weekly-point-label{font-size:14px;font-weight:700}
 #weeklyEvolutionPage .weekly-picker-row{display:flex;align-items:center;gap:10px;position:relative}
 #weeklyEvolutionPage .weekly-picker-row>.styled-select,#weeklyEvolutionPage .weekly-picker-row>select{flex:1;min-width:0}
 #weeklyEvolutionPage .weekly-filter{position:relative;flex:0 0 40px}
