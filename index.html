@@ -4860,7 +4860,7 @@ body.weekly-evolution-open{overflow:hidden}
       <span class="menu-item-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h14M4 12h10M4 18h10M19 10v8M15 14h8"/></svg></span><span class="menu-item-copy"><span class="menu-item-title">CADASTROS</span><span class="menu-item-description" id="menuDescriptionCatalog" hidden>Gerenciar informações</span></span>
     </button>
     <button type="button" class="header-menu-item" onclick="closeHeaderMenu();openDataBackup()"><span class="menu-item-icon"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/></svg></span><span class="menu-item-copy"><span class="menu-item-title">BACKUP DE DADOS</span><span class="menu-item-description" id="menuDescriptionBackup" hidden>Gerenciar a segurança dos dados</span></span></button>
-    <div class="menu-version">Versão 1.1.5</div>
+    <div class="menu-version">Versão 1.1.6</div>
     </nav>
   </div>
 </div>
@@ -7701,7 +7701,7 @@ let activeExerciseDrag=null;
 let pendingExercisePress=null;
 
 function beginExerciseDrag(press){
-  if(!press || pendingExercisePress!==press || activeExerciseDrag || !canReorderExercises() || !press.card.isConnected) {cancelPendingExercisePress();return;}
+  if(!press || pendingExercisePress!==press || activeExerciseDrag || !canReorderExercises() || press.workoutDay!==day || !press.card.isConnected) {cancelPendingExercisePress();return;}
   const {card,handle,pointerId,startX,startY}=press;
   pendingExercisePress=null;
   handle.classList.remove('press-pending');
@@ -7741,7 +7741,7 @@ function beginExerciseDrag(press){
   document.body.appendChild(floating);
   document.body.classList.add('exercise-drag-active');
   activeExerciseDrag={
-    listElement:press.listElement,card,placeholder,floating,fromIndex,
+    listElement:press.listElement,card,placeholder,floating,fromIndex,workoutDay:press.workoutDay,
     originalStyle:press.originalStyle,
     pointerId,
     offsetX:startX-rect.left,
@@ -7758,7 +7758,7 @@ function cancelPendingExercisePress(){
   pendingExercisePress=null;
 }
 
-function canReorderExercises(){return true;}
+function canReorderExercises(){return structuralEditAllowed()&&!workoutStorageReadBlocked&&!storageRollbackPending&&!unsaved110&&!tabConflict;}
 function bindExerciseDrag(){
   if(exerciseDragBound) return;
   const listElement=document.getElementById('exerciseList');
@@ -7775,7 +7775,7 @@ function bindExerciseDrag(){
     if(!Number.isInteger(fromIndex)) return;
 
     const press={
-      listElement,card,handle,pointerId:event.pointerId,
+      listElement,card,handle,pointerId:event.pointerId,workoutDay:day,
       startX:event.clientX,startY:event.clientY,
       originalStyle:card.getAttribute('style'),
       timer:null
@@ -7798,6 +7798,7 @@ function bindExerciseDrag(){
 
     const drag=activeExerciseDrag;
     if(!drag || event.pointerId!==drag.pointerId) return;
+    if(!canReorderExercises()||drag.workoutDay!==day||!drag.card.isConnected){finishDrag(event,true);return;}
     event.preventDefault();
     drag.floating.style.left=(event.clientX-drag.offsetX)+'px';
     drag.floating.style.top=(event.clientY-drag.offsetY)+'px';
@@ -7842,7 +7843,7 @@ function bindExerciseDrag(){
     document.body.classList.remove('exercise-drag-active');
     activeExerciseDrag=null;
 
-    if(!cancelled && canReorderExercises() && Number.isInteger(toIndex) && toIndex!==fromIndex){
+    if(!cancelled && canReorderExercises() && drag.workoutDay===day && drag.card.isConnected && Number.isInteger(toIndex) && toIndex!==fromIndex){
       moveExerciseToPosition(fromIndex,toIndex);
     }else{
       render();
