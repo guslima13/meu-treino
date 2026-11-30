@@ -4866,7 +4866,7 @@ body.weekly-evolution-open{overflow:hidden}
       <a class="menu-connection" href="https://open.spotify.com/" onclick="openTrainingConnection(event,'spotify')" aria-label="Abrir Spotify"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#1DB954"/><path d="M6 9c4-1 8-.6 12 1.5M7 12.5c3.4-.8 6.6-.3 10 1.1M8 16c2.6-.5 5-.2 7.6.9" fill="none" stroke="#101010" stroke-width="1.7" stroke-linecap="round"/></svg><span>Spotify</span></a>
       <a class="menu-connection" href="https://www.youtube.com/" onclick="openTrainingConnection(event,'youtube')" aria-label="Abrir YouTube"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="4" width="22" height="16" rx="5" fill="#FF0033"/><path d="m10 8 6 4-6 4z" fill="#fff"/></svg><span>YouTube</span></a>
     </div>
-    <div class="menu-version">Versão 1.1.9</div>
+    <div class="menu-version">Versão 1.1.10</div>
     </nav>
   </div>
 </div>
@@ -9372,13 +9372,15 @@ function renderWeeklyEvolution(){
     const legend=`<p class="weekly-chart-legend">${weeks.map((w,i)=>`${w.current?'Atual':'Sem. '+i}: ${esc(w.label)}${weeklyChartAverageLabel(w,aerobic)}`).join('<br>')}</p>`;
     if(!available.length){return `<div class="weekly-chart-wrap"><div class="summary-empty-state">Ainda não há ${aerobic?'tempos concluídos':'cargas numéricas concluídas'} nas últimas cinco semanas para gerar o gráfico.</div>${legend}</div>`;}
     const compact=window.matchMedia('(max-width: 600px)').matches;
-    const width=compact?360:680,height=compact?310:390,left=compact?48:65,right=compact?32:36,top=34,bottom=42;
+    const width=compact?360:680,height=compact?310:390,left=compact?55:75,right=compact?38:48,top=42,bottom=48;
     const vals=available.map(w=>w.average), min=Math.min(...vals),max=Math.max(...vals),pad=Math.max((max-min)*.15,1),low=Math.max(0,min-pad),high=max+pad;
     const x=i=>left+i*(width-left-right)/4,y=v=>top+(high-v)/(high-low)*(height-top-bottom);
     const grid=[0,.25,.5,.75,1].map(f=>{const yy=top+f*(height-top-bottom);return `<line class="gridline" x1="${left}" y1="${yy}" x2="${width-right}" y2="${yy}"/><text x="${left-9}" y="${yy+4}" text-anchor="end">${esc(aerobic?formatDurationLabel(high-f*(high-low)):(high-f*(high-low)).toLocaleString('pt-BR',{maximumFractionDigits:1}))}</text>`}).join('');
     // Interrompe a linha em semanas sem dados, sem sugerir uma evolução inexistente.
     let paths='';for(let i=1;i<chartWeeks.length;i++){const a=chartWeeks[i-1],b=chartWeeks[i];if(a.average!==null&&b.average!==null)paths+=`<line class="trend${b.current?' current-trend':''}" x1="${x(i-1)}" y1="${y(a.average)}" x2="${x(i)}" y2="${y(b.average)}"/>`;}
-    const dots=available.map(w=>`<circle class="dot${w.current?' current-dot':''}" cx="${x(w.i)}" cy="${y(w.average)}" r="${compact?3.5:5}"><title>${w.current?'Semana atual':'Semana '+(4-w.i)}: ${esc(weeklyFmtAvg(w.average,aerobic))}</title></circle><text x="${x(w.i)}" y="${y(w.average)-13}" text-anchor="middle"${aerobic?'':` style="font-size:${compact?11:14}px" font-weight="700"`}>${esc(weeklyFmtAvg(w.average,aerobic))}</text>`).join('');
+    const valueLabelX=i=>x(i)+(i===0?(compact?8:12):i===4?-(compact?8:12):0);
+    const valueLabelAnchor=i=>i===0?'start':i===4?'end':'middle';
+    const dots=available.map(w=>`<circle class="dot${w.current?' current-dot':''}" cx="${x(w.i)}" cy="${y(w.average)}" r="${compact?3.5:5}"><title>${w.current?'Semana atual':'Semana '+(4-w.i)}: ${esc(weeklyFmtAvg(w.average,aerobic))}</title></circle><text x="${valueLabelX(w.i)}" y="${y(w.average)-15}" text-anchor="${valueLabelAnchor(w.i)}"${aerobic?'':` style="font-size:${compact?11:14}px" font-weight="700"`}>${esc(weeklyFmtAvg(w.average,aerobic))}</text>`).join('');
     const labels=chartWeeks.map((w,i)=>`<text x="${x(i)}" y="${height-19}" text-anchor="middle" class="${w.current?'current-label':''}">${w.current?'Atual':'Sem. '+(4-i)}</text>`).join('');
     return `<div class="weekly-chart-wrap"><svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Média de ${aerobic?'tempos':'cargas'} por semana, da mais antiga à mais recente, com lacunas nas semanas sem dados">${grid}${paths}${dots}${labels}</svg>${legend}</div>`;
   }
@@ -11180,7 +11182,7 @@ function ruleConfirm(title,message,action,back=()=>{},labels=['Voltar','Confirma
    não apenas o início da caixa do componente. */
 #myProfilePage h1,#infoCatalogModal #infoCatalogTitle{margin-bottom:20px!important;}
 #summaryPage h1{margin-bottom:19px!important;}
-#weeklyEvolutionPage h1{margin-bottom:9px!important;}
+#weeklyEvolutionPage h1{margin-bottom:12px!important;}
 /* Em telas estreitas, evita a segunda linha dos subtítulos superiores mais longos. */
 @media(max-width:350px){
   #myProfilePage .summary-page-topline .eyebrow,
@@ -11841,9 +11843,13 @@ function openTrainingConnection(event,app){
 }
 </script>
 <style id="weekly-evolution-119">
+#summaryTabs .styled-select .styled-select-trigger,
 #weeklyEvolutionPage .styled-select:has(#weeklyEvolutionExercise) .styled-select-trigger{min-height:48px;height:auto;padding:10px 12px!important;border:1px solid #829b39!important;border-radius:10px!important;background:#1c241d!important;color:#e9eee7!important;box-shadow:none!important}
+#summaryTabs .styled-select .styled-select-label,
 #weeklyEvolutionPage .styled-select:has(#weeklyEvolutionExercise) .styled-select-label{font-weight:600;color:#e9eee7}
+#summaryTabs .styled-select .styled-select-arrow,
 #weeklyEvolutionPage .styled-select:has(#weeklyEvolutionExercise) .styled-select-arrow{color:#d7ff00}
+#summaryTabs .styled-select .styled-select-trigger:focus-visible,
 #weeklyEvolutionPage .styled-select:has(#weeklyEvolutionExercise) .styled-select-trigger:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 #weeklyEvolutionPage .weekly-chart-wrap{padding:10px 8px}
 @media(max-width:600px){#weeklyEvolutionPage .weekly-chart-wrap svg text{font-size:11px}}
