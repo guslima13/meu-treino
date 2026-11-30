@@ -4866,7 +4866,7 @@ body.weekly-evolution-open{overflow:hidden}
       <a class="menu-connection" href="https://open.spotify.com/" onclick="openTrainingConnection(event,'spotify')" aria-label="Abrir Spotify"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#1DB954"/><path d="M6 9c4-1 8-.6 12 1.5M7 12.5c3.4-.8 6.6-.3 10 1.1M8 16c2.6-.5 5-.2 7.6.9" fill="none" stroke="#101010" stroke-width="1.7" stroke-linecap="round"/></svg><span>Spotify</span></a>
       <a class="menu-connection" href="https://www.youtube.com/" onclick="openTrainingConnection(event,'youtube')" aria-label="Abrir YouTube"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="4" width="22" height="16" rx="5" fill="#FF0033"/><path d="m10 8 6 4-6 4z" fill="#fff"/></svg><span>YouTube</span></a>
     </div>
-    <div class="menu-version">Versão 1.1.11</div>
+    <div class="menu-version">Versão 1.1.12</div>
     </nav>
   </div>
 </div>
@@ -9431,10 +9431,9 @@ function renderWeeklyEvolution(){
       const hasMissing=visible.some(j=>!latest.has(j));
       const exerciseStatus=weeklyExerciseStatus(w);
       const description=exerciseStatus==='not-planned'||exerciseStatus==='unknown';
-      const weekResult=exerciseStatus==='done'?'':`<span class="weekly-week-result${description?' weekly-week-description':''}">${description?'':' '}${weeklyExerciseStatusLabel(exerciseStatus)}</span>`;
-      const status=exerciseStatus==='done'?(hasMissing?(pending?'Há séries pendentes.':'Há séries não realizadas.'):'Todas as séries registradas foram concluídas.') : '';
+      const status=description?weeklyExerciseStatusLabel(exerciseStatus):exerciseStatus==='done'?(hasMissing?(pending?'Há séries pendentes.':'Há séries não realizadas.'):'Todas as séries registradas foram concluídas.'):!items.length?(exerciseStatus==='pending'?'Exercício pendente.':'Exercício não realizado.'):'';
       const average=w.average===null?'':`<span class="weekly-average">Média: <b>${metricValue(w.average)}</b></span>`;
-      return `<article class="weekly-week-card${w.current?' weekly-current':''}"><div class="weekly-week-heading"><div><strong>${w.current?'Semana atual':'Semana '+i} · ${esc(w.label)}</strong>${weekResult}</div>${average}</div>${items.length?`<div class="weekly-series">${items.join('')}</div>`:''}${status?`<p class="weekly-week-status">${esc(status)}</p>`:''}</article>`;
+      return `<article class="weekly-week-card${w.current?' weekly-current':''}"><div class="weekly-week-heading"><strong>${w.current?'Semana atual':'Semana '+i} · ${esc(w.label)}</strong>${average}</div>${items.length?`<div class="weekly-series">${items.join('')}</div>`:''}${status?`<p class="weekly-week-status">${esc(status)}</p>`:''}</article>`;
     }).join('')+periodSummary;
   }else{
     const chartWeeks=[...weeks].reverse(); // Da semana mais antiga à mais recente, para leitura temporal do gráfico.
@@ -9442,7 +9441,7 @@ function renderWeeklyEvolution(){
     const legend=`<p class="weekly-chart-legend">${weeks.map((w,i)=>`${w.current?'Atual':'Sem. '+i}: ${esc(w.label)}${weeklyChartAverageLabel(w,aerobic)}`).join('<br>')}</p>`;
     if(!available.length){return `<div class="weekly-chart-wrap"><div class="summary-empty-state">Ainda não há ${aerobic?'tempos concluídos':'cargas numéricas concluídas'} nas últimas cinco semanas para gerar o gráfico.</div>${legend}</div>${periodSummary}`;}
     const compact=window.matchMedia('(max-width: 600px)').matches;
-    const width=compact?360:680,height=compact?310:390,left=compact?55:75,right=compact?38:48,top=42,bottom=48;
+    const width=compact?360:680,height=compact?340:410,left=compact?55:75,right=compact?38:48,top=52,bottom=76;
     const vals=available.map(w=>w.average), min=Math.min(...vals),max=Math.max(...vals),pad=Math.max((max-min)*.15,1),low=Math.max(0,min-pad),high=max+pad;
     const x=i=>left+i*(width-left-right)/4,y=v=>top+(high-v)/(high-low)*(height-top-bottom);
     const grid=[0,.25,.5,.75,1].map(f=>{const yy=top+f*(height-top-bottom);return `<line class="gridline" x1="${left}" y1="${yy}" x2="${width-right}" y2="${yy}"/><text x="${left-9}" y="${yy+4}" text-anchor="end">${esc(aerobic?formatDurationLabel(high-f*(high-low)):(high-f*(high-low)).toLocaleString('pt-BR',{maximumFractionDigits:1}))}</text>`}).join('');
@@ -9450,17 +9449,24 @@ function renderWeeklyEvolution(){
     let paths='';for(let i=1;i<chartWeeks.length;i++){const a=chartWeeks[i-1],b=chartWeeks[i];if(a.average!==null&&b.average!==null)paths+=`<line class="trend${b.current?' current-trend':''}" x1="${x(i-1)}" y1="${y(a.average)}" x2="${x(i)}" y2="${y(b.average)}"/>`;}
     // Reserve two horizontal bands outside the trend, with collision-checked local labels.
     const segments=[];for(let i=1;i<chartWeeks.length;i++){const a=chartWeeks[i-1],b=chartWeeks[i];if(a.average!==null&&b.average!==null)segments.push({x1:x(i-1),y1:y(a.average),x2:x(i),y2:y(b.average)});}
-    const boxes=[],font=compact?11:14,step=(width-left-right)/4;
+    const boxes=[],font=compact?11:14;
+    const measure=document.createElement('canvas').getContext('2d');
+    if(measure)measure.font='700 '+font+'px '+getComputedStyle(document.body).fontFamily;
     const overlap=(a,b)=>a.l<b.r&&a.r>b.l&&a.t<b.b&&a.b>b.t;
     const hits=(b,seg)=>{const l=Math.max(b.l-4,seg.x1),r=Math.min(b.r+4,seg.x2);if(l>r)return false;const at=xx=>seg.y1+(seg.y2-seg.y1)*(xx-seg.x1)/(seg.x2-seg.x1);return Math.min(at(l),at(r))<=b.b+4&&Math.max(at(l),at(r))>=b.t-4;};
     const dots=available.map(w=>{
       const px=x(w.i),py=y(w.average),value=weeklyFmtAvg(w.average,aerobic);
-      const bw=Math.min(step-6,Math.max(25,value.length*font*.65+6)),cx=px;
-      const boxAt=base=>({l:cx-bw/2,r:cx+bw/2,t:base-font-3,b:base+4});
-      const fits=base=>{const b=boxAt(base);return b.t>=0&&b.b<height-30&&!segments.some(seg=>hits(b,seg))&&!boxes.some(o=>overlap(b,o))&&!available.some(o=>{const ox=x(o.i),oy=y(o.average);return ox>=b.l-6&&ox<=b.r+6&&oy>=b.t-6&&oy<=b.b+6;});};
-      const base=[py-14,py+font+13,py-30,py+font+28,18].find(fits)??18;
-      boxes.push(boxAt(base));
-      return `<circle class="dot${w.current?' current-dot':''}" cx="${px}" cy="${py}" r="${compact?3.5:5}"><title>${w.current?'Semana atual':'Semana '+(4-w.i)}: ${esc(value)}</title></circle><text x="${cx}" y="${base}" text-anchor="middle" style="font-size:${font}px" font-weight="700" textLength="${Math.min(bw-4,Math.max(16,value.length*font*.59))}" lengthAdjust="spacingAndGlyphs">${esc(value)}</text>`;
+      const bw=Math.max(24,(measure?measure.measureText(value).width:value.length*font)+8);
+      const clampX=n=>Math.max(bw/2+2,Math.min(width-bw/2-2,n));
+      const boxAt=(cx,base)=>({l:cx-bw/2,r:cx+bw/2,t:base-font-3,b:base+4});
+      const fits=(cx,base)=>{const b=boxAt(cx,base);return b.l>=0&&b.r<=width&&b.t>=0&&b.b<height-27&&!segments.some(seg=>hits(b,seg))&&!boxes.some(o=>overlap(b,o))&&!available.some(o=>{const ox=x(o.i),oy=y(o.average);return ox>=b.l-6&&ox<=b.r+6&&oy>=b.t-6&&oy<=b.b+6;});};
+      const candidates=[];
+      for(const base of [py-16,py+font+14,py-34,py+font+32,font+5,top-12,height-bottom+font+15,height-34])for(const cx of [clampX(px),clampX(px-bw/4),clampX(px+bw/4)])candidates.push({cx,base});
+      const pos=candidates.find(p=>fits(p.cx,p.base));
+      if(pos)boxes.push(boxAt(pos.cx,pos.base));
+      const dot=`<circle class="dot${w.current?' current-dot':''}" cx="${px}" cy="${py}" r="${compact?3.5:5}"><title>${w.current?'Semana atual':'Semana '+(4-w.i)}: ${esc(value)}</title></circle>`;
+      // If a very long label cannot fit safely, its full value remains in the legend and point tooltip.
+      return dot+(pos?`<text class="weekly-point-label" x="${pos.cx}" y="${pos.base}" text-anchor="middle" style="font-size:${font}px" font-weight="700">${esc(value)}</text>`:'');
     }).join('');
     const labels=chartWeeks.map((w,i)=>`<text x="${x(i)}" y="${height-19}" text-anchor="middle" class="${w.current?'current-label':''}">${w.current?'Atual':'Sem. '+(4-i)}</text>`).join('');
     return `<div class="weekly-chart-wrap"><svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Média de ${aerobic?'tempos':'cargas'} por semana, da mais antiga à mais recente, com lacunas nas semanas sem dados">${grid}${paths}${dots}${labels}</svg>${legend}</div>${periodSummary}`;
@@ -11971,5 +11977,21 @@ function openTrainingConnection(event,app){
  if(query.addEventListener)query.addEventListener('change',refresh);else if(query.addListener)query.addListener(refresh);
 })();
 </script>
+<style id="evolution-refinements-112">
+/* Separate focus targets, visually integrated in the same exercise picker. */
+#weeklyEvolutionPage .weekly-picker-row{display:block;position:relative}
+#weeklyEvolutionPage .weekly-picker-row>.styled-select{width:100%}
+#weeklyEvolutionPage .weekly-picker-row:has(.weekly-filter:not([hidden])) .styled-select-trigger{padding-right:2px!important}
+#weeklyEvolutionPage .weekly-picker-row:has(.weekly-filter:not([hidden])) .styled-select-label{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:40px}
+#weeklyEvolutionPage .weekly-picker-row .styled-select-arrow{flex-shrink:0;margin-left:auto}
+#weeklyEvolutionPage .weekly-picker-row>.weekly-filter{position:absolute;right:25px;top:0;width:36px;height:42px;z-index:5}
+#weeklyEvolutionPage .weekly-picker-row>.weekly-filter>summary{width:36px;height:42px;border:0;border-radius:6px;background:transparent}
+#weeklyEvolutionPage .weekly-picker-row>.weekly-filter>summary:focus-visible{outline:1px solid var(--accent);outline-offset:-3px}
+#weeklyEvolutionPage .weekly-picker-row>.weekly-filter .weekly-filter-menu{right:-25px;z-index:70}
+#weeklyEvolutionPage .weekly-week-heading{display:flex;flex-direction:row;flex-wrap:nowrap;align-items:baseline;justify-content:space-between;gap:6px 10px}
+#weeklyEvolutionPage .weekly-week-heading>strong{min-width:0;flex:1}
+#weeklyEvolutionPage .weekly-week-heading>.weekly-average{flex:0 0 auto;margin:0;text-align:right;font-size:12px;white-space:nowrap}
+@media(max-width:360px){#weeklyEvolutionPage .weekly-week-heading>strong{font-size:12px}#weeklyEvolutionPage .weekly-week-heading>.weekly-average{font-size:11px}}
+</style>
 </body>
 </html>
