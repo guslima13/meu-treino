@@ -5229,7 +5229,21 @@ body.weekly-evolution-open{overflow:hidden}
       <button type="button" class="btn summary-back-btn" onclick="closeWeeklyEvolution()">Voltar</button>
     </div>
     <h1>MINHA EVOLUÇÃO</h1>
-    <select id="weeklyEvolutionExercise" aria-label="Selecione o exercício" onchange="weeklySelectedExercise=this.value;renderWeeklyEvolution()"></select>
+    <div class="weekly-picker-row">
+      <select id="weeklyEvolutionExercise" aria-label="Selecione o exercício" onchange="weeklySelectedExercise=this.value;renderWeeklyEvolution()"></select>
+      <details class="weekly-filter" id="weeklyEvolutionFilter">
+        <summary aria-label="Filtrar exercícios" title="Filtrar exercícios"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16l-6 7v5l-4 2v-7z"/></svg></summary>
+        <div class="weekly-filter-menu" role="group" aria-label="Ordenar exercícios das últimas cinco semanas">
+          <strong>Ordenar por</strong>
+          <button type="button" data-weekly-sort="default" onclick="setWeeklyEvolutionSort('default')">Ordem do treino</button>
+          <button type="button" data-weekly-sort="gain" onclick="setWeeklyEvolutionSort('gain')">Maior evolução</button>
+          <button type="button" data-weekly-sort="loss" onclick="setWeeklyEvolutionSort('loss')">Menor evolução</button>
+          <button type="button" data-weekly-sort="most" onclick="setWeeklyEvolutionSort('most')">Mais séries concluídas</button>
+          <button type="button" data-weekly-sort="least" onclick="setWeeklyEvolutionSort('least')">Menos séries concluídas</button>
+          <small>Evolução percentual entre o primeiro e o último registro válido das últimas 5 semanas. Exercícios sem comparação ficam no final.</small>
+        </div>
+      </details>
+    </div>
     <nav class="summary-tabs weekly-evolution-tabs" id="weeklyEvolutionTabs" hidden aria-label="Visualização da evolução semanal">
       <button type="button" class="summary-tab active" id="weeklyNumbersTab" onclick="weeklyView='numbers';renderWeeklyEvolution()">Cargas por semana</button>
       <button type="button" class="summary-tab" id="weeklyChartTab" onclick="weeklyView='chart';renderWeeklyEvolution()">Gráfico de evolução</button>
@@ -9269,6 +9283,32 @@ function refreshAllStyledSelects(){
 // Evolução semanal: leitura dos registros existentes, sem modificar os dados dos treinos.
 let weeklySelectedExercise='';
 let weeklyView='numbers';
+let weeklyEvolutionSort='default';
+function setWeeklyEvolutionSort(sort){
+  if(!['default','gain','loss','most','least'].includes(sort))return;
+  weeklyEvolutionSort=sort;
+  const filter=document.getElementById('weeklyEvolutionFilter');
+  if(filter){filter.open=false;filter.querySelector('summary')?.focus();}
+  renderWeeklyEvolution();
+}
+function sortWeeklyEntries(entries,periods=weeklyPeriods()){
+  if(weeklyEvolutionSort==='default')return entries;
+  const ranked=entries.map((entry,index)=>{
+    const records=periods.map(d=>weeklyRecords(entry.group,d));
+    const valid=records.slice().reverse().map(w=>w.average).filter(v=>Number.isFinite(v));
+    const first=valid[0],last=valid[valid.length-1];
+    const evolution=valid.length>=2&&first>0?(last-first)/first*100:null;
+    const sets=records.reduce((sum,w)=>sum+w.records.reduce((total,r)=>total+r.done.filter(v=>v===true).length,0),0);
+    return {entry,index,evolution,sets};
+  });
+  return ranked.sort((a,b)=>{
+    if(weeklyEvolutionSort==='most'||weeklyEvolutionSort==='least')return (weeklyEvolutionSort==='most'?b.sets-a.sets:a.sets-b.sets)||a.index-b.index;
+    if(a.evolution===null||b.evolution===null)return (a.evolution===null?1:0)-(b.evolution===null?1:0)||a.index-b.index;
+    return (weeklyEvolutionSort==='gain'?b.evolution-a.evolution:a.evolution-b.evolution)||a.index-b.index;
+  }).map(r=>r.entry);
+}
+document.addEventListener('click',event=>{const filter=document.getElementById('weeklyEvolutionFilter');if(filter?.open&&!filter.contains(event.target))filter.open=false;});
+document.addEventListener('keydown',event=>{const filter=document.getElementById('weeklyEvolutionFilter');if(event.key==='Escape'&&filter?.open){filter.open=false;filter.querySelector('summary')?.focus();}});
 function weeklyStart(date){const d=new Date(date);d.setHours(0,0,0,0);d.setDate(d.getDate()-d.getDay());return d;}
 function weeklyDateKey(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 function weeklyNumber(v){const str=String(v??'').trim();return /^\d+(?:[,.]\d+)?$/.test(str)?Number(str.replace(',','.')):null;}
@@ -9344,16 +9384,23 @@ function renderWeeklyEvolution(){
   const groups=weeklyGroups(), select=document.getElementById('weeklyEvolutionExercise');
   const tabs=document.getElementById('weeklyEvolutionTabs');
   tabs.hidden=true;
-  if(!groups.length){select.innerHTML='<option value="" disabled selected>Selecione um exercício</option>';document.getElementById('weeklyEvolutionContent').innerHTML='<div class="summary-empty-state">Cadastre exercícios ativos para acompanhar sua evolução.</div>';return;}
+  const filter=document.getElementById('weeklyEvolutionFilter');
+  filter.hidden=!groups.length;
+  filter.classList.toggle('is-active',weeklyEvolutionSort!=='default');
+  filter.querySelectorAll('[data-weekly-sort]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.weeklySort===weeklyEvolutionSort)));
+  if(!groups.length){weeklySelectedExercise='';select.disabled=true;select.innerHTML='<option value="" disabled selected>Selecione um exercício</option>';document.getElementById('weeklyEvolutionContent').innerHTML='<div class="summary-empty-state">Cadastre exercícios ativos para acompanhar sua evolução.</div>';if(typeof setupStyledSelects==='function')setupStyledSelects();return;}
+  select.disabled=false;
   if(!groups.some(entry=>entry.key===weeklySelectedExercise) && !days.some(d=>weeklySelectedExercise==='day:'+d && groups.some(e=>e.day===d)))weeklySelectedExercise='';
+  const optionMarkup=entry=>`<option value="${esc(entry.key)}" ${entry.key===weeklySelectedExercise?'selected':''}>${esc(weeklyDisplayName(entry.group,groups))}</option>`;
+  const sortedGroups=sortWeeklyEntries(groups);
   select.innerHTML='<option value="" disabled '+(!weeklySelectedExercise?'selected':'')+'>Selecione um exercício ou um dia da semana</option>'+
-    days.map(day=>{
+    (weeklyEvolutionSort==='default'?days.map(day=>{
       const entries=groups.filter(entry=>entry.day===day);
-      return entries.length?`<optgroup label="${esc(day)}">${entries.map(entry=>`<option value="${esc(entry.key)}" ${entry.key===weeklySelectedExercise?'selected':''}>${esc(weeklyDisplayName(entry.group,groups))}</option>`).join('')}</optgroup>`:'';
-    }).join('');
+      return entries.length?`<optgroup label="${esc(day)}">${entries.map(optionMarkup).join('')}</optgroup>`:'';
+    }).join(''):sortedGroups.map(optionMarkup).join(''));
   const selectedEntry=groups.find(entry=>entry.key===weeklySelectedExercise);
   const selectedDay=weeklySelectedExercise.startsWith('day:')?weeklySelectedExercise.slice(4):'';
-  const selectedEntries=selectedDay?groups.filter(entry=>entry.day===selectedDay):selectedEntry?[selectedEntry]:[];
+  const selectedEntries=selectedDay?sortedGroups.filter(entry=>entry.day===selectedDay):selectedEntry?[selectedEntry]:[];
   const group=selectedEntry?.group;
   tabs.hidden=!selectedEntries.length;
   document.getElementById('weeklyNumbersTab').classList.toggle('active',weeklyView==='numbers');
@@ -11850,6 +11897,20 @@ html.modal-background-locked body{overflow:hidden!important;overscroll-behavior:
 .header-menu .menu-connection svg{width:20px;height:20px;flex:0 0 20px}
 .header-menu .menu-connection:hover,.header-menu .menu-connection:focus-visible{background:#303d31;outline:1px solid var(--accent)}
 #weeklyEvolutionPage #weeklyEvolutionTabs[hidden]{display:none!important}
+#weeklyEvolutionPage h1{margin-bottom:19px!important}
+#weeklyEvolutionPage .weekly-picker-row{display:flex;align-items:center;gap:10px;position:relative}
+#weeklyEvolutionPage .weekly-picker-row>.styled-select,#weeklyEvolutionPage .weekly-picker-row>select{flex:1;min-width:0}
+#weeklyEvolutionPage .weekly-filter{position:relative;flex:0 0 40px}
+#weeklyEvolutionPage .weekly-filter[hidden]{display:none!important}
+.weekly-filter summary{list-style:none;cursor:pointer;display:grid;place-items:center;width:40px;height:42px;border:1px solid #414b43;border-radius:9px;color:var(--muted);background:var(--panel)}
+.weekly-filter summary::-webkit-details-marker{display:none}
+.weekly-filter summary svg{width:20px;height:20px}
+.weekly-filter.is-active summary,.weekly-filter[open] summary{color:var(--accent);border-color:var(--accent)}
+.weekly-filter-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:50;width:min(265px,calc(100vw - 42px));padding:10px;border:1px solid #414b43;border-radius:12px;background:#222923;box-shadow:0 10px 28px #0009}
+.weekly-filter-menu strong,.weekly-filter-menu small{display:block;padding:6px 8px;color:var(--muted);font-size:11px;line-height:1.4}
+.weekly-filter-menu button{display:block;width:100%;padding:10px 8px;border:0;background:transparent;color:var(--text);text-align:left;font:inherit;font-size:13px;border-radius:7px;cursor:pointer}
+.weekly-filter-menu button:hover,.weekly-filter-menu button:focus-visible,.weekly-filter-menu button[aria-pressed=true]{background:#303d31;color:var(--accent)}
+
 </style>
 <script id="connections-118-script">
 function openTrainingConnection(event,app){
