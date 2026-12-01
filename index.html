@@ -4866,7 +4866,7 @@ body.weekly-evolution-open{overflow:hidden}
       <a class="menu-connection" href="https://open.spotify.com/" onclick="openTrainingConnection(event,'spotify')" aria-label="Abrir Spotify"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#1DB954"/><path d="M6 9c4-1 8-.6 12 1.5M7 12.5c3.4-.8 6.6-.3 10 1.1M8 16c2.6-.5 5-.2 7.6.9" fill="none" stroke="#101010" stroke-width="1.7" stroke-linecap="round"/></svg><span>Spotify</span></a>
       <a class="menu-connection" href="https://www.youtube.com/" onclick="openTrainingConnection(event,'youtube')" aria-label="Abrir YouTube"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="4" width="22" height="16" rx="5" fill="#FF0033"/><path d="m10 8 6 4-6 4z" fill="#fff"/></svg><span>YouTube</span></a>
     </div>
-    <div class="menu-version">Versão 1.1.13</div>
+    <div class="menu-version">Versão 1.1.14</div>
     </nav>
   </div>
 </div>
@@ -4976,7 +4976,7 @@ body.weekly-evolution-open{overflow:hidden}
 <div class="confirm-backdrop" id="duplicateExerciseDialog" hidden>
   <section class="confirm-dialog duplicate-variation-dialog" role="dialog" aria-modal="true" aria-labelledby="duplicateExerciseTitle">
     <h2 id="duplicateExerciseTitle">CRIAR VARIAÇÃO DO EXERCÍCIO</h2>
-    <p class="variation-intro">Para criar uma variação deste exercício, altere pelo menos um atributo em relação às versões já cadastradas.</p>
+    <p class="variation-intro">Mantenha o grupo muscular e altere o equipamento e/ou a execução. Para outro grupo muscular, diferencie o nome.</p>
     <div id="variationExistingSummary" class="variation-existing-summary" aria-live="polite"></div>
     <div class="field"><label for="variationMuscle">Grupo muscular</label><select id="variationMuscle"></select></div>
     <div class="field"><label for="variationEquipment">Equipamento</label><select id="variationEquipment"></select></div>
@@ -5408,11 +5408,60 @@ let editIndex=null;
 // Regras transacionais e de identidade. Os registros históricos permanecem instantâneos.
 function newExerciseId(prefix='exercise'){return prefix+'_'+(globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'_'+Math.random().toString(36).slice(2));}
 function sameExercise(a,b){return !!a&&!!b&&(a.id&&b.id&&a.id===b.id||exerciseVariationSignature(a)===exerciseVariationSignature(b));}
-function duplicateVariation(e,old){return (state.exerciseCatalog||[]).some(x=>!sameExercise(x,old)&&exerciseVariationSignature(x)===exerciseVariationSignature(e));}
+// Keep historical signatures intact. New registration uses only name, muscle, equipment and execution.
+function exerciseNameKey(e){return comparisonKey(e?.name);}
+function exerciseAttributeKey(e,k){return comparisonKey(e?.[k]||'-')||'-';}
+function exerciseRegistrationConflict(a,b){
+ if(exerciseNameKey(a)!==exerciseNameKey(b))return null;
+ if(exerciseAttributeKey(a,'muscle')!==exerciseAttributeKey(b,'muscle'))return 'muscle';
+ return ['equipment','execution'].every(k=>exerciseAttributeKey(a,k)===exerciseAttributeKey(b,k))?'variation':null;
+}
+function sameRegistration(a,b){return !!a&&!!b&&exerciseNameKey(a)===exerciseNameKey(b)&&['muscle','equipment','execution'].every(k=>exerciseAttributeKey(a,k)===exerciseAttributeKey(b,k));}
+function registrationConflictIn(list,e,old=null){
+ let result=null;
+ for(const other of list){
+  if(old&&sameExercise(other,old))continue;
+  const kind=exerciseRegistrationConflict(other,e);
+  if(!kind)continue;
+  // Existing legacy entries remain accessible; do not merge or delete their IDs.
+  if(old&&sameRegistration(e,old)&&!(exerciseVariationSignature(e)!==exerciseVariationSignature(old)&&exerciseVariationSignature(e)===exerciseVariationSignature(other)))continue;
+  if(kind==='muscle')return kind;
+  result=kind;
+ }
+ return result;
+}
+function registrationCandidates(){return [...(state.exerciseCatalog||[]),...Object.values(state.workouts||{}).flat()];}
+function duplicateVariation(e,old){return registrationConflictIn(registrationCandidates(),e,old);}
+function registrationChangeConflict(before,after){
+ for(let i=0;i<after.length;i++)for(let j=i+1;j<after.length;j++){
+  const kind=exerciseRegistrationConflict(after[i],after[j]);if(!kind)continue;
+  const a=before.find(x=>x.id===after[i].id),b=before.find(x=>x.id===after[j].id);
+  if(!a||!b||exerciseRegistrationConflict(a,b)!==kind||!sameRegistration(a,after[i])||!sameRegistration(b,after[j])||(exerciseVariationSignature(after[i])===exerciseVariationSignature(after[j])&&exerciseVariationSignature(a)!==exerciseVariationSignature(b)))return kind;
+ }
+ return null;
+}
 function duplicateLinks(workouts){const signatures=new Set(),ids=new Set(),duplicates=[];for(const d of days)for(const e of workouts[d]||[]){const sig=exerciseVariationSignature(e);if(signatures.has(sig)||(e.id&&ids.has(e.id)))duplicates.push({day:d,exercise:e});signatures.add(sig);if(e.id)ids.add(e.id);}return duplicates;}
 function weekdayFull(d){return d==='Sábado'?d:d+'-feira';}
 function ruleBusy(){showCatalogNotice('Treino em andamento','Finalize o treino atual antes de realizar esta alteração.');}
-function variationCollision(){showCatalogNotice('Variação já cadastrada','Já existe uma variação deste exercício com os mesmos atributos. Selecione uma combinação diferente.');}
+function variationCollision(kind){if(kind==='muscle')showCatalogNotice('Nome de exercício já cadastrado','Já existe um exercício com esse nome em outro grupo muscular. Diferencie o nome do exercício para continuar.');else showCatalogNotice('Variação já cadastrada','Já existe um exercício com esse nome, grupo muscular, equipamento e execução. A pegada não diferencia variações. Altere o equipamento e/ou a execução.');}
+function requestDistinctExerciseName(e,old,onConfirm,onCancel=()=>{}){
+ document.getElementById('distinctExerciseNameDialog')?.remove();
+ const overlay=document.createElement('div');overlay.id='distinctExerciseNameDialog';overlay.className='confirm-backdrop';overlay.style.zIndex='99999';
+ const panel=document.createElement('section');panel.className='confirm-dialog';panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-labelledby','distinctExerciseNameTitle');
+ const title=document.createElement('h2');title.id='distinctExerciseNameTitle';title.textContent='Nome de exercício já cadastrado';
+ const msg=document.createElement('p');const other=registrationCandidates().find(x=>!sameExercise(x,old)&&exerciseRegistrationConflict(x,e)==='muscle');
+ msg.textContent='Já existe um exercício com este nome vinculado a outro grupo muscular.';
+ const detail=document.createElement('p');detail.textContent='Exercício existente: '+e.name+' — '+(other?.muscle||'Outro grupo muscular')+'. Novo exercício: '+e.name+' — '+(e.muscle||'-')+'.';
+ const field=document.createElement('div');field.className='field';const label=document.createElement('label');label.htmlFor='distinctExerciseNameInput';label.textContent='Diferencie o nome para continuar';const input=document.createElement('input');input.id=label.htmlFor;input.type='text';input.value=e.name;input.autocomplete='off';
+ const error=document.createElement('p');error.setAttribute('role','alert');error.style.color='var(--danger)';error.hidden=true;
+ field.append(label,input,error);
+ const row=document.createElement('div');row.className='confirm-actions';const cancel=document.createElement('button');cancel.type='button';cancel.className='btn';cancel.textContent='Cancelar';const confirm=document.createElement('button');confirm.type='button';confirm.className='btn primary';confirm.textContent='Confirmar';
+ const close=()=>overlay.remove();
+ cancel.onclick=()=>{close();onCancel();};
+ const check=()=>{const name=input.value.trim();const conflict=registrationConflictIn(registrationCandidates(),{...e,name},old);let reason='';if(!name||exerciseNameKey({name})===exerciseNameKey(e))reason='Informe um nome diferente.';else if(conflict==='muscle')reason='Este nome também está cadastrado em outro grupo muscular.';else if(conflict)reason='Já existe essa combinação de equipamento e execução para este nome.';error.textContent=reason;error.hidden=!reason;if(reason){input.focus();return;}close();onConfirm(name);};
+ confirm.onclick=check;input.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();check();}if(event.key==='Escape'){event.preventDefault();cancel.click();}});
+ row.append(cancel,confirm);panel.append(title,msg,detail,field,row);overlay.append(panel);document.body.append(overlay);input.focus();input.setSelectionRange(input.value.length,input.value.length);
+}
 function identityForNew(e,x){const registry=x.exerciseIdentity||={retired:{},aliases:{}};registry.retired||={};const sig=exerciseVariationSignature(e);const old=registry.retired[sig];if(old&&!(x.exerciseCatalog||[]).some(a=>a.id===old)){delete registry.retired[sig];return old;}return newExerciseId();}
 function reconcileIdentities(x,migrateCatalog=false){
  const r=x.exerciseIdentity||={};r.retired||={};r.aliases||={};
@@ -5433,7 +5482,7 @@ function formOriginal(){return catalogEditing||(editIndex===null?(fNameSelect.va
 function readExerciseForm(old){return {...old,id:old.id||identityForNew(old,state),name:String(fName.value).trim(),muscle:fMuscle.value.trim(),equipment:String(editIndex===null?fEquipment.value:fEquipmentEdit.value).trim()||'-',execution:fExecution.value.trim()||'-',grip:fGrip.value.trim()||'-',sets:Math.max(1,Math.min(Math.max(5,Number(old.sets)||1),Math.trunc(Number(fSets.value)||1))),note:fNote.value.trim(),loads:readLoadFields()};}
 function variationFields(){return [[fMuscle,'muscle'],[editIndex===null?fEquipment:fEquipmentEdit,'equipment'],[fExecution,'execution'],[fGrip,'grip']];}
 function rememberFormAttributes(){window.__acceptedExerciseAttributes=Object.fromEntries(variationFields().map(([f,k])=>[k,f.value]));window.__acceptedExerciseName=fName.value;}
-function isMandatoryVariation(old,e){return ['muscle','equipment','execution'].some(k=>comparisonKey(e[k]||'-')!==comparisonKey(old[k]||'-'));}
+function isMandatoryVariation(old,e){return (editIndex===null&&!catalogEditing?['muscle','equipment','execution']:['muscle']).some(k=>exerciseAttributeKey(e,k)!==exerciseAttributeKey(old,k));}
 function openRequestedExerciseVariation(e){
  closeModal();openInfoCatalog();pendingExerciseRename=null;openExerciseVariation(e.name);
  const dialog=document.getElementById('duplicateExerciseDialog');dialog.classList.remove('create-exercise-mode');
@@ -5448,7 +5497,7 @@ function askExerciseVariation(e,mandatory,back){
 }
 function validFormAttributes(old,e,resume){
  if(isMandatoryVariation(old,e)){
-  askExerciseVariation(e,true,()=>{for(const [f,k] of variationFields())if(['muscle','equipment','execution'].includes(k)){preserveSelectValue(f,old[k]||'-');}refreshAllStyledSelects();});return false;
+  askExerciseVariation(e,false,()=>{for(const [f,k] of variationFields())if(['muscle','equipment','execution'].includes(k)&&exerciseAttributeKey(e,k)!==exerciseAttributeKey(old,k)){preserveSelectValue(f,old[k]||'-');}rememberFormAttributes();refreshAllStyledSelects();});return false;
  }
  if(!variationFields().every(([f,k])=>comparisonKey(f.value||'-')===comparisonKey(window.__acceptedExerciseAttributes?.[k]||'-'))){showCatalogNotice('Editar exercício','Confirme a alteração dos atributos antes de salvar.');return false;}
  if(comparisonKey(e.name)!==comparisonKey(window.__acceptedExerciseName??old.name)){
@@ -5462,12 +5511,15 @@ function installVariationRules(){
   const pair=variationFields().find(([f])=>f===field);if(!pair)return;const key=pair[1];const accepted=window.__acceptedExerciseAttributes||{};const prior=accepted[key]??old[key]??'-';if(comparisonKey(prior)===comparisonKey(field.value))return;
   const e=readExerciseForm(old);const revert=()=>{field.value=prior;refreshAllStyledSelects();};
   if(workoutEditProtected()&&findExerciseWorkoutDay(old)!=='-'){revert();ruleBusy();return;}
-  if(duplicateVariation(e,old)){revert();variationCollision();return;}
+  if(field.disabled){revert();return;}
   const mandatory=isMandatoryVariation(old,e);
-  askExerciseVariation(e,mandatory,mandatory?revert:()=>{window.__acceptedExerciseAttributes={...accepted,[key]:field.value};refreshAllStyledSelects();});
+  const accept=()=>{window.__acceptedExerciseAttributes={...accepted,[key]:field.value};refreshAllStyledSelects();};
+  // Same confirmation for all four attributes. Muscle changes require a new exercise;
+  // equipment/execution/grip may be corrected in either Editar exercício screen.
+  askExerciseVariation(e,false,mandatory?revert:accept);
  },true);
 }
-function validateCatalogTransform(transform){const list=state.exerciseCatalog||[];const proposed=list.map(transform);const seen=new Map();for(let i=0;i<proposed.length;i++){const sig=exerciseVariationSignature(proposed[i]);if(seen.has(sig)&&exerciseVariationSignature(list[i])!==exerciseVariationSignature(list[seen.get(sig)])){variationCollision();return false;}seen.set(sig,i);}if(workoutEditProtected()&&Object.values(state.workouts).flat().some(e=>exerciseVariationSignature(transform(e))!==exerciseVariationSignature(e))){ruleBusy();return false;}return true;}
+function validateCatalogTransform(transform){const list=state.exerciseCatalog||[];const proposed=list.map(transform);const conflict=registrationChangeConflict(list,proposed);if(conflict){variationCollision(conflict);return false;}if(workoutEditProtected()&&Object.values(state.workouts).flat().some(e=>exerciseVariationSignature(transform(e))!==exerciseVariationSignature(e))){ruleBusy();return false;}return true;}
 function setStorageValue(k,v){if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v);}
 function recoverInterruptedImport(){try{const raw=localStorage.getItem('smartWorkoutImportJournalV2');if(!raw)return;const previous=JSON.parse(raw);for(const [k,v] of Object.entries(previous)){if(['smartWorkoutData','smartWorkoutProfileV1',...backupSettingKeys()].includes(k)&&(v===null||typeof v==='string'))setStorageValue(k,v);}localStorage.removeItem('smartWorkoutImportJournalV2');}catch(e){workoutStorageReadBlocked=true;}}
 function showSaveFailure110(){if(!unsaved110)return;saveWarning110=true;document.getElementById('auditSaveFailure')?.remove();auditDialog('auditSaveFailure','Falha ao salvar','Não foi possível salvar as últimas alterações. Não feche o aplicativo antes de tentar novamente ou exportar um backup com as alterações pendentes.',[['Tentar novamente',()=>retrySave110(),'primary'],['Exportar backup',()=>{auditExportPending();showSaveFailure110();},''],['Descartar alterações',()=>ruleConfirm('Descartar alterações','As alterações pendentes serão descartadas. Os últimos dados salvos serão mantidos.',()=>{unsaved110=null;unsavedUndo110=null;saveWarning110=false;location.reload();},()=>showSaveFailure110()),'danger']]);}
@@ -7111,7 +7163,7 @@ function upsertExerciseCatalog(exercise,oldExercise=null){
 
 function updateCanonicalExerciseFromAdd(selectedVariant,updatedExercise){
  if(!selectedVariant||!updatedExercise)return false;const old=state.exerciseCatalog.find(e=>e.id===selectedVariant.id)||selectedVariant;const e={...updatedExercise,id:old.id||identityForNew(old,state)};
- if(duplicateVariation(e,old)){variationCollision();return false;}
+ const conflict=duplicateVariation(e,old);if(conflict){variationCollision(conflict);return false;}
  const countChanged=Number(old.sets)!==Number(e.sets),noteChanged=String(old.note||'')!==String(e.note||'');
  const loadChanged=j=>String(old.loads?.[j]??'')!==String(e.loads?.[j]??'');
  upsertExerciseCatalog(e,old);updatedExercise.id=e.id;
@@ -7407,7 +7459,7 @@ function saveExercise(ev){
  const active=workoutEditProtected();
  if(active&&(adding||e.sets!==Number(old.sets)||e.note!==(old.note||'')||exerciseVariationSignature(e)!==exerciseVariationSignature(old)||fDay.value!==day)){ruleBusy();return;}
  if(!adding&&!structuralEditAllowed()&&['muscle','equipment','execution','grip'].some(k=>comparisonKey(e[k]||'-')!==comparisonKey(old[k]||'-'))){showCatalogNotice('Editar exercício','Conclua o treino e acesse Editar treino para alterar os atributos.');return;}
- if(duplicateVariation(e,old)){variationCollision();return;}
+ const conflict=duplicateVariation(e,old);if(conflict){variationCollision(conflict);return;}
  if(!validFormAttributes(old,e,()=>saveExercise(ev)))return;
  hideUndo();
  if(adding){upsertExerciseCatalog(e,old);state.workouts[buildAddDay].push(structuredClone(e));}
@@ -8171,7 +8223,7 @@ function getExistingExerciseVariations(name){
   const unique=new Map();
   [...(state.exerciseCatalog||[]),...Object.values(state.workouts||{}).flat()].forEach(ex=>{
     if(comparisonKey(ex?.name)!==key) return;
-    const signature=['muscle','equipment','execution','grip'].map(k=>variationValueKey(ex?.[k])).join('|');
+    const signature=exerciseVariationSignature(ex);
     if(!unique.has(signature)) unique.set(signature,ex);
   });
   return [...unique.values()];
@@ -8183,7 +8235,7 @@ function openExerciseVariation(name){
   const isNew=existing.length===0 && !pendingExerciseRename?.newName;
   document.getElementById('duplicateExerciseTitle').textContent=isNew?'CRIAR EXERCÍCIO':'CRIAR VARIAÇÃO DO EXERCÍCIO';
   document.getElementById('duplicateExerciseDialog').classList.toggle('create-exercise-mode',isNew);
-  document.querySelector('#duplicateExerciseDialog .variation-intro').textContent=isNew?'Este exercício ainda não está cadastrado. Selecione os atributos abaixo para criar um novo exercício.':'Para criar uma variação deste exercício, altere pelo menos um atributo em relação às versões já cadastradas.';
+  document.querySelector('#duplicateExerciseDialog .variation-intro').textContent=isNew?'Este exercício ainda não está cadastrado. Selecione os atributos abaixo para criar um novo exercício.':'Mantenha o grupo muscular e altere o equipamento e/ou a execução. A pegada não diferencia variações. Para outro grupo muscular, diferencie o nome.';
   document.getElementById('saveVariationBtn').textContent=isNew?'Criar exercício':'Criar variação';
   const config=[
     ['variationMuscle','muscle'],
@@ -8239,23 +8291,18 @@ function saveExerciseVariation(){
   if(pendingExerciseRename?.newName){
     if(workoutEditProtected()&&linkedSignature(pendingExerciseRename.signature)){ruleBusy();return;}
     const original=pendingExerciseRename.original;
-    const sameAsOther=existing.some(ex=>exerciseVariationSignature(ex)!==pendingExerciseRename.signature && ['muscle','equipment','execution','grip'].every(k=>variationValueKey(ex?.[k])===variationValueKey(variation[k])));
-    if(sameAsOther){showCatalogNotice('Atributos já cadastrados','Escolha pelo menos um atributo diferente da outra versão para validar a alteração do nome.');return;}
+    const conflict=registrationConflictIn(existing,variation,original);
+    if(conflict==='muscle'){requestDistinctExerciseName(variation,original,name=>{pendingExerciseRename.newName=name;pendingExerciseVariationName=name;saveExerciseVariation();});return;}
+    if(conflict){variationCollision(conflict);return;}
     hideUndo();
     const oldSig=pendingExerciseRename.signature;
     [...(state.exerciseCatalog||[]),...Object.values(state.workouts||{}).flat()].forEach(ex=>{if(exerciseVariationSignature(ex)===oldSig)Object.assign(ex,{name:pendingExerciseRename.newName,muscle:variation.muscle,equipment:variation.equipment,execution:variation.execution,grip:variation.grip});});
     pendingExerciseRename=null;closeExerciseVariation();save();renderAllCatalogLists();refreshAllStyledSelects();render();
     document.getElementById('catalogFeedback').textContent=`Exercício renomeado para "${variation.name}" com atributos atualizados.`;return;
   }
-  const same=existing.some(ex=>
-    ['muscle','equipment','execution','grip'].every(k=>
-      variationValueKey(ex?.[k])===variationValueKey(variation[k])
-    )
-  );
-  if(same){
-    variationCollision();
-    return;
-  }
+  const conflict=registrationConflictIn(existing,variation);
+  if(conflict==='muscle'){requestDistinctExerciseName(variation,null,name=>{pendingExerciseVariationName=name;saveExerciseVariation();});return;}
+  if(conflict){variationCollision(conflict);return;}
   state.exerciseCatalog=Array.isArray(state.exerciseCatalog)?state.exerciseCatalog:[];
   hideUndo();
   variation.id=identityForNew(variation,state);
@@ -8416,7 +8463,9 @@ function saveSharedCatalogExercise(){
  const old=catalogEditing;if(!old)return;
  const e=readExerciseForm(old);if(!e.name)return;
  if(workoutEditProtected()&&findExerciseWorkoutDay(old)!=='-'&&(e.name!==old.name||e.sets!==Number(old.sets)||e.note!==(old.note||'')||exerciseVariationSignature(e)!==exerciseVariationSignature(old))){ruleBusy();return;}
- if(duplicateVariation(e,old)){variationCollision();return;}if(!validFormAttributes(old,e,()=>saveSharedCatalogExercise()))return;
+ const conflict=duplicateVariation(e,old);
+ if(conflict==='muscle'&&exerciseNameKey(e)!==exerciseNameKey(old)){requestDistinctExerciseName(e,old,name=>{fName.value=name;window.__acceptedExerciseName=name;saveSharedCatalogExercise();});return;}
+ if(conflict){variationCollision(conflict);return;}if(!validFormAttributes(old,e,()=>saveSharedCatalogExercise()))return;
  hideUndo();preserveExerciseDropdownValues(old);
  if(!updateCanonicalExerciseFromAdd(old,e))return;
  if(!save())return;closeModal();renderAllCatalogLists();refreshAllStyledSelects();renderEquipmentOptions();render();
@@ -8430,6 +8479,10 @@ function saveExerciseCatalogRename(){
   const collision=(state.exerciseCatalog||[]).some(ex=>comparisonKey(ex.name)===comparisonKey(newName)&&exerciseVariationSignature(ex)!==pendingExerciseRename.signature)
     ||Object.values(state.workouts||{}).flat().some(ex=>comparisonKey(ex.name)===comparisonKey(newName)&&exerciseVariationSignature(ex)!==pendingExerciseRename.signature);
   if(collision){
+    const proposed={...original,name:newName};
+    if(registrationConflictIn(getExistingExerciseVariations(newName),proposed,original)==='muscle'){
+      requestDistinctExerciseName(proposed,original,name=>{document.getElementById('catalogEditInput').value=name;saveExerciseCatalogRename();});return true;
+    }
     closeCatalogEdit();
     pendingExerciseRename.newName=newName;
     openExerciseVariation(newName);
@@ -8620,7 +8673,7 @@ function renderTrainingLibrary(){const l=state.trainingLibrary,locked=libraryLoc
 function openBackupMenu(){libraryTab="current";renderTrainingLibrary();const p=document.getElementById('backupMenuConfirm');p.hidden=false;p.scrollTop=0;document.body.classList.add('summary-page-open');}
 function closeBackupMenu(){document.getElementById('backupMenuConfirm').hidden=true;document.body.classList.remove('summary-page-open');}
 let libraryPending=null;
-function catalogMaster110(x,e){return x.exerciseCatalog.find(m=>exerciseVariationSignature(m)===exerciseVariationSignature(e))||x.exerciseCatalog.find(m=>(m.id===e.id||m.id===historyIdentity(e,x))&&eq(evolutionAttributes(m),evolutionAttributes(e)));}
+function catalogMaster110(x,e){return x.exerciseCatalog.find(m=>m.id===e.id&&exerciseNameKey(m)===exerciseNameKey(e)&&exerciseAttributeKey(m,'muscle')===exerciseAttributeKey(e,'muscle'))||x.exerciseCatalog.find(m=>exerciseVariationSignature(m)===exerciseVariationSignature(e))||x.exerciseCatalog.find(m=>(m.id===e.id||m.id===historyIdentity(e,x))&&eq(evolutionAttributes(m),evolutionAttributes(e)));}
 function restoreArchivedCatalog110(x,workouts){const restored=[];for(const e of Object.values(workouts||{}).flat()){let m=catalogMaster110(x,e);if(!m){m=structuredClone(e);if(!m.id||x.exerciseCatalog.some(a=>a.id===m.id))m.id=identityForNew(m,x);x.exerciseCatalog.push(m);restored.push(m);}for(const k of ['muscle','equipment','execution','grip']){const v=m[k];if(v&&v!=='-'&&!x.catalogs[k].some(a=>comparisonKey(a)===comparisonKey(v)))x.catalogs[k].push(v);}}return restored;}
 function syncRestoredWorkouts110(x){for(const e of Object.values(x.workouts).flat()){const m=catalogMaster110(x,e);if(m)for(const k of ['id','name','muscle','equipment','execution','grip'])e[k]=m[k];}}
 function missingArchived111(t){
@@ -8662,11 +8715,13 @@ function closeLibraryConfirm(){libraryPending=null;document.getElementById('libr
 function commitLibrary(next,restoringPrevious=false,keepCatalogUndo=false){
  if(workoutStorageReadBlocked)return false;const previous=state;
  if(!restoringPrevious&&duplicateLinks(next.workouts).length){showCatalogNotice('Exercícios vinculados mais de uma vez','A ficha possui vínculos duplicados e não pode ser ativada. Nenhum dado foi alterado.');return false;}
+ const conflict=!restoringPrevious&&registrationChangeConflict(previous.exerciseCatalog||[],next.exerciseCatalog||[]);
+ if(conflict){variationCollision(conflict);return false;}
  reconcileIdentities(next);if(!restoringPrevious&&duplicateLinks(next.workouts).length){showCatalogNotice('Exercícios vinculados mais de uma vez','A ficha possui vínculos duplicados e não pode ser ativada. Nenhum dado foi alterado.');return false;}state=next;day=days.includes(next.selectedDay)?next.selectedDay:days[0];if(!save()){state=previous;return false;}
  if(previous.trainingLibrary?.current?.id!==state.trainingLibrary?.current?.id)resetWeeklyFichaSelection();
  if(keepCatalogUndo)clearFichaUndo110();else{undoHistory.length=0;pendingUndoEntry=null;persistUndoHistory();hideUndo();}exerciseCollapseOverrides.clear();render();renderTrainingLibrary();return true;
 }
-function confirmLibraryAction(){if(protectedWorkoutDay())return;const p=libraryPending;closeLibraryConfirm();if(!p)return;if(hasWorkoutInProgress()){ruleBusy();return;}if(libraryLocked())return;recordWeeklyPlan(state);const next=structuredClone(state),l=next.trainingLibrary;const idx=l.archived.findIndex(t=>t.id===p.id);if(p.action==='delete'){if(idx<0)return;l.archived.splice(idx,1);if(next.sameDayReturn?.previousId===p.id)delete next.sameDayReturn;}else{if(p.action==='activate'&&idx<0)return;const returnEligible=p.action==='activate'&&eligibleReturn111(next,p.id);const target=p.action==='activate'?l.archived.splice(idx,1)[0]:null;const today=libraryDate(),now=Date.now();if(p.action==='new'){next.buildRollback={draftId:l.next,current:structuredClone(l.current),nextId:l.next,catalog:structuredClone(next.exerciseCatalog),emptyNewLibrary:!!next.emptyNewLibrary,snapshot:librarySnapshot(),todayNoticeDismissedDate:next.todayNoticeDismissedDate??null,todayNoticeResumeAt:next.todayNoticeResumeAt??null};}l.current.periods[l.current.periods.length-1].end=today;l.current.periods[l.current.periods.length-1].endAt=now;if(p.action!=='new'&&(!next.emptyNewLibrary||Object.values(next.workouts).some(a=>a.length)))l.archived.unshift({...l.current,archived:today,snapshot:librarySnapshot()});delete next.emptyNewLibrary;if(target){const {snapshot,archived,...meta}=target;l.current=meta;l.current.periods.push({start:today,end:null,startAt:now});Object.assign(next,snapshot);resetLibraryProgress(next);restoreReturn111(next,snapshot);delete next.sameDayReturn;restoreArchivedCatalog110(next,next.workouts);for(const ex of Object.values(next.workouts).flat()){const master=next.exerciseCatalog.find(e=>exerciseVariationSignature(e)===exerciseVariationSignature(ex))||next.exerciseCatalog.find(e=>(e.id===ex.id||next.exerciseIdentity?.aliases?.[ex.id]===e.id)&&JSON.stringify(evolutionAttributes(e))===JSON.stringify(evolutionAttributes(ex)));if(master)for(const k of ['id','name','muscle','equipment','execution','grip'])ex[k]=master[k];}}else{next.buildMode=true;const id=l.next++;l.current={id,name:'Treino '+String(id).padStart(2,'0'),created:today,periods:[{start:today,end:null,startAt:now}]};Object.assign(next,{workouts:Object.fromEntries(days.map(d=>[d,[]])),checks:{},notes:{},weeklyChecks:{},sessions:{},selectedDay:day});resetLibraryProgress(next);}}if(commitLibrary(next)&&p.action!=='delete'){setLibraryTab('current');document.getElementById('backupMenuConfirm').scrollTop=0;if(p.action==='new'){closeBackupMenu();persistUiState();}}}
+function confirmLibraryAction(){if(protectedWorkoutDay())return;const p=libraryPending;closeLibraryConfirm();if(!p)return;if(hasWorkoutInProgress()){ruleBusy();return;}if(libraryLocked())return;recordWeeklyPlan(state);const next=structuredClone(state),l=next.trainingLibrary;const idx=l.archived.findIndex(t=>t.id===p.id);if(p.action==='delete'){if(idx<0)return;l.archived.splice(idx,1);if(next.sameDayReturn?.previousId===p.id)delete next.sameDayReturn;}else{if(p.action==='activate'&&idx<0)return;const returnEligible=p.action==='activate'&&eligibleReturn111(next,p.id);const target=p.action==='activate'?l.archived.splice(idx,1)[0]:null;const today=libraryDate(),now=Date.now();if(p.action==='new'){next.buildRollback={draftId:l.next,current:structuredClone(l.current),nextId:l.next,catalog:structuredClone(next.exerciseCatalog),emptyNewLibrary:!!next.emptyNewLibrary,snapshot:librarySnapshot(),todayNoticeDismissedDate:next.todayNoticeDismissedDate??null,todayNoticeResumeAt:next.todayNoticeResumeAt??null};}l.current.periods[l.current.periods.length-1].end=today;l.current.periods[l.current.periods.length-1].endAt=now;if(p.action!=='new'&&(!next.emptyNewLibrary||Object.values(next.workouts).some(a=>a.length)))l.archived.unshift({...l.current,archived:today,snapshot:librarySnapshot()});delete next.emptyNewLibrary;if(target){const {snapshot,archived,...meta}=target;l.current=meta;l.current.periods.push({start:today,end:null,startAt:now});Object.assign(next,snapshot);resetLibraryProgress(next);restoreReturn111(next,snapshot);delete next.sameDayReturn;restoreArchivedCatalog110(next,next.workouts);for(const ex of Object.values(next.workouts).flat()){const master=catalogMaster110(next,ex);if(master)for(const k of ['id','name','muscle','equipment','execution','grip'])ex[k]=master[k];}}else{next.buildMode=true;const id=l.next++;l.current={id,name:'Treino '+String(id).padStart(2,'0'),created:today,periods:[{start:today,end:null,startAt:now}]};Object.assign(next,{workouts:Object.fromEntries(days.map(d=>[d,[]])),checks:{},notes:{},weeklyChecks:{},sessions:{},selectedDay:day});resetLibraryProgress(next);}}if(commitLibrary(next)&&p.action!=='delete'){setLibraryTab('current');document.getElementById('backupMenuConfirm').scrollTop=0;if(p.action==='new'){closeBackupMenu();persistUiState();}}}
 let libraryRenameId=null,libraryViewId=null;
 function renameLibrary(id){if(protectedWorkoutDay())return;if(workoutStorageReadBlocked)return;const l=state.trainingLibrary,t=[l.current,...l.archived].find(x=>x.id===id);if(!t)return;libraryRenameId=id;const input=document.getElementById('libraryRenameInput');input.value=t.name;document.getElementById('libraryRename').hidden=false;input.focus();input.select();auditRememberForm('libraryRenameForm');}
 function closeLibraryRename(){libraryRenameId=null;document.getElementById('libraryRename').hidden=true;}
