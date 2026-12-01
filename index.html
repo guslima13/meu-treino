@@ -5502,7 +5502,7 @@ function otherRegisteredVariations(source,catalog){
  return [...unique.values()].sort((a,b)=>['equipment','execution','grip'].map(k=>String(a[k]||'-').localeCompare(String(b[k]||'-'),'pt-BR')).find(n=>n!==0)||0);
 }
 function otherVariationSource(){
- if(editIndex===null)return null;
+ // A consulta independe dos modos de edição/construção e dos bloqueios do treino.
  const original=formOriginal();if(!original)return null;
  return (state.exerciseCatalog||[]).find(e=>sameExercise(e,original))||original;
 }
@@ -5519,7 +5519,7 @@ function closeOtherVariations(restoreFocus=true){
  if(restoreFocus&&modal.classList.contains('open'))document.getElementById('otherVariationsBtn')?.focus({preventScroll:true});
 }
 function openOtherVariations(){
- if(!modal.classList.contains('open')||editIndex===null)return;
+ if(!modal.classList.contains('open'))return;
  const source=otherVariationSource(),variants=otherRegisteredVariations(source,state.exerciseCatalog);
  syncOtherVariationsButton();
  if(!source||!variants.length||document.getElementById('otherVariationsDialog'))return;
@@ -7500,7 +7500,7 @@ fNameSelect.addEventListener('change',()=>{
   const selected=fNameSelect.selectedOptions[0];
   const index=Number(fNameSelect.value);
   const chosen=Number.isInteger(index)?exercisePickerVariants[index]:null;
-  if(!selected || selected.disabled || !chosen) return;
+  if(!selected || selected.disabled || !chosen || fNameSelect.value===''){syncOtherVariationsButton();return;}
   clearNewExercisePickerMark(chosen);renderExerciseCatalogList();
   fName.value=String(chosen.name||'');
   handleExerciseNameInput(chosen);
@@ -7511,6 +7511,7 @@ fNameSelect.addEventListener('change',()=>{
   }
   syncExerciseIdentityLock();
   rememberFormAttributes();
+  syncOtherVariationsButton();
   refreshStyledSelect(fNameSelect);
 });
 
@@ -11883,7 +11884,7 @@ body:has(#exerciseReplaceModal) #undoToast{visibility:hidden;pointer-events:none
 #otherVariationsBtn:disabled{color:#626b63;cursor:default}
 #otherVariationsBtn:disabled .other-variations-chip{border-color:#343c36;background:#1b201c}
 #otherVariationsBtn:focus-visible{outline:2px solid #d7ff00;outline-offset:2px;border-radius:5px}
-@media(max-width:350px){#modal.existing-exercise .exercise-edit-heading #modalTitle{font-size:17px!important;line-height:22px!important}}
+@media(max-width:350px){#modal .exercise-edit-heading:has(#otherVariationsBtn:not([hidden])) #modalTitle{font-size:17px!important;line-height:22px!important}}
 #otherVariationsDialog{z-index:12010}
 #otherVariationsDialog .confirm-dialog>h2{color:#d7ff00}
 #otherVariationsDialog .other-variations-context{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
