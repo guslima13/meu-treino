@@ -1979,6 +1979,11 @@ select:focus {
 .catalog-list-item span{min-width:0;overflow-wrap:anywhere}
 .catalog-list-item .btn{flex:0 0 auto;padding:6px 9px}
 .catalog-empty{padding:8px;color:var(--muted);font-size:12px}
+#infoCatalogModal .catalog-sort{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:3px 0 7px;border-bottom:1px solid #303b35}
+#infoCatalogModal .catalog-sort-label{font-size:11px;color:var(--muted);font-weight:700}
+#infoCatalogModal .catalog-sort .btn{min-height:32px;padding:5px 9px;font-size:11px;white-space:nowrap;background:#141a17;color:var(--muted);border:1px solid #394743}
+#infoCatalogModal .catalog-sort .btn[aria-pressed="true"]{color:#d7ff00;border-color:#80972c;background:#202b18}
+#infoCatalogModal .catalog-sort .btn:focus-visible{outline:2px solid #d7ff00;outline-offset:2px}
 .catalog-search{display:flex;align-items:center;gap:9px;padding:9px 10px;border:1px solid #394743;border-radius:9px;background:#0f1212;color:var(--muted)}
 .catalog-search svg{width:17px;height:17px;flex:0 0 17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .catalog-search input{flex:1;min-width:0;padding:0;border:0!important;outline:0;background:transparent!important;box-shadow:none!important;color:var(--text);font:inherit}
@@ -4866,7 +4871,7 @@ body.weekly-evolution-open{overflow:hidden}
       <a class="menu-connection" href="https://open.spotify.com/" onclick="openTrainingConnection(event,'spotify')" aria-label="Abrir Spotify"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#1DB954"/><path d="M6 9c4-1 8-.6 12 1.5M7 12.5c3.4-.8 6.6-.3 10 1.1M8 16c2.6-.5 5-.2 7.6.9" fill="none" stroke="#101010" stroke-width="1.7" stroke-linecap="round"/></svg><span>Spotify</span></a>
       <a class="menu-connection" href="https://www.youtube.com/" onclick="openTrainingConnection(event,'youtube')" aria-label="Abrir YouTube"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="4" width="22" height="16" rx="5" fill="#FF0033"/><path d="m10 8 6 4-6 4z" fill="#fff"/></svg><span>YouTube</span></a>
     </div>
-    <div class="menu-version">Versão 1.1.16</div>
+    <div class="menu-version">Versão 1.1.17 (teste)</div>
     </nav>
   </div>
 </div>
@@ -8035,14 +8040,33 @@ function closeInfoCatalog(){
 }
 
 const catalogLabels={muscle:'Grupo muscular',equipment:'Equipamento',execution:'Execução',grip:'Pegada'};
+const catalogSortModes={exercise:'alpha',muscle:'alpha',equipment:'alpha',execution:'alpha',grip:'alpha'};
+function catalogSortMarkup(category){
+ const mode=catalogSortModes[category];
+ return '<div class="catalog-sort" role="group" aria-label="Ordenar lista"><span class="catalog-sort-label">Ordenar por:</span>'+[['alpha','A–Z'],['recent','Mais recentes']].map(([key,label])=>'<button type="button" class="btn" data-catalog-sort="'+category+'" data-sort-mode="'+key+'" aria-pressed="'+String(mode===key)+'">'+label+'</button>').join('')+'</div>';
+}
+function catalogRegistrationRanks(items,key){
+ const ranks=new Map();items.forEach((item,index)=>{const k=key(item);if(!ranks.has(k))ranks.set(k,index);});return ranks;
+}
+function catalogRecentCompare(ranks,keyA,keyB,labelA,labelB){
+ return (ranks.get(keyB)??-1)-(ranks.get(keyA)??-1)||labelA.localeCompare(labelB,'pt-BR');
+}
+function orderedCatalogValues(category,values,x=state){
+ if(catalogSortModes[category]!=='recent')return values;
+ const ranks=catalogRegistrationRanks(x.catalogs?.[category]||[],comparisonKey);
+ return [...values].sort((a,b)=>catalogRecentCompare(ranks,comparisonKey(a),comparisonKey(b),a,b));
+}
+function compareCatalogExerciseRows(a,b,ranks){
+ return catalogSortModes.exercise==='recent'?catalogRecentCompare(ranks,exerciseVariationSignature(a.ex),exerciseVariationSignature(b.ex),a.label,b.label):a.label.localeCompare(b.label,'pt-BR');
+}
 function renderCatalogList(category){
   const container=document.getElementById('catalogList-'+category);
   if(!container) return;
-  const values=getCatalogValues(category,false);
-  container.innerHTML=values.length?values.map(value=>`
+  const values=orderedCatalogValues(category,getCatalogValues(category,false));
+  container.innerHTML=catalogSortMarkup(category)+(values.length?values.map(value=>`
     <div class="catalog-list-item"><span>${esc(value)}</span>
       <div style="display:flex;gap:6px"><button type="button" class="btn" data-catalog-edit="${category}" data-catalog-value="${esc(value)}">Editar</button><button type="button" class="btn danger" data-catalog-delete="${category}" data-catalog-value="${esc(value)}">Excluir</button></div>
-    </div>`).join(''):'<div class="catalog-empty">Nenhuma opção cadastrada.</div>';
+    </div>`).join(''):'<div class="catalog-empty">Nenhuma opção cadastrada.</div>');
  syncProtectedControls();
 }
 function exerciseVariationSignature(ex){
@@ -8196,13 +8220,14 @@ function renderExerciseCatalogList(){
   const search=document.getElementById('exerciseCatalogSearch');
   const results=document.getElementById('exerciseCatalogResults')||container;
   const query=String(search?.value||'').trim().toLocaleLowerCase('pt-BR');
+  const ranks=catalogRegistrationRanks(state.exerciseCatalog||[],exerciseVariationSignature);
   const visible=variants.map((ex,index)=>({ex,index,label:labels[index]}))
     .filter(item=>!query || item.label.toLocaleLowerCase('pt-BR').includes(query))
-    .sort((a,b)=>a.label.localeCompare(b.label,'pt-BR'));
-  results.innerHTML=visible.length?visible.map(({label,index,ex})=>`
+    .sort((a,b)=>compareCatalogExerciseRows(a,b,ranks));
+  results.innerHTML=catalogSortMarkup('exercise')+(visible.length?visible.map(({label,index,ex})=>`
     <div class="catalog-list-item"><span>${esc(label)}${newExercisePickerSignatures.has(exerciseVariationSignature(ex))?'<b class="new-exercise-tag"> - NOVO</b>':''}</span>
       <div style="display:flex;gap:6px"><button type="button" class="btn" data-exercise-catalog-edit="${index}">Editar</button><button type="button" class="btn danger" data-exercise-catalog-delete="${index}">Excluir</button></div>
-    </div>`).join(''):`<div class="catalog-empty">${query?'Nenhum exercício encontrado.':'Nenhum exercício cadastrado.'}</div>`;
+    </div>`).join(''):`<div class="catalog-empty">${query?'Nenhum exercício encontrado.':'Nenhum exercício cadastrado.'}</div>`);
  syncProtectedControls();
 }
 function addExerciseCatalogValue(){
@@ -8979,6 +9004,17 @@ document.getElementById('saveEquipmentPrepositionBtn').onclick=saveEquipmentPrep
 document.getElementById('equipmentPrepositionDialog').addEventListener('click',event=>{if(event.target.id==='equipmentPrepositionDialog') closeEquipmentPrepositionDialog();});
 document.getElementById('exerciseCatalogSearch').addEventListener('input',renderExerciseCatalogList);
 document.getElementById('infoCatalogModal').addEventListener('click',event=>{
+  const sortButton=event.target.closest('[data-catalog-sort]');
+  if(sortButton){
+    const category=sortButton.dataset.catalogSort,mode=sortButton.dataset.sortMode;
+    if(!Object.hasOwn(catalogSortModes,category)||!['alpha','recent'].includes(mode))return;
+    if(catalogSortModes[category]!==mode){
+      catalogSortModes[category]=mode;
+      if(category==='exercise')renderExerciseCatalogList();else renderCatalogList(category);
+      document.querySelector('#infoCatalogModal [data-catalog-sort="'+category+'"][data-sort-mode="'+mode+'"]')?.focus({preventScroll:true});
+    }
+    return;
+  }
   const listButton=event.target.closest('[data-catalog-list]');
   if(listButton){
     const category=listButton.dataset.catalogList;
