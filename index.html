@@ -4871,7 +4871,7 @@ body.weekly-evolution-open{overflow:hidden}
       <a class="menu-connection" href="https://open.spotify.com/" onclick="openTrainingConnection(event,'spotify')" aria-label="Abrir Spotify"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#1DB954"/><path d="M6 9c4-1 8-.6 12 1.5M7 12.5c3.4-.8 6.6-.3 10 1.1M8 16c2.6-.5 5-.2 7.6.9" fill="none" stroke="#101010" stroke-width="1.7" stroke-linecap="round"/></svg><span>Spotify</span></a>
       <a class="menu-connection" href="https://www.youtube.com/" onclick="openTrainingConnection(event,'youtube')" aria-label="Abrir YouTube"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="4" width="22" height="16" rx="5" fill="#FF0033"/><path d="m10 8 6 4-6 4z" fill="#fff"/></svg><span>YouTube</span></a>
     </div>
-    <div class="menu-version">Versão 1.1.17</div>
+    <div class="menu-version">Versão 1.1.18 (teste)</div>
     </nav>
   </div>
 </div>
@@ -5270,7 +5270,10 @@ body.weekly-evolution-open{overflow:hidden}
   </div>
 <div class="dialog">
 
-<h2 id="modalTitle">EDITAR EXERCÍCIO</h2>
+<div class="exercise-edit-heading">
+  <h2 id="modalTitle">EDITAR EXERCÍCIO</h2>
+  <button type="button" id="otherVariationsBtn" aria-haspopup="dialog" aria-controls="otherVariationsDialog" hidden disabled><span class="other-variations-chip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5ZM3 12l9 5 9-5M3 16l9 5 9-5"/></svg><span id="otherVariationsLabel">Variações (0)</span></span></button>
+</div>
 
 <form id="exerciseForm">
 
@@ -5488,6 +5491,61 @@ function reconcileIdentities(x,migrateCatalog=false){
 function historyIdentity(h,x){const r=x.exerciseIdentity||{};let id=h.exerciseId||h.id;if(id){const visited=new Set();while(r.aliases?.[id]&&!visited.has(id)){visited.add(id);id=r.aliases[id];}return id;}return h.variationSignature||exerciseVariationSignature({name:h.exerciseName,muscle:h.muscle,equipment:h.equipment,execution:h.execution,grip:h.grip});}
 function rememberPerformedLoad(e,j,done){const session=state.sessions[day];if(!session||!e)return;session.performedLoads||={};const values=session.performedLoads[e.id]||={};if(done)values[j]=String(e.loads?.[j]??'');else delete values[j];}
 function formOriginal(){return catalogEditing||(editIndex===null?(fNameSelect.value!==''?exercisePickerVariants[Number(fNameSelect.value)]:null):state.workouts[day]?.[editIndex]);}
+// Consult the registered exercise, not a pending and potentially unconfirmed form change.
+function otherRegisteredVariations(source,catalog){
+ if(!source||!exerciseNameKey(source))return [];
+ const unique=new Map();
+ for(const ex of catalog||[]){
+  if(exerciseNameKey(ex)!==exerciseNameKey(source)||exerciseAttributeKey(ex,'muscle')!==exerciseAttributeKey(source,'muscle')||sameExercise(ex,source))continue;
+  const sig=exerciseVariationSignature(ex);if(!unique.has(sig))unique.set(sig,ex);
+ }
+ return [...unique.values()].sort((a,b)=>['equipment','execution','grip'].map(k=>String(a[k]||'-').localeCompare(String(b[k]||'-'),'pt-BR')).find(n=>n!==0)||0);
+}
+function otherVariationSource(){
+ if(editIndex===null)return null;
+ const original=formOriginal();if(!original)return null;
+ return (state.exerciseCatalog||[]).find(e=>sameExercise(e,original))||original;
+}
+function syncOtherVariationsButton(){
+ const btn=document.getElementById('otherVariationsBtn'),label=document.getElementById('otherVariationsLabel');
+ const source=otherVariationSource(),count=otherRegisteredVariations(source,state.exerciseCatalog).length;
+ btn.hidden=!source;btn.disabled=!source||count===0;
+ label.textContent='Variações ('+count+')';
+ btn.setAttribute('aria-label',count+' outras variações cadastradas');
+}
+function closeOtherVariations(restoreFocus=true){
+ const overlay=document.getElementById('otherVariationsDialog');if(!overlay)return;
+ overlay.remove();
+ if(restoreFocus&&modal.classList.contains('open'))document.getElementById('otherVariationsBtn')?.focus({preventScroll:true});
+}
+function openOtherVariations(){
+ if(!modal.classList.contains('open')||editIndex===null)return;
+ const source=otherVariationSource(),variants=otherRegisteredVariations(source,state.exerciseCatalog);
+ syncOtherVariationsButton();
+ if(!source||!variants.length||document.getElementById('otherVariationsDialog'))return;
+ const overlay=document.createElement('div');overlay.id='otherVariationsDialog';overlay.className='confirm-backdrop';
+ const panel=document.createElement('section');panel.className='confirm-dialog';panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-labelledby','otherVariationsTitle');
+ const title=document.createElement('h2');title.id='otherVariationsTitle';title.textContent='OUTRAS VARIAÇÕES';
+ const context=document.createElement('p');context.className='other-variations-context';context.textContent=source.name+' · '+(source.muscle||'-')+' · '+variants.length+(variants.length===1?' variação cadastrada':' variações cadastradas');
+ const list=document.createElement('div');list.className='other-variations-list';
+ for(const ex of variants){
+  const item=document.createElement('div');item.className='other-variation-item';
+  for(const [key,label] of [['equipment','Equipamento'],['execution','Execução'],['grip','Pegada']]){
+   const row=document.createElement('div');row.className='other-variation-field';
+   const caption=document.createElement('span');caption.textContent=label;
+   const value=document.createElement('b');value.textContent=String(ex[key]||'-');
+   row.append(caption,value);item.append(row);
+  }
+  list.append(item);
+ }
+ const actions=document.createElement('div');actions.className='confirm-actions';
+ const close=document.createElement('button');close.type='button';close.className='btn primary';close.textContent='Fechar';close.onclick=()=>closeOtherVariations();
+ overlay.addEventListener('keydown',event=>{
+  if(event.key==='Escape'){event.preventDefault();event.stopPropagation();closeOtherVariations();}
+  else if(event.key==='Tab'){event.preventDefault();close.focus();}
+ });
+ actions.append(close);panel.append(title,context,list,actions);overlay.append(panel);document.body.append(overlay);close.focus({preventScroll:true});
+}
 function readExerciseForm(old){return {...old,id:old.id||identityForNew(old,state),name:String(fName.value).trim(),muscle:fMuscle.value.trim(),equipment:String(editIndex===null?fEquipment.value:fEquipmentEdit.value).trim()||'-',execution:fExecution.value.trim()||'-',grip:fGrip.value.trim()||'-',sets:Math.max(1,Math.min(Math.max(5,Number(old.sets)||1),Math.trunc(Number(fSets.value)||1))),note:fNote.value.trim(),loads:readLoadFields()};}
 function variationFields(){return [[fMuscle,'muscle'],[editIndex===null?fEquipment:fEquipmentEdit,'equipment'],[fExecution,'execution'],[fGrip,'grip']];}
 function rememberFormAttributes(){window.__acceptedExerciseAttributes=Object.fromEntries(variationFields().map(([f,k])=>[k,f.value]));window.__acceptedExerciseName=fName.value;}
@@ -7378,6 +7436,7 @@ if(catalogEditing)document.querySelector('#exerciseForm button[type=submit]').te
 document.body.classList.remove('exercise-page-open');
 document.getElementById('exercisePageEyebrow').textContent=i===null?'GERENCIAR TREINO':'EDITAR EXERCÍCIO';
   rememberFormAttributes();
+  syncOtherVariationsButton();
   auditRememberForm("exerciseForm");
 
 }
@@ -7456,6 +7515,7 @@ fNameSelect.addEventListener('change',()=>{
 });
 
 function closeModal(){
+ closeOtherVariations(false);
  hideAuditLoadToast();
  document.querySelectorAll('.styled-select-menu[data-portal="true"]').forEach(closeStyledSelectMenu);
  document.getElementById("editDayOverview").hidden=true;
@@ -9091,6 +9151,7 @@ e.target.value='';
 
 cancelBtn.onclick=()=>auditDiscardForm("exerciseForm",closeModal);
 
+document.getElementById('otherVariationsBtn').addEventListener('click',openOtherVariations);
 exerciseForm.onsubmit=saveExercise;
 function updateSetCount(nextValue){
   if(!validateDurationFields(false))return;
@@ -11812,6 +11873,25 @@ body:has(#exerciseReplaceModal) #undoToast{visibility:hidden;pointer-events:none
 #modal #fName.locked-exercise-name:disabled{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239ba69b' stroke-width='1.8'%3E%3Crect x='5' y='10' width='14' height='11' rx='2'/%3E%3Cpath d='M8 10V7a4 4 0 0 1 8 0v3'/%3E%3C/svg%3E")!important;background-position:right 10px center!important;background-size:15px!important;background-repeat:no-repeat!important;padding-right:32px!important;}
 #workoutActionCountdown{grid-column:1/-1;text-align:center;color:#d7ff00;font-size:12px;line-height:1.2;font-weight:650;font-variant-numeric:tabular-nums;padding:0 0 2px}#workoutActionCountdown[hidden]{display:none!important}
 .workout-grace #exerciseList .actions .iconbtn:disabled,.workout-grace #infoCatalogModal button:disabled,.workout-grace #infoCatalogModal input:disabled{opacity:.42!important;cursor:not-allowed;}
+/* Consulta compacta de outras variações na edição do exercício. */
+#modal .exercise-edit-heading{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:0 0 16px;min-width:0}
+#modal .exercise-edit-heading #modalTitle{margin:0!important;min-width:0;flex:1}
+#otherVariationsBtn{appearance:none;display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center;min-height:28px;padding:0;border:0;background:transparent;color:#d7ff00;cursor:pointer;font-family:inherit}
+#otherVariationsBtn[hidden]{display:none!important}
+#otherVariationsBtn .other-variations-chip{display:inline-flex;align-items:center;justify-content:center;gap:3px;height:22px;padding:0 5px;border:1px solid #485634;border-radius:5px;background:#20291c;color:inherit;font-size:10px;font-weight:400;line-height:1;white-space:nowrap}
+#otherVariationsBtn svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#otherVariationsBtn:disabled{color:#626b63;cursor:default}
+#otherVariationsBtn:disabled .other-variations-chip{border-color:#343c36;background:#1b201c}
+#otherVariationsBtn:focus-visible{outline:2px solid #d7ff00;outline-offset:2px;border-radius:5px}
+@media(max-width:350px){#modal.existing-exercise .exercise-edit-heading #modalTitle{font-size:17px!important;line-height:22px!important}}
+#otherVariationsDialog{z-index:12010}
+#otherVariationsDialog .confirm-dialog>h2{color:#d7ff00}
+#otherVariationsDialog .other-variations-context{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+#otherVariationsDialog .other-variations-list{display:grid;gap:8px;margin-top:12px}
+#otherVariationsDialog .other-variation-item{display:grid;gap:5px;padding:10px;border:1px solid #394743;border-radius:9px;background:#101514}
+#otherVariationsDialog .other-variation-field{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:8px;align-items:start;font-size:13px;line-height:1.4}
+#otherVariationsDialog .other-variation-field span{color:var(--muted)}
+#otherVariationsDialog .other-variation-field b{font-weight:650;text-align:right;overflow-wrap:anywhere}
 /* Identificação fixa do exercício: contraste normal e sem aparência de campo editável. */
 #modal.edit-mode #fName.locked-exercise-name:disabled,#modal #fName.locked-exercise-name:disabled{opacity:1!important;filter:none!important;background-color:#1c251f!important;color:var(--text,#f0f3ef)!important;-webkit-text-fill-color:var(--text,#f0f3ef)!important;border:0!important;border-left:3px solid #d7ff00!important;border-radius:7px!important;font-weight:750!important;cursor:default!important;box-shadow:none!important;padding-left:11px!important;}
 /* Encerramento definitivo: uma única camada de esmaecimento; controles acessíveis conservam o contraste. */
