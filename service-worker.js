@@ -1,5 +1,5 @@
 // A versão do cache deve mudar a cada publicação de uma nova versão do aplicativo.
-const CACHE_NAME = 'meu-treino-v26'; // Versão 1.1.16 — Correção do grupo muscular com continuidade do histórico
+const CACHE_NAME = 'meu-treino-v27'; // Versão 1.1.17 — Ordenação por cadastro e edição
 const FILES_TO_CACHE = ['./', './index.html', './manifest.json', './icons/icon-512.svg', './icons/icon-192-v2.png'];
 self.addEventListener('install', event => {
   // Não chamar skipWaiting durante a instalação. A versão anterior continua ativa.

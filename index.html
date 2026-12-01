@@ -4871,7 +4871,7 @@ body.weekly-evolution-open{overflow:hidden}
       <a class="menu-connection" href="https://open.spotify.com/" onclick="openTrainingConnection(event,'spotify')" aria-label="Abrir Spotify"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#1DB954"/><path d="M6 9c4-1 8-.6 12 1.5M7 12.5c3.4-.8 6.6-.3 10 1.1M8 16c2.6-.5 5-.2 7.6.9" fill="none" stroke="#101010" stroke-width="1.7" stroke-linecap="round"/></svg><span>Spotify</span></a>
       <a class="menu-connection" href="https://www.youtube.com/" onclick="openTrainingConnection(event,'youtube')" aria-label="Abrir YouTube"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="4" width="22" height="16" rx="5" fill="#FF0033"/><path d="m10 8 6 4-6 4z" fill="#fff"/></svg><span>YouTube</span></a>
     </div>
-    <div class="menu-version">Versão 1.1.17 (teste)</div>
+    <div class="menu-version">Versão 1.1.17</div>
     </nav>
   </div>
 </div>
@@ -5549,7 +5549,7 @@ function collectBackupSettings(){const out=Object.fromEntries(backupSettingKeys(
 function validateBackupSettings(v){if(v===undefined)return {};if(!v||typeof v!=='object'||Array.isArray(v))throw Error('Configurações inválidas');const out={};for(const k of backupSettingKeys()){if(!Object.hasOwn(v,k))continue;const raw=v[k];if(raw===null){out[k]=null;continue;}if(typeof raw!=='string')throw Error('Configuração inválida');if(k==='smartWorkoutNewExercisePickerSignatures'){const a=JSON.parse(raw);if(!Array.isArray(a)||!a.every(x=>typeof x==='string'))throw Error('Lista inválida');}else if(k==='smartWorkoutUiState_v1'){const a=JSON.parse(raw);if(!a||typeof a!=='object'||Array.isArray(a))throw Error('Interface inválida');}else if(!Number.isFinite(Number(raw)))throw Error('Data inválida');out[k]=raw;}return out;}
 function updateImportedGreeting(){try{const name=JSON.parse(localStorage.getItem('smartWorkoutProfileV1')||'{}')?.profileName||'';document.querySelector('.greeting').textContent=name.trim()?'Olá, '+name.trim().split(/\s+/)[0]+'!':'Olá!';}catch(_){}}
 // Inverse operation calculated from before/after snapshots, applied to current state.
-function undoSnapshot(x){const wk=weekKey();return structuredClone({workouts:x.workouts,exerciseCatalog:x.exerciseCatalog,catalogs:x.catalogs,equipmentPrepositions:x.equipmentPrepositions,exerciseIdentity:x.exerciseIdentity,weeklyChecks:x.weeklyChecks?.[wk]||{},sessions:x.sessions,todayNoticeDismissedDate:x.todayNoticeDismissedDate,todayNoticeResumeAt:x.todayNoticeResumeAt,week:wk,library:x.trainingLibrary?.current?.id});}
+function undoSnapshot(x){const wk=weekKey();return structuredClone({workouts:x.workouts,exerciseCatalog:x.exerciseCatalog,catalogs:x.catalogs,equipmentPrepositions:x.equipmentPrepositions,exerciseIdentity:x.exerciseIdentity,catalogEditOrder:x.catalogEditOrder,weeklyChecks:x.weeklyChecks?.[wk]||{},sessions:x.sessions,todayNoticeDismissedDate:x.todayNoticeDismissedDate,todayNoticeResumeAt:x.todayNoticeResumeAt,week:wk,library:x.trainingLibrary?.current?.id});}
 function eq(a,b){return JSON.stringify(a)===JSON.stringify(b);}
 function inverseFields(target,before,after){for(const key of new Set([...Object.keys(before||{}),...Object.keys(after||{})])){if(eq(before?.[key],after?.[key]))continue;if(!eq(target?.[key],after?.[key]))continue;if(before?.[key]===undefined)delete target[key];else target[key]=structuredClone(before[key]);}return target;}
 function inverseObject(target,before,after){for(const key of new Set([...Object.keys(before||{}),...Object.keys(after||{})])){const a=before?.[key],b=after?.[key];if(eq(a,b))continue;if(a&&b&&target[key]&&typeof a==='object'&&!Array.isArray(a)&&typeof b==='object'&&!Array.isArray(b)){inverseObject(target[key],a,b);continue;}if(eq(target[key],b)){if(a===undefined)delete target[key];else target[key]=structuredClone(a);}}}
@@ -5571,6 +5571,7 @@ function applyInverseAction(current,entry){
  const bc=new Map(b.exerciseCatalog.map(e=>[e.id,e])),ac=new Map(a.exerciseCatalog.map(e=>[e.id,e]));const nc=new Map(n.exerciseCatalog.map(e=>[e.id,e]));for(const id of new Set([...bc.keys(),...ac.keys()])){const x=bc.get(id),y=ac.get(id),z=nc.get(id);if(eq(x,y))continue;if(x&&!y){if(!z)nc.set(id,structuredClone(x));}else if(!x&&y){if(z&&eq(z,y)){if([...Object.values(n.workouts).flat(),...protectedRollbackExercises110(n)].some(e=>sameExercise(e,z))){showCatalogNotice('Desfazer alteração','Este exercício está vinculado à ficha atual ou à ficha que poderá ser restaurada.');return null;}nc.delete(id);}}else if(z)nc.set(id,inverseFields(z,x,y));}n.exerciseCatalog=[...nc.values()];
  const sigs=new Set();for(const e of n.exerciseCatalog){const sig=exerciseVariationSignature(e);if(sigs.has(sig)){variationCollision();return null;}sigs.add(sig);}
  for(const k of ['catalogs','equipmentPrepositions','exerciseIdentity'])inverseObject(n[k]||={},b[k],a[k]);
+ if(b.catalogEditOrder||a.catalogEditOrder)inverseObject(n.catalogEditOrder||={},b.catalogEditOrder,a.catalogEditOrder);
  // Only the restart operation changes a session. Never restore a completed workout record.
  if(sameWeek&&entry.message==='Progresso do treino reiniciado'&&days.every(d=>eq(b.sessions?.[d],a.sessions?.[d])||eq(n.sessions?.[d],a.sessions?.[d]))){inverseObject(n.sessions,b.sessions,a.sessions);const changedMarks=new Set([...Object.keys(b.weeklyChecks),...Object.keys(a.weeklyChecks)]);for(const k of changedMarks)if(!eq(b.weeklyChecks[k],a.weeklyChecks[k])&&eq(marks[k],a.weeklyChecks[k])){if(b.weeklyChecks[k]===undefined)delete marks[k];else marks[k]=structuredClone(b.weeklyChecks[k]);}n.weeklyChecks[weekKey()]=marks;for(const k of ['todayNoticeDismissedDate','todayNoticeResumeAt'])if(eq(n[k],a[k]))n[k]=b[k];}
  if(entry.rename110){const {category,oldValue,newValue}=entry.rename110;if((n.catalogs[category]||[]).some(v=>comparisonKey(v)===comparisonKey(oldValue)))renameAttribute110(n,category,newValue,oldValue);}
@@ -5745,6 +5746,7 @@ function isValidWorkoutData(raw){
  if(!obj(raw)||!workouts(raw.workouts))return false;
  if(raw.exerciseCatalog!==undefined&&(!Array.isArray(raw.exerciseCatalog)||!raw.exerciseCatalog.every(exercise)))return false;
  if(raw.catalogs!==undefined&&(!obj(raw.catalogs)||Object.values(raw.catalogs).some(v=>!Array.isArray(v)||!v.every(str))))return false;
+ if(!catalogEditOrderValid(raw.catalogEditOrder))return false;
  if(raw.weeklyChecks!==undefined&&(!obj(raw.weeklyChecks)||!Object.values(raw.weeklyChecks).every(checks)))return false;
  if(raw.sessions!==undefined&&(!obj(raw.sessions)||!Object.values(raw.sessions).every(session)))return false;
  if(raw.completedWorkouts!==undefined&&(!Array.isArray(raw.completedWorkouts)||!raw.completedWorkouts.every(w=>obj(w)&&days.includes(w.day)&&Number.isFinite(Date.parse(w.finishedAt||w.startedAt))&&Array.isArray(w.exercises)&&w.exercises.every(e=>obj(e)&&str(e.exerciseName)&&Array.isArray(e.completedSets)&&e.completedSets.every(v=>typeof v==='boolean')&&Array.isArray(e.loads)))))return false;
@@ -7173,7 +7175,7 @@ function preserveExerciseDropdownValues(exercise){
 function upsertExerciseCatalog(exercise,oldExercise=null){
  const copy=structuredClone(exercise);copy.id=oldExercise?.id||copy.id||identityForNew(copy,state);
  const index=state.exerciseCatalog.findIndex(e=>e.id===copy.id||oldExercise&&exerciseVariationSignature(e)===exerciseVariationSignature(oldExercise));
- if(index>=0)state.exerciseCatalog[index]=copy;else state.exerciseCatalog.push(copy);exercise.id=copy.id;preserveExerciseDropdownValues(copy);return true;
+ if(index>=0){markExerciseEditedIfChanged(state,oldExercise||state.exerciseCatalog[index],copy);state.exerciseCatalog[index]=copy;}else state.exerciseCatalog.push(copy);exercise.id=copy.id;preserveExerciseDropdownValues(copy);return true;
 }
 
 function updateCanonicalExerciseFromAdd(selectedVariant,updatedExercise){
@@ -8043,7 +8045,7 @@ const catalogLabels={muscle:'Grupo muscular',equipment:'Equipamento',execution:'
 const catalogSortModes={exercise:'alpha',muscle:'alpha',equipment:'alpha',execution:'alpha',grip:'alpha'};
 function catalogSortMarkup(category){
  const mode=catalogSortModes[category];
- return '<div class="catalog-sort" role="group" aria-label="Ordenar lista"><span class="catalog-sort-label">Ordenar por:</span>'+[['alpha','A–Z'],['recent','Mais recentes']].map(([key,label])=>'<button type="button" class="btn" data-catalog-sort="'+category+'" data-sort-mode="'+key+'" aria-pressed="'+String(mode===key)+'">'+label+'</button>').join('')+'</div>';
+ return '<div class="catalog-sort" role="group" aria-label="Ordenar lista"><span class="catalog-sort-label">Ordenar por:</span>'+[['alpha','A–Z'],['recent','Últimos cadastrados'],['edited','Últimos editados']].map(([key,label])=>'<button type="button" class="btn" data-catalog-sort="'+category+'" data-sort-mode="'+key+'" aria-pressed="'+String(mode===key)+'">'+label+'</button>').join('')+'</div>';
 }
 function catalogRegistrationRanks(items,key){
  const ranks=new Map();items.forEach((item,index)=>{const k=key(item);if(!ranks.has(k))ranks.set(k,index);});return ranks;
@@ -8051,13 +8053,35 @@ function catalogRegistrationRanks(items,key){
 function catalogRecentCompare(ranks,keyA,keyB,labelA,labelB){
  return (ranks.get(keyB)??-1)-(ranks.get(keyA)??-1)||labelA.localeCompare(labelB,'pt-BR');
 }
+// Independent edit sequence, included in workout backups.
+function catalogEditOrderValid(order){
+ return order===undefined||!!order&&typeof order==='object'&&!Array.isArray(order)&&Object.entries(order).every(([k,v])=>['exercise','muscle','equipment','execution','grip'].includes(k)&&Array.isArray(v)&&v.every(a=>typeof a==='string')&&new Set(v).size===v.length);
+}
+function markCatalogEdited(x,category,key){
+ if(!key)return;
+ const order=x.catalogEditOrder||={};
+ order[category]=[...(order[category]||[]).filter(v=>v!==key),key];
+}
+function forgetCatalogEdited(x,category,key){
+ if(x.catalogEditOrder?.[category])x.catalogEditOrder[category]=x.catalogEditOrder[category].filter(v=>v!==key);
+}
+function catalogExerciseFields(e){
+ const sets=Number(e?.sets)||1;
+ return JSON.stringify([String(e?.name||''),...['muscle','equipment','execution','grip','note'].map(k=>String(e?.[k]??'')),sets,Array.from({length:sets},(_,i)=>String(e?.loads?.[i]??''))]);
+}
+function markExerciseEditedIfChanged(x,old,next){
+ if(old?.id&&catalogExerciseFields(old)!==catalogExerciseFields(next))markCatalogEdited(x,'exercise',old.id);
+}
 function orderedCatalogValues(category,values,x=state){
- if(catalogSortModes[category]!=='recent')return values;
- const ranks=catalogRegistrationRanks(x.catalogs?.[category]||[],comparisonKey);
+ const mode=catalogSortModes[category];
+ if(mode==='alpha')return values;
+ const ranks=mode==='edited'?catalogRegistrationRanks(x.catalogEditOrder?.[category]||[],v=>v):catalogRegistrationRanks(x.catalogs?.[category]||[],comparisonKey);
  return [...values].sort((a,b)=>catalogRecentCompare(ranks,comparisonKey(a),comparisonKey(b),a,b));
 }
-function compareCatalogExerciseRows(a,b,ranks){
- return catalogSortModes.exercise==='recent'?catalogRecentCompare(ranks,exerciseVariationSignature(a.ex),exerciseVariationSignature(b.ex),a.label,b.label):a.label.localeCompare(b.label,'pt-BR');
+function compareCatalogExerciseRows(a,b,ranks,edits){
+ const mode=catalogSortModes.exercise;
+ if(mode==='edited')return catalogRecentCompare(edits,a.ex.id,b.ex.id,a.label,b.label);
+ return mode==='recent'?catalogRecentCompare(ranks,exerciseVariationSignature(a.ex),exerciseVariationSignature(b.ex),a.label,b.label):a.label.localeCompare(b.label,'pt-BR');
 }
 function renderCatalogList(category){
   const container=document.getElementById('catalogList-'+category);
@@ -8221,9 +8245,10 @@ function renderExerciseCatalogList(){
   const results=document.getElementById('exerciseCatalogResults')||container;
   const query=String(search?.value||'').trim().toLocaleLowerCase('pt-BR');
   const ranks=catalogRegistrationRanks(state.exerciseCatalog||[],exerciseVariationSignature);
+  const edits=catalogRegistrationRanks(state.catalogEditOrder?.exercise||[],v=>v);
   const visible=variants.map((ex,index)=>({ex,index,label:labels[index]}))
     .filter(item=>!query || item.label.toLocaleLowerCase('pt-BR').includes(query))
-    .sort((a,b)=>compareCatalogExerciseRows(a,b,ranks));
+    .sort((a,b)=>compareCatalogExerciseRows(a,b,ranks,edits));
   results.innerHTML=catalogSortMarkup('exercise')+(visible.length?visible.map(({label,index,ex})=>`
     <div class="catalog-list-item"><span>${esc(label)}${newExercisePickerSignatures.has(exerciseVariationSignature(ex))?'<b class="new-exercise-tag"> - NOVO</b>':''}</span>
       <div style="display:flex;gap:6px"><button type="button" class="btn" data-exercise-catalog-edit="${index}">Editar</button><button type="button" class="btn danger" data-exercise-catalog-delete="${index}">Excluir</button></div>
@@ -8334,6 +8359,7 @@ function saveExerciseVariation(){
     if(conflict){variationCollision(conflict);return;}
     hideUndo();
     const oldSig=pendingExerciseRename.signature;
+    for(const ex of state.exerciseCatalog||[])if(exerciseVariationSignature(ex)===oldSig)markExerciseEditedIfChanged(state,ex,{...ex,name:pendingExerciseRename.newName,muscle:variation.muscle,equipment:variation.equipment,execution:variation.execution,grip:variation.grip});
     [...(state.exerciseCatalog||[]),...Object.values(state.workouts||{}).flat()].forEach(ex=>{if(exerciseVariationSignature(ex)===oldSig)Object.assign(ex,{name:pendingExerciseRename.newName,muscle:variation.muscle,equipment:variation.equipment,execution:variation.execution,grip:variation.grip});});
     pendingExerciseRename=null;closeExerciseVariation();save();renderAllCatalogLists();refreshAllStyledSelects();render();
     document.getElementById('catalogFeedback').textContent=`Exercício renomeado para "${variation.name}" com atributos atualizados.`;return;
@@ -8424,6 +8450,7 @@ function saveCatalogDependencyChanges(){
   const proposed=ex=>replacements.has(exerciseVariationSignature(ex))?{...ex,[pending.category]:replacements.get(exerciseVariationSignature(ex))}:ex;
   if(!validateCatalogTransform(proposed))return;
   recordUndo(`${catalogLabels[pending.category]} ${['execution','grip'].includes(pending.category)?'substituída e excluída':'substituído e excluído'} do cadastro`);
+  for(const ex of state.exerciseCatalog||[])markExerciseEditedIfChanged(state,ex,proposed(ex));
   [...(state.exerciseCatalog||[]),...Object.values(state.workouts||{}).flat()].forEach(ex=>{
     const replacement=replacements.get(exerciseVariationSignature(ex));
     if(replacement) ex[pending.category]=replacement;
@@ -8440,6 +8467,8 @@ function performDeleteCatalogValue(category,value,skipUndo=false){
   if(workoutEditProtected()&&Object.values(state.workouts).flat().some(e=>comparisonKey(e[category])===normalized)){ruleBusy();return;}
   if(!skipUndo) recordUndo(`${catalogLabels[category]} ${['execution','grip'].includes(category)?'excluída':'excluído'} do cadastro`);
   state.catalogs=state.catalogs||{};
+  forgetCatalogEdited(state,category,normalized);
+  for(const ex of state.exerciseCatalog||[])if(comparisonKey(ex[category])===normalized)markExerciseEditedIfChanged(state,ex,{...ex,[category]:category==='muscle'?'':'-'});
   state.catalogs[category]=(state.catalogs[category]||[]).filter(item=>comparisonKey(item)!==normalized);
   [...Object.values(state.workouts||{}).flat(),...(state.exerciseCatalog||[])].forEach(ex=>{
     if(comparisonKey(ex?.[category])===normalized) ex[category]=category==='muscle'?'':'-';
@@ -8483,6 +8512,7 @@ function saveCatalogEdit(confirmed=false){
   if(!validateCatalogTransform(ex=>comparisonKey(ex[category])===comparisonKey(oldValue)?{...ex,[category]:newValue}:ex))return;
   if(!confirmed&&oldValue!==newValue){ruleConfirm('Renomear opção',`Alterar “${oldValue}” para “${newValue}”. A alteração será aplicada ao Cadastro geral, às fichas atuais e arquivadas e aos registros históricos. Utilize para corrigir ou padronizar nomenclaturas.`,()=>saveCatalogEdit(true));return;}
   hideUndo();
+  if(oldValue!==newValue){forgetCatalogEdited(state,category,comparisonKey(oldValue));markCatalogEdited(state,category,comparisonKey(newValue));for(const ex of state.exerciseCatalog||[])if(comparisonKey(ex[category])===comparisonKey(oldValue))markExerciseEditedIfChanged(state,ex,{...ex,[category]:newValue});}
   state.catalogs[category]=(state.catalogs[category]||[]).map(v=>comparisonKey(v)===comparisonKey(oldValue)?newValue:v);
   [...(state.exerciseCatalog||[]),...Object.values(state.workouts||{}).flat()].forEach(ex=>{if(comparisonKey(ex?.[category])===comparisonKey(oldValue))ex[category]=newValue;});
   renameAttribute110(state,category,oldValue,newValue);
@@ -8533,6 +8563,7 @@ function saveExerciseCatalogRename(){
   }
   hideUndo();
   const oldSig=pendingExerciseRename.signature;
+  for(const ex of state.exerciseCatalog||[])if(exerciseVariationSignature(ex)===oldSig)markExerciseEditedIfChanged(state,ex,{...ex,name:newName});
   [...(state.exerciseCatalog||[]),...Object.values(state.workouts||{}).flat()].forEach(ex=>{if(exerciseVariationSignature(ex)===oldSig)ex.name=newName;});
   closeCatalogEdit();pendingExerciseRename=null;if(!save())return;renderAllCatalogLists();refreshAllStyledSelects();render();
   document.getElementById('catalogFeedback').textContent=`Exercício renomeado para "${newName}".`;return true;
@@ -8554,7 +8585,7 @@ function performDeleteExerciseFromGlobalCatalog(signature,label){
   recordUndo('Exercício excluído do cadastro geral');
   const matches=ex=>exerciseVariationSignature(ex)===signature;
   [...(state.exerciseCatalog||[]),...Object.values(state.workouts||{}).flat()].filter(matches).forEach(preserveExerciseDropdownValues);
-  state.exerciseCatalog.filter(matches).forEach(e=>{(state.exerciseIdentity.retired||={})[exerciseVariationSignature(e)]=e.id;});
+  state.exerciseCatalog.filter(matches).forEach(e=>{forgetCatalogEdited(state,'exercise',e.id);(state.exerciseIdentity.retired||={})[exerciseVariationSignature(e)]=e.id;});
   state.exerciseCatalog=(state.exerciseCatalog||[]).filter(ex=>!matches(ex));
   days.forEach(dayName=>{
     const list=state.workouts[dayName]||[];
@@ -9007,7 +9038,7 @@ document.getElementById('infoCatalogModal').addEventListener('click',event=>{
   const sortButton=event.target.closest('[data-catalog-sort]');
   if(sortButton){
     const category=sortButton.dataset.catalogSort,mode=sortButton.dataset.sortMode;
-    if(!Object.hasOwn(catalogSortModes,category)||!['alpha','recent'].includes(mode))return;
+    if(!Object.hasOwn(catalogSortModes,category)||!['alpha','recent','edited'].includes(mode))return;
     if(catalogSortModes[category]!==mode){
       catalogSortModes[category]=mode;
       if(category==='exercise')renderExerciseCatalogList();else renderCatalogList(category);
