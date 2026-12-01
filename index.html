@@ -4866,7 +4866,7 @@ body.weekly-evolution-open{overflow:hidden}
       <a class="menu-connection" href="https://open.spotify.com/" onclick="openTrainingConnection(event,'spotify')" aria-label="Abrir Spotify"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#1DB954"/><path d="M6 9c4-1 8-.6 12 1.5M7 12.5c3.4-.8 6.6-.3 10 1.1M8 16c2.6-.5 5-.2 7.6.9" fill="none" stroke="#101010" stroke-width="1.7" stroke-linecap="round"/></svg><span>Spotify</span></a>
       <a class="menu-connection" href="https://www.youtube.com/" onclick="openTrainingConnection(event,'youtube')" aria-label="Abrir YouTube"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="4" width="22" height="16" rx="5" fill="#FF0033"/><path d="m10 8 6 4-6 4z" fill="#fff"/></svg><span>YouTube</span></a>
     </div>
-    <div class="menu-version">Versão 1.1.15</div>
+    <div class="menu-version">Versão 1.1.16 (teste)</div>
     </nav>
   </div>
 </div>
@@ -5432,6 +5432,10 @@ function registrationConflictIn(list,e,old=null){
 }
 function registrationCandidates(){return [...(state.exerciseCatalog||[]),...Object.values(state.workouts||{}).flat()];}
 function duplicateVariation(e,old){return registrationConflictIn(registrationCandidates(),e,old);}
+function changedMuscle(old,e){return !!old&&exerciseAttributeKey(old,'muscle')!==exerciseAttributeKey(e,'muscle');}
+function muscleCorrectionNameConflict(e,old,list=registrationCandidates()){
+ return changedMuscle(old,e)&&list.some(other=>!sameExercise(other,old)&&exerciseNameKey(other)===exerciseNameKey(e));
+}
 function registrationChangeConflict(before,after){
  for(let i=0;i<after.length;i++)for(let j=i+1;j<after.length;j++){
   const kind=exerciseRegistrationConflict(after[i],after[j]);if(!kind)continue;
@@ -5444,13 +5448,13 @@ function duplicateLinks(workouts){const signatures=new Set(),ids=new Set(),dupli
 function weekdayFull(d){return d==='Sábado'?d:d+'-feira';}
 function ruleBusy(){showCatalogNotice('Treino em andamento','Finalize o treino atual antes de realizar esta alteração.');}
 function variationCollision(kind){if(kind==='muscle')showCatalogNotice('Nome de exercício já cadastrado','Já existe um exercício com esse nome em outro grupo muscular. Diferencie o nome do exercício para continuar.');else showCatalogNotice('Variação já cadastrada','Já existe um exercício com esse nome, grupo muscular, equipamento e execução. A pegada não diferencia variações. Altere o equipamento e/ou a execução.');}
-function requestDistinctExerciseName(e,old,onConfirm,onCancel=()=>{}){
+function requestDistinctExerciseName(e,old,onConfirm,onCancel=()=>{},requireUnique=false){
  document.getElementById('distinctExerciseNameDialog')?.remove();
  const overlay=document.createElement('div');overlay.id='distinctExerciseNameDialog';overlay.className='confirm-backdrop';overlay.style.zIndex='99999';
  const panel=document.createElement('section');panel.className='confirm-dialog';panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-labelledby','distinctExerciseNameTitle');
  const title=document.createElement('h2');title.id='distinctExerciseNameTitle';title.textContent='Nome de exercício já cadastrado';
- const msg=document.createElement('p');const other=registrationCandidates().find(x=>!sameExercise(x,old)&&exerciseRegistrationConflict(x,e)==='muscle');
- msg.textContent='Já existe um exercício com este nome vinculado a outro grupo muscular.';
+ const msg=document.createElement('p');const other=registrationCandidates().find(x=>!sameExercise(x,old)&&(requireUnique?exerciseNameKey(x)===exerciseNameKey(e):exerciseRegistrationConflict(x,e)==='muscle'));
+ msg.textContent=requireUnique?'Já existe outro exercício com este nome. Diferencie o nome para corrigir o grupo muscular sem perder o histórico.':'Já existe um exercício com este nome vinculado a outro grupo muscular.';
  const detail=document.createElement('p');detail.textContent='Exercício existente: '+e.name+' — '+(other?.muscle||'Outro grupo muscular')+'. Novo exercício: '+e.name+' — '+(e.muscle||'-')+'.';
  const field=document.createElement('div');field.className='field';const label=document.createElement('label');label.htmlFor='distinctExerciseNameInput';label.textContent='Diferencie o nome para continuar';const input=document.createElement('input');input.id=label.htmlFor;input.type='text';input.value=e.name;input.autocomplete='off';
  const error=document.createElement('p');error.setAttribute('role','alert');error.style.color='var(--danger)';error.hidden=true;
@@ -5458,7 +5462,7 @@ function requestDistinctExerciseName(e,old,onConfirm,onCancel=()=>{}){
  const row=document.createElement('div');row.className='confirm-actions';const cancel=document.createElement('button');cancel.type='button';cancel.className='btn';cancel.textContent='Cancelar';const confirm=document.createElement('button');confirm.type='button';confirm.className='btn primary';confirm.textContent='Confirmar';
  const close=()=>overlay.remove();
  cancel.onclick=()=>{close();onCancel();};
- const check=()=>{const name=input.value.trim();const conflict=registrationConflictIn(registrationCandidates(),{...e,name},old);let reason='';if(!name||exerciseNameKey({name})===exerciseNameKey(e))reason='Informe um nome diferente.';else if(conflict==='muscle')reason='Este nome também está cadastrado em outro grupo muscular.';else if(conflict)reason='Já existe essa combinação de equipamento e execução para este nome.';error.textContent=reason;error.hidden=!reason;if(reason){input.focus();return;}close();onConfirm(name);};
+ const check=()=>{const name=input.value.trim();const conflict=registrationConflictIn(registrationCandidates(),{...e,name},old);let reason='';if(!name||exerciseNameKey({name})===exerciseNameKey(e))reason='Informe um nome diferente.';else if(requireUnique&&muscleCorrectionNameConflict({...e,name},old))reason='Este nome já está cadastrado. Informe um nome diferente.';else if(conflict==='muscle')reason='Este nome também está cadastrado em outro grupo muscular.';else if(conflict)reason='Já existe essa combinação de equipamento e execução para este nome.';error.textContent=reason;error.hidden=!reason;if(reason){input.focus();return;}close();onConfirm(name);};
  confirm.onclick=check;input.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();check();}if(event.key==='Escape'){event.preventDefault();cancel.click();}});
  row.append(cancel,confirm);panel.append(title,msg,detail,field,row);overlay.append(panel);document.body.append(overlay);input.focus();input.setSelectionRange(input.value.length,input.value.length);
 }
@@ -5482,7 +5486,7 @@ function formOriginal(){return catalogEditing||(editIndex===null?(fNameSelect.va
 function readExerciseForm(old){return {...old,id:old.id||identityForNew(old,state),name:String(fName.value).trim(),muscle:fMuscle.value.trim(),equipment:String(editIndex===null?fEquipment.value:fEquipmentEdit.value).trim()||'-',execution:fExecution.value.trim()||'-',grip:fGrip.value.trim()||'-',sets:Math.max(1,Math.min(Math.max(5,Number(old.sets)||1),Math.trunc(Number(fSets.value)||1))),note:fNote.value.trim(),loads:readLoadFields()};}
 function variationFields(){return [[fMuscle,'muscle'],[editIndex===null?fEquipment:fEquipmentEdit,'equipment'],[fExecution,'execution'],[fGrip,'grip']];}
 function rememberFormAttributes(){window.__acceptedExerciseAttributes=Object.fromEntries(variationFields().map(([f,k])=>[k,f.value]));window.__acceptedExerciseName=fName.value;}
-function isMandatoryVariation(old,e){return (editIndex===null&&!catalogEditing?['muscle','equipment','execution']:['muscle']).some(k=>exerciseAttributeKey(e,k)!==exerciseAttributeKey(old,k));}
+function isMandatoryVariation(old,e){return editIndex===null&&!catalogEditing&&['muscle','equipment','execution'].some(k=>exerciseAttributeKey(e,k)!==exerciseAttributeKey(old,k));}
 function openRequestedExerciseVariation(e){
  closeModal();openInfoCatalog();pendingExerciseRename=null;openExerciseVariation(e.name);
  const dialog=document.getElementById('duplicateExerciseDialog');dialog.classList.remove('create-exercise-mode');
@@ -5491,9 +5495,9 @@ function openRequestedExerciseVariation(e){
  document.getElementById('saveVariationBtn').textContent='Criar variação';
  for(const [id,k] of [['variationMuscle','muscle'],['variationEquipment','equipment'],['variationExecution','execution'],['variationGrip','grip']]){const el=document.getElementById(id);preserveSelectValue(el,e[k]);el.value=e[k];}refreshAllStyledSelects();
 }
-function askExerciseVariation(e,mandatory,back){
+function askExerciseVariation(e,mandatory,back,correctionNote=''){
  if(mandatory)ruleConfirm('Criar variação','A alteração deste atributo caracteriza uma nova variação do exercício.\n\nPara preservar o exercício original e seu histórico, é necessário cadastrar uma nova variação.',()=>openRequestedExerciseVariation(e),back);
- else ruleConfirm('Criar variação','Deseja criar uma nova variação deste exercício em vez de alterar seus atributos originais?',()=>openRequestedExerciseVariation(e),back,['Não','Sim']);
+ else ruleConfirm('Criar variação','Deseja criar uma nova variação deste exercício em vez de alterar seus atributos originais?'+correctionNote,()=>openRequestedExerciseVariation(e),back,['Não','Sim']);
 }
 function validFormAttributes(old,e,resume){
  if(isMandatoryVariation(old,e)){
@@ -5513,10 +5517,16 @@ function installVariationRules(){
   if(workoutEditProtected()&&findExerciseWorkoutDay(old)!=='-'){revert();ruleBusy();return;}
   if(field.disabled){revert();return;}
   const mandatory=isMandatoryVariation(old,e);
-  const accept=()=>{window.__acceptedExerciseAttributes={...accepted,[key]:field.value};refreshAllStyledSelects();};
-  // Same confirmation for all four attributes. Muscle changes require a new exercise;
-  // equipment/execution/grip may be corrected in either Editar exercício screen.
-  askExerciseVariation(e,false,mandatory?revert:accept);
+  const unitsChanged=key==='muscle'&&isAerobicExercise({muscle:prior})!==isAerobicExercise(e);
+  const accept=()=>{
+   const loads=key==='muscle'?readLoadFields():null;
+   window.__acceptedExerciseAttributes={...accepted,[key]:field.value};
+   if(key==='muscle')renderLoadFields(unitsChanged?[]:loads,Number(fSets.value)||1,isAerobicExercise(e));
+   refreshAllStyledSelects();
+  };
+  // In both editing screens, all four attributes can be corrected without a new ID.
+  // Adding an existing exercise retains the mandatory variation rules.
+  askExerciseVariation(e,false,mandatory?revert:accept,!mandatory&&unitsChanged?'\n\nAo escolher Não, os valores atuais serão limpos porque carga e tempo são unidades diferentes. O histórico será preservado.':'');
  },true);
 }
 function validateCatalogTransform(transform){const list=state.exerciseCatalog||[];const proposed=list.map(transform);const conflict=registrationChangeConflict(list,proposed);if(conflict){variationCollision(conflict);return false;}if(workoutEditProtected()&&Object.values(state.workouts).flat().some(e=>exerciseVariationSignature(transform(e))!==exerciseVariationSignature(e))){ruleBusy();return false;}return true;}
@@ -7165,7 +7175,7 @@ function updateCanonicalExerciseFromAdd(selectedVariant,updatedExercise){
  if(!selectedVariant||!updatedExercise)return false;const old=state.exerciseCatalog.find(e=>e.id===selectedVariant.id)||selectedVariant;const e={...updatedExercise,id:old.id||identityForNew(old,state)};
  const conflict=duplicateVariation(e,old);if(conflict){variationCollision(conflict);return false;}
  const countChanged=Number(old.sets)!==Number(e.sets),noteChanged=String(old.note||'')!==String(e.note||'');
- const loadChanged=j=>String(old.loads?.[j]??'')!==String(e.loads?.[j]??'');
+ const loadChanged=j=>isAerobicExercise(old)!==isAerobicExercise(e)||String(old.loads?.[j]??'')!==String(e.loads?.[j]??'');
  upsertExerciseCatalog(e,old);updatedExercise.id=e.id;
  for(const d of days)(state.workouts[d]||[]).forEach((item,i)=>{if(sameExercise(item,old)){const previous=Number(item.sets)||1;for(const k of ['id','name','muscle','equipment','execution','grip'])item[k]=e[k];if(noteChanged)item.note=e.note;if(countChanged)item.sets=e.sets;const len=Number(item.sets)||1;item.loads=Array.from({length:len},(_,j)=>loadChanged(j)||j>=previous?e.loads?.[j]??'':item.loads?.[j]??'');if(previous!==Number(item.sets))resizeRuleChecks(d,i,item.sets);}});return true;
 }
@@ -7455,10 +7465,13 @@ function saveExercise(ev){
  const old=formOriginal();if(!old)return;
  const adding=editIndex===null;
  if(adding&&(!restrictedBuildAdd()||findExerciseWorkoutDay(old)!=='-')){if(hasWorkoutInProgress())ruleBusy();else showCatalogNotice('Exercício já vinculado','Este exercício já está em um dia da ficha atual. Selecione outro exercício.');return;}
- const e=readExerciseForm(old);if(!adding)e.name=old.name;if(!e.name)return;
+ const e=readExerciseForm(old);if(!adding)e.name=changedMuscle(old,e)?(window.__acceptedExerciseName??old.name):old.name;if(!e.name)return;
  const active=workoutEditProtected();
  if(active&&(adding||e.sets!==Number(old.sets)||e.note!==(old.note||'')||exerciseVariationSignature(e)!==exerciseVariationSignature(old)||fDay.value!==day)){ruleBusy();return;}
  if(!adding&&!structuralEditAllowed()&&['muscle','equipment','execution','grip'].some(k=>comparisonKey(e[k]||'-')!==comparisonKey(old[k]||'-'))){showCatalogNotice('Editar exercício','Conclua o treino e acesse Editar treino para alterar os atributos.');return;}
+ if(!adding&&muscleCorrectionNameConflict(e,old)){
+  requestDistinctExerciseName(e,old,name=>{fName.value=name;window.__acceptedExerciseName=name;saveExercise(ev);},()=>{},true);return;
+ }
  const conflict=duplicateVariation(e,old);if(conflict){variationCollision(conflict);return;}
  if(!validFormAttributes(old,e,()=>saveExercise(ev)))return;
  hideUndo();
@@ -8463,6 +8476,9 @@ function saveSharedCatalogExercise(){
  const old=catalogEditing;if(!old)return;
  const e=readExerciseForm(old);if(!e.name)return;
  if(workoutEditProtected()&&findExerciseWorkoutDay(old)!=='-'&&(e.name!==old.name||e.sets!==Number(old.sets)||e.note!==(old.note||'')||exerciseVariationSignature(e)!==exerciseVariationSignature(old))){ruleBusy();return;}
+ if(muscleCorrectionNameConflict(e,old)){
+  requestDistinctExerciseName(e,old,name=>{fName.value=name;window.__acceptedExerciseName=name;saveSharedCatalogExercise();},()=>{},true);return;
+ }
  const conflict=duplicateVariation(e,old);
  if(conflict==='muscle'&&exerciseNameKey(e)!==exerciseNameKey(old)){requestDistinctExerciseName(e,old,name=>{fName.value=name;window.__acceptedExerciseName=name;saveSharedCatalogExercise();});return;}
  if(conflict){variationCollision(conflict);return;}if(!validFormAttributes(old,e,()=>saveSharedCatalogExercise()))return;
