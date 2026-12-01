@@ -4866,7 +4866,7 @@ body.weekly-evolution-open{overflow:hidden}
       <a class="menu-connection" href="https://open.spotify.com/" onclick="openTrainingConnection(event,'spotify')" aria-label="Abrir Spotify"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#1DB954"/><path d="M6 9c4-1 8-.6 12 1.5M7 12.5c3.4-.8 6.6-.3 10 1.1M8 16c2.6-.5 5-.2 7.6.9" fill="none" stroke="#101010" stroke-width="1.7" stroke-linecap="round"/></svg><span>Spotify</span></a>
       <a class="menu-connection" href="https://www.youtube.com/" onclick="openTrainingConnection(event,'youtube')" aria-label="Abrir YouTube"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="4" width="22" height="16" rx="5" fill="#FF0033"/><path d="m10 8 6 4-6 4z" fill="#fff"/></svg><span>YouTube</span></a>
     </div>
-    <div class="menu-version">Versão 1.1.14</div>
+    <div class="menu-version">Versão 1.1.15</div>
     </nav>
   </div>
 </div>
@@ -9473,6 +9473,16 @@ function weeklyDateKey(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padS
 function weeklyNumber(v){const str=String(v??'').trim();return /^\d+(?:[,.]\d+)?$/.test(str)?Number(str.replace(',','.')):null;}
 function evolutionAttributes(e){return ['muscle','equipment','execution'].map(k=>comparisonKey(e[k]||'-'));}
 function evolutionVersion(e,x=state){return JSON.stringify([historyIdentity(e,x),...evolutionAttributes(e)]);}
+// O identificador permanente liga a evolução ao cadastro, não aos atributos editáveis.
+// Mantém o formato antigo de version/evolutionVersion e os instantâneos históricos intactos.
+function weeklyEvolutionIdentity(e,x=state){
+ if(e.exerciseId||e.id)return JSON.stringify([historyIdentity(e,x)]);
+ const stored=e.evolutionVersion||e.version;
+ if(typeof stored==='string'){
+  try{const parts=JSON.parse(stored);if(Array.isArray(parts)&&typeof parts[0]==='string'&&parts[0])return JSON.stringify([historyIdentity({id:parts[0]},x)]);}catch(_){}
+ }
+ return JSON.stringify([historyIdentity(e,x)]);
+}
 function recordEvolutionVersions(x){
  for(const w of x.completedWorkouts||[])for(const e of w.exercises||[]){
   const id=historyIdentity(e,x),snap=e.evolutionAttributesSnapshot||{};
@@ -9494,16 +9504,16 @@ function weeklyGroups(){
  if(!weeklyHasFicha())return [];
  const groups=new Map();
  for(const d of days)for(const ex of state.workouts[d]||[]){
-  const key=evolutionVersion(ex);
+  const key=weeklyEvolutionIdentity(ex);
   if(!groups.has(key))groups.set(key,{key,day:d,group:{name:ex.name,muscle:ex.muscle||'-',equipment:ex.equipment||'-',execution:ex.execution||'-',grip:ex.grip||'-',ids:[key],day:d,priority:3}});
  }
  return [...groups.values()];
 }
 function weeklyRecords(group,weekDate){
  const key=weeklyDateKey(weekDate),end=new Date(weekDate);end.setDate(end.getDate()+7);const records=[];
- (state.completedWorkouts||[]).forEach(workout=>{const t=new Date(workout.finishedAt||workout.startedAt||'');if(workout.week?workout.week!==key:!(t>=weekDate&&t<end))return;(workout.exercises||[]).filter(ex=>group.ids.includes(ex.evolutionVersion||evolutionVersion(ex))).forEach(ex=>records.push({date:t,loads:ex.loads||[],done:ex.completedSets||[],day:workout.day,aerobic:isAerobicExercise(ex)}));});
+ (state.completedWorkouts||[]).forEach(workout=>{const t=new Date(workout.finishedAt||workout.startedAt||'');if(workout.week?workout.week!==key:!(t>=weekDate&&t<end))return;(workout.exercises||[]).filter(ex=>group.ids.includes(weeklyEvolutionIdentity(ex))).forEach(ex=>records.push({date:t,loads:ex.loads||[],done:ex.completedSets||[],day:workout.day,aerobic:isAerobicExercise(ex)}));});
  records.sort((a,b)=>a.date-b.date);const aerobic=isAerobicExercise(group);const latest=new Map();for(const r of records)r.loads.forEach((load,j)=>{if(r.done[j]===true)latest.set(j,{load,aerobic:r.aerobic});});const values=[...latest.values()].filter(r=>r.aerobic===aerobic).map(r=>(aerobic?parseTimeMinutes:weeklyNumber)(r.load)).filter(v=>v!==null&&Number.isFinite(v));
- const planned=(state.weeklyPlans?.[key]||[]).filter(e=>group.ids.includes(e.version));const known=Object.hasOwn(state.weeklyPlans||{},key);const current=key===weekKey();
+ const planned=(state.weeklyPlans?.[key]||[]).filter(e=>group.ids.includes(weeklyEvolutionIdentity(e)));const known=Object.hasOwn(state.weeklyPlans||{},key);const current=key===weekKey();
  const finished=current&&planned.length>0&&planned.every(p=>p.finalized===true||((p.trainingId===undefined||p.trainingId===state.trainingLibrary.current.id)&&state.sessions?.[p.day]?.week===key&&state.sessions[p.day].status==='finished'));
  return {key,records,finished,average:values.length?values.reduce((a,b)=>a+b,0)/values.length:null,planned,known,current};
 }
