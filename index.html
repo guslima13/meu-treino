@@ -13026,6 +13026,14 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
 #exerciseList .exercise.exercise-finished-active .set-row,
 #exerciseList .exercise.exercise-week-closed .set-row{opacity:.88!important;}
 #exerciseList .exercise.exercise-week-closed:not(.exercise-drag-source){border-color:#414b43;}
+/* O esmaecimento não deve continuar animado com movimento reduzido. */
+@media(prefers-reduced-motion:reduce){
+  #exerciseList .exercise :is(.exhead>div:first-child,.exercise-head-controls,.sets-head,.set-row,.saved-load-value,.actions .iconbtn){
+    transition:none!important;
+    animation:none!important;
+  }
+}
+
 @media(max-width:350px){
   #exerciseList .exercise h3{font-size:17px!important;}
   #exerciseList .exercise .exercise-meta{font-size:11px!important;}
