@@ -4901,7 +4901,7 @@ body.weekly-evolution-open{overflow:hidden}
       <a class="menu-connection" href="https://open.spotify.com/" onclick="openTrainingConnection(event,'spotify')" aria-label="Abrir Spotify"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#1DB954"/><path d="M6 9c4-1 8-.6 12 1.5M7 12.5c3.4-.8 6.6-.3 10 1.1M8 16c2.6-.5 5-.2 7.6.9" fill="none" stroke="#101010" stroke-width="1.7" stroke-linecap="round"/></svg><span>Spotify</span></a>
       <a class="menu-connection" href="https://www.youtube.com/" onclick="openTrainingConnection(event,'youtube')" aria-label="Abrir YouTube"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="4" width="22" height="16" rx="5" fill="#FF0033"/><path d="m10 8 6 4-6 4z" fill="#fff"/></svg><span>YouTube</span></a>
     </div>
-    <div class="menu-version">Versão 1.1.32</div>
+    <div class="menu-version">Versão 1.1.33</div>
     </nav>
   </div>
 </div>
@@ -5275,7 +5275,7 @@ body.weekly-evolution-open{overflow:hidden}
           <button type="button" data-weekly-sort="loss" onclick="setWeeklyEvolutionSort('loss')">Menor evolução</button>
           <button type="button" data-weekly-sort="most" onclick="setWeeklyEvolutionSort('most')">Mais séries concluídas</button>
           <button type="button" data-weekly-sort="least" onclick="setWeeklyEvolutionSort('least')">Menos séries concluídas</button>
-          <small>Evolução entre o primeiro e o último registro válido das quatro semanas exibidas. Resultados a partir de zero e sem comparação aparecem em grupos separados.</small>
+          <small>Comparação entre a primeira e a última média válida do período. Resultados a partir de zero e sem dados suficientes são apresentados separadamente.</small>
         </div>
       </details>
     </div>
@@ -5284,7 +5284,12 @@ body.weekly-evolution-open{overflow:hidden}
       <button type="button" class="summary-tab" id="weeklyChartTab" onclick="setWeeklyView('chart')">Gráfico de evolução</button>
     </nav>
     <div id="weeklyEvolutionContent" class="summary-content" aria-live="polite"></div>
-    <details class="evolution-info"><summary><span aria-hidden="true" class="evolution-info-icon">ⓘ</span>Sobre os registros de evolução<span class="evolution-info-arrow" aria-hidden="true"></span></summary><p class="summary-page-footnote">A evolução apresenta os registros das quatro semanas exibidas. As médias consideram somente séries concluídas com carga numérica ou tempo registrado, conforme o exercício. O relógio indica que o treino ou a série ainda está pendente na semana atual. O X vermelho indica exercício ou série previstos e não realizados. O círculo com traço indica exercício não previsto na semana; o documento com interrogação indica ausência de registro do planejamento. Na aba de cargas, essas duas situações são apresentadas por escrito; no gráfico, pelos respectivos símbolos. Registros antigos podem não conter todos os detalhes.</p></details>
+    <details class="evolution-info"><summary><span aria-hidden="true" class="evolution-info-icon">ⓘ</span>Sobre os registros de evolução<span class="evolution-info-arrow" aria-hidden="true"></span></summary>
+<p class="summary-page-footnote"><strong>Período de análise</strong><br>São exibidas quatro semanas, numeradas da mais recente à mais antiga. A Semana 1 corresponde à semana atual e é atualizada automaticamente.</p>
+<p class="summary-page-footnote"><strong>Cálculo das médias</strong><br>São consideradas somente as séries concluídas com carga ou tempo válido registrado. Séries pendentes ou não realizadas não entram no cálculo.</p>
+<p class="summary-page-footnote"><strong>Evolução no período</strong><br>A evolução compara a primeira e a última média válida do período. Sem registros suficientes, não é apresentada uma comparação percentual. Quando a média inicial é zero e há aumento, a diferença é exibida em kg ou minutos.</p>
+<p class="summary-page-footnote"><strong>Significado dos símbolos</strong></p><div class="weekly133-info-key" id="weekly133InfoKey"></div>
+<p class="summary-page-footnote">O gráfico apresenta lacunas nas semanas sem médias válidas. Registros antigos podem não conter todos os detalhes do planejamento.</p></details>
   </div>
 </section>
 
@@ -10024,11 +10029,14 @@ function weeklyFormatLoad(v,aerobic=false){const str=String(v??'').trim();return
 function weeklyMissingIcon(pending){return `<svg class="weekly-series-status${pending?'':' not-done'}" viewBox="0 0 24 24" role="img" aria-label="${pending?'Pendente':'Não realizada'}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${pending?'<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>':'<path d="M5 5l14 14M19 5 5 19"/>'}</svg>`;}
 function weeklyFmtAvg(v,aerobic=false){return v===null?'Sem média':aerobic?formatDurationLabel(v):v.toLocaleString('pt-BR',{maximumFractionDigits:2})+' kg';}
 function weeklyExerciseStatus(w){
-  if(w.records.some(r=>r.done.some(v=>v===true)))return 'done';
+  const done=w.records.some(r=>r.done.some(v=>v===true));
+  const incomplete=w.pendingPlans.length>0||w.missedPlans.length>0||w.records.some(r=>Array.from({length:Math.max(r.loads.length,r.done.length)},(_,j)=>r.done[j]!==true).some(Boolean));
+  if(done)return incomplete?'partial':'done';
   if(w.planned.length||w.records.length)return w.pendingPlans.length?'pending':'not-done';
   return w.known?'not-planned':'unknown';
 }
 function weeklyExerciseStatusLabel(status){
+  if(status==='partial')return 'Exercício parcialmente concluído.';
   if(status==='pending')return weeklyMissingIcon(true);
   if(status==='not-done')return weeklyMissingIcon(false);
   if(status==='not-planned')return 'Exercício não previsto nesta semana';
@@ -10048,28 +10056,38 @@ function weeklyChartAverageLabel(w,aerobic=false){
   if(status==='not-planned'||status==='unknown')return ' — '+weeklyPlanningIcon(status);
   return ' — Sem média numérica registrada';
 }
+function weekly133DoneIcon(){
+  return '<svg class="weekly-series-status weekly132-done" viewBox="0 0 24 24" role="img" aria-label="Concluído" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4 10-10"/></svg>';
+}
+function weekly133PartialIcon(){
+  return '<svg class="weekly-series-status weekly133-partial" viewBox="0 0 24 24" role="img" aria-label="Parcialmente concluído" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9" stroke-dasharray="3 3"/></svg>';
+}
+function weekly133StatusItems(){
+  return [
+    ['done',weekly133DoneIcon(),'Concluído','Todas as séries registradas realizadas.'],
+    ['partial',weekly133PartialIcon(),'Parcialmente concluído','Algumas séries realizadas e outras pendentes ou não realizadas.'],
+    ['pending',weeklyMissingIcon(true),'Pendente / em andamento','Exercício ou série aguardando realização.'],
+    ['not-done',weeklyMissingIcon(false),'Não realizado','Exercício ou série previstos e não realizados.'],
+    ['not-planned',weeklyPlanningIcon('not-planned'),'Não previsto','Exercício não planejado naquela semana.'],
+    ['unknown',weeklyPlanningIcon('unknown'),'Sem registro','Ausência de informações sobre o planejamento.']
+  ];
+}
 function weeklyChartStatuses132(w){
-  const status=weeklyExerciseStatus(w);
-  const items=[];
-  const add=(label,icon)=>items.push({label,icon});
-  if(status==='not-planned'||status==='unknown'){
-    add(weeklyExerciseStatusLabel(status),weeklyPlanningIcon(status));
-  }else{
-    const pending=w.pendingPlans.length>0;
-    const missed=w.missedPlans.length>0||w.records.some(r=>Array.from({length:Math.max(r.loads.length,r.done.length)},(_,j)=>r.done[j]!==true).some(Boolean));
-    if(pending||status==='pending')add('Pendente / em andamento',weeklyMissingIcon(true));
-    if(missed||status==='not-done')add('Não realizado ou séries não realizadas',weeklyMissingIcon(false));
-    if(status==='done'&&!pending&&!missed)add('Séries registradas concluídas','<svg class="weekly-series-status weekly132-done" viewBox="0 0 24 24" role="img" aria-label="Séries registradas concluídas" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4 10-10"/></svg>');
-  }
-  return items.map(({label,icon})=>'<span class="weekly132-status" title="'+esc(label)+'">'+icon+'</span>').join('');
+  const item=weekly133StatusItems().find(row=>row[0]===weeklyExerciseStatus(w));
+  return item?'<span class="weekly132-status" title="'+esc(item[2])+'">'+item[1]+'</span>':'';
 }
 function weeklyChartKey132(){
-  return '<div class="weekly132-key" aria-label="Legenda dos símbolos"><span>'+weeklyMissingIcon(true)+'Pendente / em andamento</span><span>'+weeklyMissingIcon(false)+'Não realizado</span><span>'+weeklyPlanningIcon('not-planned')+'Não previsto</span><span>'+weeklyPlanningIcon('unknown')+'Sem registro do planejamento</span><span><svg class="weekly-series-status weekly132-done" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4 10-10"/></svg>Séries concluídas</span></div>';
+  return '<div class="weekly132-key" aria-label="Legenda dos símbolos">'+weekly133StatusItems().map(row=>'<span>'+row[1]+esc(row[2])+'</span>').join('')+'</div>';
+}
+function weekly133Info(){
+  const target=document.getElementById('weekly133InfoKey');
+  if(target)target.innerHTML=weekly133StatusItems().map(row=>'<div>'+row[1]+'<span><strong>'+esc(row[2])+'</strong><br>'+esc(row[3])+'</span></div>').join('');
 }
 function weeklyPeriods(){const start=weeklyStart(new Date());return [0,1,2,3].map(n=>{const d=new Date(start);d.setDate(d.getDate()-7*n);return d;});}
 function renderWeeklyEvolution(mode='all'){
   weeklyLastRenderedWeek=weeklyDateKey(weeklyStart(new Date()));
   const page=document.getElementById('weeklyEvolutionPage');if(!page||page.hidden)return;
+  weekly133Info();
   const ficha=weeklyCurrentFichaId();
   if(weeklyLastFichaId!==undefined&&weeklyLastFichaId!==ficha)resetWeeklyFichaSelection();
   weeklyLastFichaId=ficha;
@@ -10148,15 +10166,15 @@ function renderWeeklyEvolution(mode='all'){
       const hasMissing=hasRecordedMissing||w.missedPlans.length>0||visible.some(j=>!latest.has(j));
       const exerciseStatus=weeklyExerciseStatus(w);
       const description=exerciseStatus==='not-planned'||exerciseStatus==='unknown';
-      const status=description?weeklyExerciseStatusLabel(exerciseStatus):pending&&(w.records.length||w.missedPlans.length)?(hasRecordedMissing||w.missedPlans.length?'Há séries não realizadas e séries pendentes.':'Há séries pendentes.'):exerciseStatus==='done'?(hasMissing?'Há séries não realizadas.':'Todas as séries registradas foram concluídas.'):!items.length?(exerciseStatus==='pending'?'Exercício pendente.':'Exercício não realizado.'):'';
+      const status=description?weeklyExerciseStatusLabel(exerciseStatus):exerciseStatus==='partial'?'Exercício parcialmente concluído.':pending&&(w.records.length||w.missedPlans.length)?(hasRecordedMissing||w.missedPlans.length?'Há séries não realizadas e séries pendentes.':'Há séries pendentes.'):exerciseStatus==='done'?(hasMissing?'Há séries não realizadas.':'Todas as séries registradas foram concluídas.'):!items.length?(exerciseStatus==='pending'?'Exercício pendente.':'Exercício não realizado.'):'';
       const average=w.average===null?'':`<span class="weekly-average">Média: <b>${metricValue(w.average)}</b></span>`;
-      return `<article class="weekly-week-card${w.current?' weekly-current':''}"><div class="weekly-week-heading"><strong>${w.current?'Semana 1 · em andamento':'Semana '+(i+1)} · ${esc(w.label)}</strong>${average}</div>${multiple?sessionDetails+pendingDetails+missedDetails:items.length?`<div class="weekly-series">${items.join('')}</div>`:''}${status?`<p class="weekly-week-status">${esc(status)}</p>`:''}</article>`;
+      return `<article class="weekly-week-card${w.current?' weekly-current':''}"><div class="weekly-week-heading"><strong>${w.current?'Semana 1 (Atual)':'Semana '+(i+1)} · ${esc(w.label)}</strong>${average}</div>${multiple?sessionDetails+pendingDetails+missedDetails:items.length?`<div class="weekly-series">${items.join('')}</div>`:''}${status?`<p class="weekly-week-status">${exerciseStatus==='partial'?weekly133PartialIcon():''}${esc(status)}</p>`:''}</article>`;
     }).join('');
   }else{
     const chartWeeks=[...weeks].reverse(); // Da semana mais antiga à mais recente, para leitura temporal do gráfico.
     const available=chartWeeks.map((w,i)=>({...w,i})).filter(w=>w.average!==null);
-     const legend=`<div class="weekly-chart-legend weekly131-legend"><h3>Médias por semana</h3>${weeks.map((w,i)=>`<div class="weekly131-legend-row${w.current?' weekly131-legend-current':''}"><span><strong>${w.current?'Semana 1 · em andamento':'Semana '+(i+1)}</strong><small>${esc(w.label)}</small></span><span class="weekly131-legend-value"><span class="weekly132-average">${w.average!==null?esc(weeklyFmtAvg(w.average,aerobic)):'—'}</span><span class="weekly132-statuses">${weeklyChartStatuses132(w)}</span></span></div>`).join('')}${weeklyChartKey132()}</div>`;
-    if(!available.length){return `${periodSummary}<div class="weekly-chart-wrap"><div class="summary-empty-state weekly131-empty"><strong>Sem médias para exibir</strong><span>Ainda não há ${aerobic?'tempos concluídos':'cargas numéricas concluídas'} nas últimas quatro semanas para gerar o gráfico.</span></div></div>${legend}`;}
+     const legend=`<div class="weekly-chart-legend weekly131-legend"><h3>Médias por semana</h3>${weeks.map((w,i)=>`<div class="weekly131-legend-row${w.current?' weekly131-legend-current':''}"><span><strong>${w.current?'Semana 1 (Atual)':'Semana '+(i+1)}</strong><small>${esc(w.label)}</small></span><span class="weekly131-legend-value"><span class="weekly132-average">${w.average!==null?esc(weeklyFmtAvg(w.average,aerobic)):'—'}</span><span class="weekly132-statuses">${weeklyChartStatuses132(w)}</span></span></div>`).join('')}${weeklyChartKey132()}</div>`;
+    if(!available.length){return `${periodSummary}<div class="weekly-chart-wrap"><div class="summary-empty-state weekly131-empty"><strong>Sem médias para exibir</strong><span>Não há séries concluídas com registros válidos no período.</span></div></div>${legend}`;}
     const compact=window.matchMedia('(max-width: 600px)').matches;
     const width=compact?360:680,height=compact?340:410,left=compact?55:75,right=compact?38:48,top=52,bottom=76;
     const vals=available.map(w=>w.average), min=Math.min(...vals),max=Math.max(...vals),pad=Math.max((max-min)*.15,1),low=Math.max(0,min-pad),high=max+pad;
@@ -10181,12 +10199,12 @@ function renderWeeklyEvolution(mode='all'){
       for(const base of [py-16,py+font+14,py-34,py+font+32,font+5,top-12,height-bottom+font+15,height-34])for(const cx of [clampX(px),clampX(px-bw/4),clampX(px+bw/4)])candidates.push({cx,base});
       const pos=candidates.find(p=>fits(p.cx,p.base));
       if(pos)boxes.push(boxAt(pos.cx,pos.base));
-      const dot=`<circle class="dot${w.current?' current-dot':''}${w.i===available[available.length-1].i?' weekly131-latest-dot':''}" cx="${px}" cy="${py}" r="${w.i===available[available.length-1].i?(compact?5:6.5):(compact?3.5:5)}"><title>${w.current?'Semana 1 · em andamento':'Semana '+(chartWeeks.length-w.i)}: ${esc(value)}</title></circle>`;
+      const dot=`<circle class="dot${w.current?' current-dot':''}${w.i===available[available.length-1].i?' weekly131-latest-dot':''}" cx="${px}" cy="${py}" r="${w.i===available[available.length-1].i?(compact?5:6.5):(compact?3.5:5)}"><title>${w.current?'Semana 1 (Atual)':'Semana '+(chartWeeks.length-w.i)}: ${esc(value)}</title></circle>`;
       // If a very long label cannot fit safely, its full value remains in the legend and point tooltip.
       return dot+(pos?`<text class="weekly-point-label" x="${pos.cx}" y="${pos.base}" text-anchor="middle" style="font-size:${font}px" font-weight="700">${esc(value)}</text>`:'');
     }).join('');
     const labels=chartWeeks.map((w,i)=>`<text x="${x(i)}" y="${height-19}" text-anchor="middle" class="${w.current?'current-label':''}">${w.current?'Sem. 1 (atual)':'Sem. '+(chartWeeks.length-i)}</text>`).join('');
-    return `${periodSummary}<div class="weekly-chart-wrap weekly131-chart"><div class="weekly131-section-heading"><h3>Média por semana</h3><span>${aerobic?'Tempo':'Carga'}</span></div><svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Média de ${aerobic?'tempos':'cargas'} por semana, da mais antiga à mais recente, com lacunas nas semanas sem dados">${grid}${paths}${dots}${labels}</svg><p class="weekly131-chart-note"><i aria-hidden="true"></i> Última média válida · séries concluídas</p></div>${legend}`;
+    return `${periodSummary}<div class="weekly-chart-wrap weekly131-chart"><div class="weekly131-section-heading"><h3>Média por semana</h3><span>${aerobic?'Tempo':'Carga'}</span></div><svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Média de ${aerobic?'tempos':'cargas'} por semana, da mais antiga à mais recente, com lacunas nas semanas sem dados">${grid}${paths}${dots}${labels}</svg><p class="weekly131-chart-note"><i aria-hidden="true"></i> Última média válida · Séries concluídas</p></div>${legend}`;
   }
   }
   const target=document.getElementById('weeklyEvolutionContent');
@@ -13077,6 +13095,13 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
 #weeklyEvolutionPage .weekly132-key .not-done,#weeklyEvolutionPage .weekly132-status .not-done{color:#cf7474}
 #weeklyEvolutionPage .weekly132-key .weekly132-done,#weeklyEvolutionPage .weekly132-status .weekly132-done{color:var(--accent)}
 @media(max-width:350px){#weeklyEvolutionPage .weekly132-key{grid-template-columns:1fr}}
+#weeklyEvolutionPage .weekly133-partial{color:#eac54c!important}
+#weeklyEvolutionPage .weekly133-info-key{display:grid;gap:10px;margin:8px 0 12px;color:var(--muted);font-size:12px;line-height:1.5}
+#weeklyEvolutionPage .weekly133-info-key>div{display:flex;align-items:flex-start;gap:9px}
+#weeklyEvolutionPage .weekly133-info-key .weekly-series-status{width:19px;height:19px;flex:0 0 19px}
+#weeklyEvolutionPage .weekly133-info-key .weekly132-done{color:var(--accent)}
+#weeklyEvolutionPage .weekly-week-status .weekly133-partial{width:15px;height:15px;vertical-align:middle;margin-right:6px}
+
 </style>
 </body>
 </html>
