@@ -5688,7 +5688,7 @@ function applyInverseAction(current,entry){
  for(const id of changed){const x=bl.get(id),y=al.get(id),z=cl.get(id);if(x&&!y){const conflict=[...cl.values()].find(v=>sameExercise(v.exercise,x.exercise));if(conflict){restoreLinkNotice(conflict.day);return null;}}}
  // Rebuild only affected entries while retaining current values and checks for unrelated cards.
  const target=new Map(cl);
- for(const id of changed){const x=bl.get(id),y=al.get(id),z=cl.get(id);if(!x&&y){if(z&&eq(z.exercise,y.exercise)&&z.day===y.day)target.delete(id);continue;}if(x&&!y){target.set(id,{...structuredClone(x),marks:sameWeek?structuredClone(x.marks):undefined});continue;}if(x&&y&&z){const e=inverseFields(structuredClone(z.exercise),x.exercise,y.exercise);const restored=structuredClone(z.marks||[]);if(sameWeek&&Number(x.exercise.sets)>Number(y.exercise.sets)){for(let j=Number(y.exercise.sets);j<Number(x.exercise.sets);j++)restored[j]=x.marks?.[j]===true;}if(e.sets<restored.length)restored.length=e.sets;target.set(id,{exercise:e,day:z.day===y.day?x.day:z.day,index:z.day===y.day&&z.index===y.index?x.index:z.index,marks:restored});}}
+ for(const id of changed){const x=bl.get(id),y=al.get(id),z=cl.get(id);if(!x&&y){if(z&&eq(z.exercise,y.exercise)&&z.day===y.day)target.delete(id);continue;}if(x&&!y){target.set(id,{...structuredClone(x),marks:sameWeek?structuredClone(x.marks):undefined});continue;}if(x&&y&&z){const e=inverseFields(structuredClone(z.exercise),x.exercise,y.exercise);const movedAcrossDays=x.day!==y.day&&z.day===y.day;const restored=movedAcrossDays?(sameWeek?structuredClone(x.marks):undefined):structuredClone(z.marks||[]);if(restored!==undefined&&sameWeek&&Number(x.exercise.sets)>Number(y.exercise.sets)){for(let j=Number(y.exercise.sets);j<Number(x.exercise.sets);j++)restored[j]=x.marks?.[j]===true;}if(restored!==undefined&&e.sets<restored.length)restored.length=e.sets;target.set(id,{exercise:e,day:z.day===y.day?x.day:z.day,index:z.day===y.day&&z.index===y.index?x.index:z.index,marks:restored});}}
  // Keep original duplicate legacy links intact: do not apply ambiguous inverse.
  if(duplicateLinks(current.workouts).length&&changed.size){showCatalogNotice('Restaurar exercício','Resolva os vínculos duplicados da ficha antes de restaurar uma alteração.');return null;}
  if(changed.size){const otherMarks=Object.fromEntries(Object.entries(marks).filter(([k])=>!days.some(d=>k.startsWith(d+'_'))));for(const d of days){const rows=[...target.values()].filter(v=>v.day===d).sort((u,v)=>u.index-v.index);n.workouts[d]=rows.map(v=>v.exercise);rows.forEach((v,i)=>{if(v.marks!==undefined)otherMarks[d+'_'+i]=v.marks;});}n.weeklyChecks[weekKey()]=otherMarks;const dup=duplicateLinks(n.workouts);if(dup.length){restoreLinkNotice(dup[0].day);return null;}}
@@ -7784,16 +7784,10 @@ function confirmDirectExerciseSwap(){
   state.workouts[targetDay][targetIndex]=JSON.parse(JSON.stringify(source));
   state.workouts[sourceDay][sourceIndex]=JSON.parse(JSON.stringify(target));
 
-  // As marcações acompanham os exercícios trocados, inclusive entre dias.
+  // A conclusão pertence à sessão do dia, não ao exercício em outra sessão.
   const checks=currentWeekData();
-  const targetKey=targetDay+'_'+targetIndex;
-  const sourceKey=sourceDay+'_'+sourceIndex;
-  const targetChecks=checks[targetKey];
-  const sourceChecks=checks[sourceKey];
-  if(sourceChecks===undefined) delete checks[targetKey];
-  else checks[targetKey]=JSON.parse(JSON.stringify(sourceChecks));
-  if(targetChecks===undefined) delete checks[sourceKey];
-  else checks[sourceKey]=JSON.parse(JSON.stringify(targetChecks));
+  delete checks[targetDay+'_'+targetIndex];
+  delete checks[sourceDay+'_'+sourceIndex];
 
   closeReplaceModal();
   save();
@@ -9888,7 +9882,7 @@ function renderWeeklyEvolution(mode='all'){
       const visible=[...new Set([...Array.from({length:Math.max(plannedCount,recordedCount)},(_,j)=>j),...latest.keys()])].sort((a,b)=>a-b);
       const items=visible.map(j=>latest.has(j)?seriesBlock(j,true,latest.get(j).load,latest.get(j).aerobic):seriesBlock(j,false,'',aerobic,pending&&w.missedPlans.length===0&&j>=recordedCount));
       const multiple=w.records.length+w.pendingPlans.length+w.missedPlans.length>1;
-      const sessionDetails=multiple?w.records.map((r,n)=>`<div class="weekly-session-detail"><small class="weekly-session-title">Sessão ${n+1} · ${esc(r.date.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'}))}${r.trainingName?' · '+esc(r.trainingName):''}</small><div class="weekly-series">${Array.from({length:Math.max(r.loads.length,r.done.length)},(_,j)=>seriesBlock(j,r.done[j]===true,r.loads[j],r.aerobic,false)).join('')}</div></div>`).join(''):'';
+      const sessionDetails=multiple?w.records.map((r,n)=>`<div class="weekly-session-detail"><small class="weekly-session-title">Sessão ${n+1}${r.day?' · '+esc(r.day):''} · ${esc(r.date.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'}))}${r.trainingName?' · '+esc(r.trainingName):''}</small><div class="weekly-series">${Array.from({length:Math.max(r.loads.length,r.done.length)},(_,j)=>seriesBlock(j,r.done[j]===true,r.loads[j],r.aerobic,false)).join('')}</div></div>`).join(''):'';
       const pendingDetails=multiple?w.pendingPlans.map(p=>{const name=futurePlans(state).find(t=>t.meta.id===(p.trainingId??weeklyCurrentFichaId()))?.meta.name;return `<div class="weekly-session-detail"><small class="weekly-session-title">Sessão pendente · ${esc(p.day)}${name?' · '+esc(name):''}</small><div class="weekly-series">${Array.from({length:Number(p.sets)||1},(_,j)=>seriesBlock(j,false,'',aerobic,true)).join('')}</div></div>`;}).join(''):'';
       const missedDetails=multiple?w.missedPlans.map(p=>{const name=p.trainingId===undefined?null:futurePlans(state).find(t=>t.meta.id===p.trainingId)?.meta.name;return `<div class="weekly-session-detail"><small class="weekly-session-title">Sessão não realizada · ${esc(p.day)}${name?' · '+esc(name):''}</small><div class="weekly-series">${Array.from({length:Number(p.sets)||1},(_,j)=>seriesBlock(j,false,'',aerobic,false)).join('')}</div></div>`;}).join(''):'';
       const hasRecordedMissing=w.records.some(r=>Array.from({length:Math.max(r.loads.length,r.done.length)},(_,j)=>r.done[j]!==true).some(Boolean));
