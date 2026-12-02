@@ -78,11 +78,14 @@ with sync_playwright() as p:
         page.evaluate("closeWeeklyEvolution();openInfoCatalog();openCatalogEdit('muscle','QA Core')")
         choose("catalogEditUnit123","kg")
         print("ANTES DA CONFIRMACAO",page.evaluate("""() => ({pending:pendingCatalogEdit,rename:pendingExerciseRename,old:categoryUnit123('QA Core',state),newUnit:document.getElementById('catalogEditUnit123').value,editing:!!state.editRollback,building:!!state.buildMode,active:hasWorkoutInProgress(),protected:protectedWorkoutDay(),dialog:document.getElementById('catalogEditDialog').hidden})"""),flush=True)
+        # Respeita a proteção existente contra repetição de ações críticas (400 ms).
+        page.wait_for_timeout(450)
         page.locator("#saveCatalogEditBtn").click()
         print("DEPOIS DA CONFIRMACAO",page.evaluate("""() => ({pending:pendingCatalogEdit,old:categoryUnit123('QA Core',state),newUnit:document.getElementById('catalogEditUnit123').value,rule:document.getElementById('ruleConfirmation')?.innerText,notice:document.getElementById('catalogNotice').hidden?null:document.getElementById('catalogNotice').innerText})"""),"errors",errors,flush=True)
         assert page.locator("#ruleConfirmation").count()==1, "Diálogo de confirmação não apareceu"
         page.locator("#ruleConfirmation").get_by_role("button",name="Voltar",exact=True).click()
         assert page.evaluate("categoryUnit123('QA Core',state)==='mixed'&&state.exerciseCatalog[0].loads[0]==='Corpo'")
+        page.wait_for_timeout(450)
         page.locator("#saveCatalogEditBtn").click()
         page.locator("#ruleConfirmation").get_by_role("button",name="Confirmar",exact=True).click()
         assert page.evaluate("categoryUnit123('QA Core',state)==='kg'&&state.exerciseCatalog[0].loads[0]===''&&state.exerciseCatalog[0].loads[1]==='10'")
