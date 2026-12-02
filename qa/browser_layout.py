@@ -58,7 +58,12 @@ with sync_playwright() as p:
         assert page.locator("#exerciseProgress").inner_text()=="1/3"
         assert page.locator("#setProgress").inner_text()=="5/12"
         page.evaluate("state.sessions[day].status='finished';render()")
-        assert status()==before,(before,status())
+        after=status()
+        # Compare state and intrinsic colors, preserving the original parent dimming.
+        assert [{k:v for k,v in x.items() if k!="opacity"} for x in after]==[{k:v for k,v in x.items() if k!="opacity"} for x in before],(before,after)
+        assert all(abs(float(x["opacity"])-0.56)<0.01 for x in after),after
+        assert all(abs(float(x["opacity"])-1)<0.01 for x in before[1:]),before
+        print(width,"opacidade original preservada",before,after,flush=True)
         assert page.locator("#exerciseProgress").inner_text()=="1/3"
         assert page.locator("#setProgress").inner_text()=="5/12"
         assert not errors,repr(errors)
