@@ -4901,7 +4901,7 @@ body.weekly-evolution-open{overflow:hidden}
       <a class="menu-connection" href="https://open.spotify.com/" onclick="openTrainingConnection(event,'spotify')" aria-label="Abrir Spotify"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#1DB954"/><path d="M6 9c4-1 8-.6 12 1.5M7 12.5c3.4-.8 6.6-.3 10 1.1M8 16c2.6-.5 5-.2 7.6.9" fill="none" stroke="#101010" stroke-width="1.7" stroke-linecap="round"/></svg><span>Spotify</span></a>
       <a class="menu-connection" href="https://www.youtube.com/" onclick="openTrainingConnection(event,'youtube')" aria-label="Abrir YouTube"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="4" width="22" height="16" rx="5" fill="#FF0033"/><path d="m10 8 6 4-6 4z" fill="#fff"/></svg><span>YouTube</span></a>
     </div>
-    <div class="menu-version">Versão 1.1.28</div>
+    <div class="menu-version">Versão 1.1.29</div>
     </nav>
   </div>
 </div>
@@ -6831,7 +6831,7 @@ return `
 Exerc. ${String(i+1).padStart(2,'0')} · ${esc(e.muscle)}
 </div>
 
-<h3>${esc(e.name)}</h3>${libraryExerciseWarning(e,i)}
+<h3 title="${esc(e.name)}">${esc(e.name)}</h3>${libraryExerciseWarning(e,i)}
 
 <div class="meta exercise-meta"
 title="Equipamento: ${esc(e.equipment)} · Pegada: ${esc(e.grip)} · Execução: ${esc(e.execution)}${e.note?' · '+esc(e.note):''}">
@@ -6889,7 +6889,7 @@ Série ${j+1}
 </span>
 
 <div class="saved-load-value${isAerobicExercise(e)?' duration-value':''}" aria-label="${isAerobicExercise(e)?'Tempo':'Carga'} salva da série ${j+1}">
-${esc(isAerobicExercise(e)?formatTimeValue((e.loads||[])[j]):String((e.loads||[])[j]??'')) || '—'}${!isAerobicExercise(e)&&String((e.loads||[])[j]??'').trim()!==''&&Number.isFinite(Number(String((e.loads||[])[j]).replace(',','.')))?' kg':''}
+${esc(isAerobicExercise(e)?formatTimeValue((e.loads||[])[j]):String((e.loads||[])[j]??'')) || '—'}${!isAerobicExercise(e)&&String((e.loads||[])[j]??'').trim()!==''&&Number.isFinite(Number(String((e.loads||[])[j]).replace(',','.')))?'<span class="load-unit-129">kg</span>':''}
 </div>
 
 <button
@@ -12985,5 +12985,60 @@ function motionProgress128(before){
 // Ações rápidas e arrastar têm prioridade sobre efeitos decorativos em andamento.
 document.addEventListener('pointerdown',()=>{for(const el of document.querySelectorAll('#exerciseList .exercise,#exerciseList .exercise-sets-area'))motionRunning128.get(el)?.cancel()},{capture:true,passive:true});
 </script>
+<style id="exercise-hierarchy-129">
+/* Refinamento visual: não altera dimensões, grid, posição ou regras de interação. */
+#exerciseList .exercise:not(.exercise-drag-source){
+  background:linear-gradient(145deg,#202420,#171c19);
+  border-color:#3e4941;
+}
+#exerciseList .exercise .exnum{
+  color:#d7ff00!important;font-size:11px!important;font-weight:750!important;letter-spacing:.025em;
+}
+#exerciseList .exercise h3{
+  color:#f5f7f5!important;font-size:19px!important;font-weight:800!important;
+}
+#exerciseList .exercise .exercise-meta{color:#e0e6e0!important;font-size:11.5px!important;}
+#exerciseList .exercise .exercise-meta b{color:#b5c0b6!important;font-weight:550!important;}
+#exerciseList .exercise .sets-table{border-top-color:#414b42!important;}
+#exerciseList .exercise .set-number{
+  color:#b5c0b6!important;font-size:11px!important;font-weight:600!important;
+  font-variant-numeric:tabular-nums;
+}
+#exerciseList .exercise .saved-load-value{
+  background:#121714!important;border-color:#394940!important;color:#f5f7f5!important;
+  font-weight:800!important;font-variant-numeric:tabular-nums;gap:3px;
+}
+#exerciseList .exercise .load-unit-129{
+  color:#b5c0b6;font-size:.78em;font-weight:550;flex:none;
+}
+#exerciseList .exercise .actions .iconbtn:not(:disabled){
+  background:#252c27!important;border-color:#414b43!important;color:#bfc9bf!important;box-shadow:none!important;
+}
+#exerciseList .exercise .actions .iconbtn[aria-label="Excluir exercício"]:not(:disabled){color:#ef7777!important;}
+@media(hover:hover){
+  #exerciseList .exercise .actions .iconbtn:not(:disabled):hover{background:#37433a!important;border-color:#718076!important;}
+}
+#exerciseList .exercise .set-row.completed .saved-load-value{opacity:1!important;color:#b5c0b6!important;}
+#exerciseList .exercise .set-row.completed .load-unit-129{color:#a9b5ab;}
+#exerciseList .exercise.exercise-finished-active:not(.exercise-drag-source){border-color:#45634b;}
+#exerciseList .exercise.exercise-finished-active .exhead>div:first-child,
+#exerciseList .exercise.exercise-week-closed .exhead>div:first-child,
+#exerciseList .exercise.exercise-finished-active .set-row,
+#exerciseList .exercise.exercise-week-closed .set-row{opacity:.88!important;}
+#exerciseList .exercise.exercise-week-closed:not(.exercise-drag-source){border-color:#414b43;}
+/* O esmaecimento não deve continuar animado com movimento reduzido. */
+@media(prefers-reduced-motion:reduce){
+  #exerciseList .exercise :is(.exhead>div:first-child,.exercise-head-controls,.sets-head,.set-row,.saved-load-value,.actions .iconbtn){
+    transition:none!important;
+    animation:none!important;
+  }
+}
+
+@media(max-width:350px){
+  #exerciseList .exercise h3{font-size:17px!important;}
+  #exerciseList .exercise .exercise-meta{font-size:11px!important;}
+  #exerciseList .exercise .saved-load-value{gap:2px;}
+}
+</style>
 </body>
 </html>
