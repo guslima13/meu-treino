@@ -12889,12 +12889,7 @@ function openTrainingConnection(event,app){
 body.keyboard-review-open .confirm-backdrop.keyboard-review-target .confirm-actions > .btn{
   min-height:40px!important;padding:8px 12px!important;
 }
-@keyframes dialog-appear-127 { from{opacity:.82} to{opacity:1} }
-@media(prefers-reduced-motion:no-preference){
-  :is(#forgottenWorkoutConfirm,#resetConfirm,#returnConfirm,#deleteConfirm,#catalogDeleteConfirm,#catalogNotice,#exportBackupConfirm,#duplicateActiveExerciseConfirm,#ruleConfirmation,#safeUpdateDialog):not([hidden]) > .confirm-dialog{
-    animation:dialog-appear-127 120ms ease-out;
-  }
-}
+/* A animação das janelas é controlada pelo sistema de movimento 128. */
 @media(prefers-reduced-motion:reduce){
   .confirm-backdrop > .confirm-dialog,.replace-modal-backdrop > .replace-modal,#modal.edit-mode .dialog{animation:none!important;transition:none!important}
 }
