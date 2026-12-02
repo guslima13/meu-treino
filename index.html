@@ -12888,6 +12888,12 @@ body.keyboard-review-open .confirm-backdrop.keyboard-review-target .confirm-acti
   .confirm-backdrop > .confirm-dialog,.replace-modal-backdrop > .replace-modal,#modal.edit-mode .dialog{animation:none!important;transition:none!important}
 }
 
+/* O menu de backup tinha uma regra própria mais específica. */
+#dataBackupMenu > .confirm-dialog {
+  background:var(--dialog-surface);
+  border-color:var(--dialog-border);
+  border-radius:var(--dialog-radius);
+}
 /* Regras com a mesma especificidade dos ajustes anteriores de layout. */
 .confirm-backdrop:not(#libraryView):not(#dataBackupMenu)>.confirm-dialog>.confirm-actions>.btn,
 #modal.edit-mode #exerciseForm .modalactions>.btn{
