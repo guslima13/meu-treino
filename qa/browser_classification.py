@@ -77,7 +77,10 @@ with sync_playwright() as p:
         assert "Corpo" in page.locator("#weeklyEvolutionContent").inner_text() or "12,5 kg" in page.locator("#weeklyEvolutionContent").inner_text()
         page.evaluate("closeWeeklyEvolution();openInfoCatalog();openCatalogEdit('muscle','QA Core')")
         choose("catalogEditUnit123","kg")
+        print("ANTES DA CONFIRMACAO",page.evaluate("""() => ({pending:pendingCatalogEdit,rename:pendingExerciseRename,old:categoryUnit123('QA Core',state),newUnit:document.getElementById('catalogEditUnit123').value,editing:!!state.editRollback,building:!!state.buildMode,active:hasWorkoutInProgress(),protected:protectedWorkoutDay(),dialog:document.getElementById('catalogEditDialog').hidden})"""),flush=True)
         page.locator("#saveCatalogEditBtn").click()
+        print("DEPOIS DA CONFIRMACAO",page.evaluate("""() => ({pending:pendingCatalogEdit,old:categoryUnit123('QA Core',state),newUnit:document.getElementById('catalogEditUnit123').value,rule:document.getElementById('ruleConfirmation')?.innerText,notice:document.getElementById('catalogNotice').hidden?null:document.getElementById('catalogNotice').innerText})"""),"errors",errors,flush=True)
+        assert page.locator("#ruleConfirmation").count()==1, "Diálogo de confirmação não apareceu"
         page.locator("#ruleConfirmation").get_by_role("button",name="Voltar",exact=True).click()
         assert page.evaluate("categoryUnit123('QA Core',state)==='mixed'&&state.exerciseCatalog[0].loads[0]==='Corpo'")
         page.locator("#saveCatalogEditBtn").click()
