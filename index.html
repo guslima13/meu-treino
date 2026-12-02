@@ -9774,10 +9774,12 @@ function weeklyRecords(group,weekDate){
  const planned=(state.weeklyPlans?.[key]||[]).filter(e=>group.ids.includes(weeklyEvolutionIdentity(e)));const known=Object.hasOwn(state.weeklyPlans||{},key);const current=key===weekKey();
  const cycle=planningCycle122(futureCurrent(state)?.meta);
  const pendingPlans=current?planned.filter(p=>!(p.finalized===true||((p.trainingId===undefined||p.trainingId===ficha)&&planningCycle122(p)===cycle&&sessions?.[p.day]?.week===key&&sessions[p.day].status==='finished'))):[];
- // Preserve planned but unrecorded sessions on closed weeks without manufacturing workout records.
+ // A finalized plan without an exercise record can be recovered from legacy planning, even this week.
+ // Pending plans must never consume a record from a previous completed session.
+ const eligiblePlans=current?planned.filter(p=>!pendingPlans.includes(p)):planned;
  const coveredPlans=new Set(),usedRecords=new Set();
- if(!current){for(const exact of [true,false])for(const p of planned){if(coveredPlans.has(p))continue;const i=records.findIndex((r,i)=>!usedRecords.has(i)&&r.day===p.day&&planningCycle122(r)===planningCycle122(p)&&(exact?r.trainingId===p.trainingId:r.trainingId===undefined||p.trainingId===undefined));if(i>=0){coveredPlans.add(p);usedRecords.add(i);}}}
- const missedPlans=current?[]:planned.filter(p=>!coveredPlans.has(p));
+ for(const exact of [true,false])for(const p of eligiblePlans){if(coveredPlans.has(p))continue;const i=records.findIndex((r,i)=>!usedRecords.has(i)&&r.day===p.day&&planningCycle122(r)===planningCycle122(p)&&(exact?r.trainingId===p.trainingId:r.trainingId===undefined||p.trainingId===undefined));if(i>=0){coveredPlans.add(p);usedRecords.add(i);}}
+ const missedPlans=eligiblePlans.filter(p=>!coveredPlans.has(p));
  const finished=current&&planned.length>0&&pendingPlans.length===0;
  return {key,records,finished,average:weeklyMean120(records,aerobic),planned,pendingPlans,missedPlans,known,current};
 }
@@ -9884,7 +9886,7 @@ function renderWeeklyEvolution(mode='all'){
       const plannedCount=w.planned.reduce((m,p)=>Math.max(m,Number(p.sets)||0),0);
       const recordedCount=w.records.reduce((m,r)=>Math.max(m,r.loads.length,r.done.length),0);
       const visible=[...new Set([...Array.from({length:Math.max(plannedCount,recordedCount)},(_,j)=>j),...latest.keys()])].sort((a,b)=>a-b);
-      const items=visible.map(j=>latest.has(j)?seriesBlock(j,true,latest.get(j).load,latest.get(j).aerobic):seriesBlock(j,false,'',aerobic,pending&&j>=recordedCount));
+      const items=visible.map(j=>latest.has(j)?seriesBlock(j,true,latest.get(j).load,latest.get(j).aerobic):seriesBlock(j,false,'',aerobic,pending&&w.missedPlans.length===0&&j>=recordedCount));
       const multiple=w.records.length+w.pendingPlans.length+w.missedPlans.length>1;
       const sessionDetails=multiple?w.records.map((r,n)=>`<div class="weekly-session-detail"><small class="weekly-session-title">Sessão ${n+1} · ${esc(r.date.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'}))}${r.trainingName?' · '+esc(r.trainingName):''}</small><div class="weekly-series">${Array.from({length:Math.max(r.loads.length,r.done.length)},(_,j)=>seriesBlock(j,r.done[j]===true,r.loads[j],r.aerobic,false)).join('')}</div></div>`).join(''):'';
       const pendingDetails=multiple?w.pendingPlans.map(p=>{const name=futurePlans(state).find(t=>t.meta.id===(p.trainingId??weeklyCurrentFichaId()))?.meta.name;return `<div class="weekly-session-detail"><small class="weekly-session-title">Sessão pendente · ${esc(p.day)}${name?' · '+esc(name):''}</small><div class="weekly-series">${Array.from({length:Number(p.sets)||1},(_,j)=>seriesBlock(j,false,'',aerobic,true)).join('')}</div></div>`;}).join(''):'';
@@ -9893,7 +9895,7 @@ function renderWeeklyEvolution(mode='all'){
       const hasMissing=hasRecordedMissing||w.missedPlans.length>0||visible.some(j=>!latest.has(j));
       const exerciseStatus=weeklyExerciseStatus(w);
       const description=exerciseStatus==='not-planned'||exerciseStatus==='unknown';
-      const status=description?weeklyExerciseStatusLabel(exerciseStatus):pending&&w.records.length?(hasRecordedMissing?'Há séries não realizadas e séries pendentes.':'Há séries pendentes.'):exerciseStatus==='done'?(hasMissing?'Há séries não realizadas.':'Todas as séries registradas foram concluídas.'):!items.length?(exerciseStatus==='pending'?'Exercício pendente.':'Exercício não realizado.'):'';
+      const status=description?weeklyExerciseStatusLabel(exerciseStatus):pending&&(w.records.length||w.missedPlans.length)?(hasRecordedMissing||w.missedPlans.length?'Há séries não realizadas e séries pendentes.':'Há séries pendentes.'):exerciseStatus==='done'?(hasMissing?'Há séries não realizadas.':'Todas as séries registradas foram concluídas.'):!items.length?(exerciseStatus==='pending'?'Exercício pendente.':'Exercício não realizado.'):'';
       const average=w.average===null?'':`<span class="weekly-average">Média: <b>${metricValue(w.average)}</b></span>`;
       return `<article class="weekly-week-card${w.current?' weekly-current':''}"><div class="weekly-week-heading"><strong>${w.current?'Semana atual':'Semana '+i} · ${esc(w.label)}</strong>${average}</div>${multiple?sessionDetails+pendingDetails+missedDetails:items.length?`<div class="weekly-series">${items.join('')}</div>`:''}${status?`<p class="weekly-week-status">${esc(status)}</p>`:''}</article>`;
     }).join('')+periodSummary;
