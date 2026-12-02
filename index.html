@@ -9746,16 +9746,19 @@ function recordEvolutionVersions(x){
 // A planning cycle survives an exceptional same-day return, but a normal activation starts a new one.
 function planningCycle122(t){return t?.planningCycle??0;}
 function recordWeeklyPlan(x){
- if(x.buildMode||x.editRollback||clockUnsafe110())return false;
- const k=weekKey();x.weeklyPlans||={};const plan=[],seen=new Set(),meta=x.trainingLibrary?.current,ficha=meta?.id,cycle=planningCycle122(meta),prior=x.weeklyPlans[k]||[];
+ if(clockUnsafe110())return false;
+ // Drafts are not committed plans: consult only the saved snapshot until confirmation.
+ const saved=futureCurrent(x),workouts=consultationWorkouts120(x),sessions=consultationSessions120(x);
+ if(!saved||((x.buildMode||x.editRollback)&&!days.some(d=>(workouts[d]||[]).length)))return false;
+ const k=weekKey();x.weeklyPlans||={};const plan=[],seen=new Set(),meta=saved.meta,ficha=meta?.id,cycle=planningCycle122(meta),prior=x.weeklyPlans[k]||[];
  const sameCycle=p=>(p.trainingId===undefined||p.trainingId===ficha)&&planningCycle122(p)===cycle;
- const finished=d=>x.sessions?.[d]?.week===k&&x.sessions[d].status==='finished';
+ const finished=d=>sessions?.[d]?.week===k&&sessions[d].status==='finished';
  const keyFor=p=>JSON.stringify([p.trainingId??null,planningCycle122(p),p.day,p.version]);
  for(const p of prior){
   if(!sameCycle(p)&&p.finalized){plan.push(p);seen.add(keyFor(p));}
   else if(sameCycle(p)&&finished(p.day)){const item={...p,trainingId:ficha,planningCycle:cycle,finalized:true};plan.push(item);seen.add(keyFor(item));}
  }
- for(const d of days)for(const e of x.workouts[d]||[]){
+ for(const d of days)for(const e of workouts[d]||[]){
   if(finished(d)&&prior.some(p=>p.day===d&&sameCycle(p)))continue;
   const item={trainingId:ficha,planningCycle:cycle,finalized:finished(d),id:e.id,name:e.name,muscle:e.muscle||'-',equipment:e.equipment||'-',execution:e.execution||'-',grip:e.grip||'-',sets:Number(e.sets)||1,day:d,version:evolutionVersion(e,x)};
   const key=keyFor(item);if(seen.has(key))continue;seen.add(key);plan.push(item);
