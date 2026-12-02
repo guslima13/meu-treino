@@ -4901,7 +4901,7 @@ body.weekly-evolution-open{overflow:hidden}
       <a class="menu-connection" href="https://open.spotify.com/" onclick="openTrainingConnection(event,'spotify')" aria-label="Abrir Spotify"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#1DB954"/><path d="M6 9c4-1 8-.6 12 1.5M7 12.5c3.4-.8 6.6-.3 10 1.1M8 16c2.6-.5 5-.2 7.6.9" fill="none" stroke="#101010" stroke-width="1.7" stroke-linecap="round"/></svg><span>Spotify</span></a>
       <a class="menu-connection" href="https://www.youtube.com/" onclick="openTrainingConnection(event,'youtube')" aria-label="Abrir YouTube"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="4" width="22" height="16" rx="5" fill="#FF0033"/><path d="m10 8 6 4-6 4z" fill="#fff"/></svg><span>YouTube</span></a>
     </div>
-    <div class="menu-version">Versão 1.1.24</div>
+    <div class="menu-version">Versão 1.1.25</div>
     </nav>
   </div>
 </div>
@@ -5131,7 +5131,7 @@ body.weekly-evolution-open{overflow:hidden}
     <h2 id="catalogEditTitle">Editar opção cadastrada</h2>
     <p id="catalogEditDescription124">Altere o nome no campo abaixo.</p>
     <div class="field" style="margin-top:14px"><label id="catalogEditNameLabel124" for="catalogEditInput">Novo nome</label><input id="catalogEditInput" type="text" autocomplete="off"></div>
-    <div class="field muscle-unit-field123" id="catalogEditUnitField123" hidden><label for="catalogEditUnit123">Tipo de registro *</label><select id="catalogEditUnit123"><option value="">Selecione o tipo de registro</option><option value="kg">KG</option><option value="time">Tempo</option><option value="mixed">KG + Texto</option></select><small>KG + Texto aceita números e “Corpo”.</small></div><div class="confirm-actions"><button type="button" class="btn" id="cancelCatalogEditBtn">Cancelar</button><button type="button" class="btn primary" id="saveCatalogEditBtn">Salvar</button></div>
+    <div class="field muscle-unit-field123" id="catalogEditUnitField123" hidden><label for="catalogEditUnit123">Tipo de registro *</label><select id="catalogEditUnit123"><option value="">Selecione</option><option value="kg">KG</option><option value="time">Tempo</option><option value="mixed">KG + Texto</option></select><small>KG + Texto aceita números e “Corpo”.</small></div><div class="confirm-actions"><button type="button" class="btn" id="cancelCatalogEditBtn">Cancelar</button><button type="button" class="btn primary" id="saveCatalogEditBtn">Salvar</button></div>
   </section>
 </div>
 <div class="confirm-backdrop" id="catalogDependencyDialog" hidden>
@@ -6245,7 +6245,11 @@ if(state.buildMode)return;
       const snapshot=session.preStartSnapshot;
       Object.keys(marks).filter(k=>k.startsWith(targetDay+'_')).forEach(k=>delete marks[k]);
       if(snapshot){Object.assign(marks,structuredClone(snapshot.progress||{}));state.todayNoticeDismissedDate=snapshot.todayNoticeDismissedDate;state.todayNoticeResumeAt=snapshot.todayNoticeResumeAt;}
-      if(snapshot?.sessionBefore){state.sessions[targetDay]=structuredClone(snapshot.sessionBefore);}else Object.assign(session,{status:'idle',startedAt:null,finishedAt:null,resetExpiresAt:null,cancelAvailableUntil:null,preStartSnapshot:null,performedLoads:{}});save();render();
+      if(snapshot?.sessionBefore){state.sessions[targetDay]=structuredClone(snapshot.sessionBefore);}else Object.assign(session,{status:'idle',startedAt:null,finishedAt:null,resetExpiresAt:null,cancelAvailableUntil:null,preStartSnapshot:null,performedLoads:{}});
+      // Cancelar o treino de hoje sem séries deve reativar o aviso, sem afetar a recuperação de um treino já registrado.
+      const todayName={1:'Segunda',2:'Terça',3:'Quarta',4:'Quinta',5:'Sexta',6:'Sábado'}[new Date().getDay()];
+      if(targetDay===todayName&&state.sessions[targetDay]?.status==='idle'&&!isDayWorkoutCompleted(targetDay)){state.todayNoticeDismissedDate=null;state.todayNoticeResumeAt=null;}
+      save();render();
     };if(options.automatic)cancel();else ruleConfirm('Cancelar treino',session.actionRecovery?'Nenhuma série foi realizada. Ao cancelar, o registro da última finalização será restaurado.':'Nenhuma série foi concluída. Deseja cancelar o treino sem registrar a realização?',cancel);return;
   }
   session.status='finished';
@@ -7039,7 +7043,7 @@ for(let j=0;j<count;j++){
   // Nenhum registro de carga é criado antes da finalização do treino.
 }
 
-if(!alreadyDone&&Array.from({length:count},(_,j)=>checks[j]===true).every(Boolean))exerciseCollapseOverrides.set(day+'_'+i,true);
+// O check geral não altera a abertura/recolhimento do card.
 save();
 render();
 
@@ -9180,6 +9184,8 @@ function syncFinalExerciseVisual(session=getWorkoutStatus()){
     check.classList.toggle('done',completion==='done');
     check.classList.toggle('partial',completion==='partial');
     check.classList.toggle('none',completion==='none');
+    check.classList.toggle('finished-none',session.status==='finished'&&completion==='none');
+    check.classList.toggle('finished-partial',session.status==='finished'&&completion==='partial');
     check.setAttribute('aria-pressed',completion==='done'?'true':completion==='partial'?'mixed':'false');
     const status=done+' de '+count+' séries realizadas';
     const action=session.status==='finished'?'Exercício finalizado':completion==='done'?'Desmarcar exercício':'Concluir todas as séries do exercício';
@@ -9521,7 +9527,7 @@ function refreshStyledSelect(select){
   }
   const options=Array.from(select.options);
   // O placeholder permanece no campo, mas não aparece como item dentro do menu.
-  const menuOptions=options.filter(option=>(!isExercisePicker && !isWeeklyPicker) || option.value!=='');
+  const menuOptions=options.filter(option=>(!isExercisePicker && !isWeeklyPicker && select.id!=='catalogEditUnit123') || option.value!=='');
   const filteredOptions=menuOptions.filter(option=>!isExercisePicker || !previousSearch || option.textContent.toLocaleLowerCase('pt-BR').includes(previousSearch.toLocaleLowerCase('pt-BR')));
   if(!filteredOptions.length){
     const empty=document.createElement('div');
@@ -12274,10 +12280,9 @@ body:has(#exerciseReplaceModal) #undoToast{visibility:hidden;pointer-events:none
 #exerciseList .exercise.exercise-week-closed .exhead>div:first-child,#exerciseList .exercise.exercise-week-closed .exercise-head-controls,#exerciseList .exercise.exercise-week-closed .sets-head,#exerciseList .exercise.exercise-week-closed .set-row,#exerciseList .exercise.exercise-week-closed .actions .iconbtn:not([onclick^="editExercise"]){opacity:.56!important;filter:saturate(.65);transition:opacity .22s ease,filter .22s ease;}
 #exerciseList .exercise.exercise-week-closed .set-row .saved-load-value,#exerciseList .exercise.exercise-week-closed .set-done-btn:disabled,#exerciseList .exercise.exercise-week-closed .exercise-done-btn:disabled{opacity:1!important;filter:none!important;}
 /* Mesmo estado, contraste e posição do check antes e depois de finalizar. */
-#exerciseList .exercise .exercise-done-btn.done{background:#249b28!important;border-color:#249b28!important;color:#fff!important;opacity:1!important;filter:none!important}
-#exerciseList .exercise .exercise-done-btn.partial{background:linear-gradient(135deg,#249b28 0%,#249b28 50%,#202d27 50%,#202d27 100%)!important;border-color:#3b5140!important;color:#fff!important;opacity:1!important;filter:none!important}
-#exerciseList .exercise .exercise-done-btn.none{background:#202d27!important;border-color:#3b5140!important;color:var(--accent)!important;opacity:1!important;filter:none!important}
-#exerciseList .exercise .exercise-done-btn.none .check-mark{visibility:hidden!important}
+#exerciseList .exercise .exercise-done-btn.partial{background:linear-gradient(135deg,#249b28 0%,#249b28 50%,#202d27 50%,#202d27 100%)!important;border-color:#3b5140!important;color:#fff!important}
+#exerciseList .exercise .exercise-done-btn.finished-partial:disabled{opacity:1;filter:none}
+#exerciseList .exercise .exercise-done-btn.finished-none:disabled{background:#414b43!important;border-color:#414b43!important;color:#a0aaa3!important;opacity:1;filter:none;}
 </style>
 <style>
 .ficha-minimum-hint{font-size:12px;line-height:1.3;color:#d7ff00;text-align:center;margin:0;padding:2px 0;font-weight:500;}
