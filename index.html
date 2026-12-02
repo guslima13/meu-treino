@@ -1967,6 +1967,10 @@ select:focus {
 .backup-actions{grid-template-columns:1fr 1fr}
 .info-catalog-dialog{width:min(560px,100%);max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column}
 .catalog-entry{display:grid;gap:6px;margin:13px 0;order:0}
+.catalog-entry>.muscle-unit-field123,#catalogEditDialog .muscle-unit-field123{display:grid!important;gap:6px;align-items:stretch!important;margin-top:8px}
+.muscle-unit-field123[hidden]{display:none!important}
+.muscle-unit-field123 select,.muscle-unit-field123 .styled-select{width:100%;min-width:0}
+.muscle-unit-field123 small{font-size:11px;color:var(--muted);line-height:1.4}
 .catalog-entry label{font-size:12px;color:var(--muted);font-weight:800}
 .catalog-entry>div{display:flex;gap:8px}
 .catalog-entry input{min-width:0;flex:1;background:#0f1212;color:white;border:1px solid #394040;border-radius:9px;padding:11px;font:inherit}
@@ -5101,7 +5105,7 @@ body.weekly-evolution-open{overflow:hidden}
     <h2 id="catalogEditTitle">Editar opção cadastrada</h2>
     <p>Altere o nome no campo abaixo.</p>
     <div class="field" style="margin-top:14px"><label for="catalogEditInput">Novo nome</label><input id="catalogEditInput" type="text" autocomplete="off"></div>
-    <div class="confirm-actions"><button type="button" class="btn" id="cancelCatalogEditBtn">Cancelar</button><button type="button" class="btn primary" id="saveCatalogEditBtn">Salvar</button></div>
+    <div class="field muscle-unit-field123" id="catalogEditUnitField123" hidden><label for="catalogEditUnit123">Tipo de registro *</label><select id="catalogEditUnit123"><option value="">Selecione o tipo de registro</option><option value="kg">KG</option><option value="time">Tempo</option><option value="mixed">KG + Texto</option></select><small>KG + Texto aceita números e “Corpo”.</small></div><div class="confirm-actions"><button type="button" class="btn" id="cancelCatalogEditBtn">Cancelar</button><button type="button" class="btn primary" id="saveCatalogEditBtn">Salvar</button></div>
   </section>
 </div>
 <div class="confirm-backdrop" id="catalogDependencyDialog" hidden>
@@ -5133,7 +5137,7 @@ body.weekly-evolution-open{overflow:hidden}
         <div id="exerciseCatalogResults"></div>
       </div>
     </div>
-    <div class="catalog-entry"><label for="newMuscle">Grupo muscular</label><div><input id="newMuscle" type="text" placeholder="Novo grupo muscular"><button type="button" class="btn primary" data-catalog-add="muscle" aria-label="Adicionar" title="Adicionar">+</button><button type="button" class="btn catalog-list-toggle" data-catalog-list="muscle" aria-expanded="false">Ver lista <span aria-hidden="true">⌄</span></button></div><div class="catalog-list" id="catalogList-muscle" hidden></div></div>
+    <div class="catalog-entry"><label for="newMuscle">Grupo muscular</label><div><input id="newMuscle" type="text" placeholder="Novo grupo muscular"><button type="button" class="btn primary" data-catalog-add="muscle" aria-label="Adicionar" title="Adicionar">+</button><button type="button" class="btn catalog-list-toggle" data-catalog-list="muscle" aria-expanded="false">Ver lista <span aria-hidden="true">⌄</span></button></div><div class="field muscle-unit-field123"><label for="newMuscleUnit123">Tipo de registro *</label><select id="newMuscleUnit123" required><option value="">Selecione o tipo de registro</option><option value="kg">KG</option><option value="time">Tempo</option><option value="mixed">KG + Texto</option></select><small>KG + Texto aceita números e “Corpo”.</small></div><div class="catalog-list" id="catalogList-muscle" hidden></div></div>
     <div class="catalog-entry"><label for="newEquipment">Equipamento</label><div><input id="newEquipment" type="text" placeholder="Novo equipamento"><button type="button" class="btn primary" data-catalog-add="equipment" aria-label="Adicionar" title="Adicionar">+</button><button type="button" class="btn catalog-list-toggle" data-catalog-list="equipment" aria-expanded="false">Ver lista <span aria-hidden="true">⌄</span></button></div><div class="catalog-list" id="catalogList-equipment" hidden></div></div>
     <div class="catalog-entry"><label for="newExecution">Execução</label><div><input id="newExecution" type="text" placeholder="Nova execução"><button type="button" class="btn primary" data-catalog-add="execution" aria-label="Adicionar" title="Adicionar">+</button><button type="button" class="btn catalog-list-toggle" data-catalog-list="execution" aria-expanded="false">Ver lista <span aria-hidden="true">⌄</span></button></div><div class="catalog-list" id="catalogList-execution" hidden></div></div>
     <div class="catalog-entry"><label for="newGrip">Pegada</label><div><input id="newGrip" type="text" placeholder="Nova pegada"><button type="button" class="btn primary" data-catalog-add="grip" aria-label="Adicionar" title="Adicionar">+</button><button type="button" class="btn catalog-list-toggle" data-catalog-list="grip" aria-expanded="false">Ver lista <span aria-hidden="true">⌄</span></button></div><div class="catalog-list" id="catalogList-grip" hidden></div></div>
@@ -5580,16 +5584,16 @@ function installVariationRules(){
   if(workoutEditProtected()&&findExerciseWorkoutDay(old)!=='-'){revert();ruleBusy();return;}
   if(field.disabled){revert();return;}
   const mandatory=isMandatoryVariation(old,e);
-  const unitsChanged=key==='muscle'&&isAerobicExercise({muscle:prior})!==isAerobicExercise(e);
+  const oldUnit=categoryUnit123(prior,state),newUnit=categoryUnit123(e.muscle,state),unitsChanged=key==='muscle'&&oldUnit!==newUnit;
   const accept=()=>{
    const loads=key==='muscle'?readLoadFields():null;
    window.__acceptedExerciseAttributes={...accepted,[key]:field.value};
-   if(key==='muscle')renderLoadFields(unitsChanged?[]:loads,Number(fSets.value)||1,isAerobicExercise(e));
+   if(key==='muscle')renderLoadFields(unitsChanged?adaptedLoads123(loads,oldUnit,newUnit):loads,Number(fSets.value)||1,newUnit==='time');
    refreshAllStyledSelects();
   };
   // In both editing screens, all four attributes can be corrected without a new ID.
   // Adding an existing exercise retains the mandatory variation rules.
-  askExerciseVariation(e,false,mandatory?revert:accept,!mandatory&&unitsChanged?'\n\nAo escolher Não, os valores atuais serão limpos porque carga e tempo são unidades diferentes. O histórico será preservado.':'');
+  askExerciseVariation(e,false,mandatory?revert:accept,!mandatory&&unitsChanged?'\n\nAo escolher Não, os valores incompatíveis serão limpos; cargas e tempos não serão convertidos. O histórico será preservado.':'');
  },true);
 }
 function validateCatalogTransform(transform){const list=state.exerciseCatalog||[];const proposed=list.map(transform);const effective=effectiveCatalog120(state);const conflict=registrationChangeConflict(list,proposed)||registrationChangeConflict(effective,effective.map(transform));if(conflict){variationCollision(conflict);return false;}if(workoutEditProtected()&&Object.values(state.workouts).flat().some(e=>exerciseVariationSignature(transform(e))!==exerciseVariationSignature(e))){ruleBusy();return false;}return true;}
@@ -5625,15 +5629,15 @@ function effectiveCatalog120(x){
 }
 function patchExercise120(target,before,after,onlyMatching=false){
  const oldSets=Number(target.sets)||1,oldLoads=target.loads||[];
- const oldUnit=isAerobicExercise(target);
+ const oldUnit=exerciseUnit123(target);
  for(const k of new Set([...Object.keys(before||{}),...Object.keys(after||{})])){
   if(k==='id'||k==='loads'||eq(before?.[k],after?.[k])||onlyMatching&&!eq(target[k],before?.[k]))continue;
   if(after?.[k]===undefined)delete target[k];else target[k]=structuredClone(after[k]);
  }
- const unitChanged=oldUnit!==isAerobicExercise(target),count=Number(target.sets)||1;
+ const newUnit=exerciseUnit123(target),unitChanged=oldUnit!==newUnit,count=Number(target.sets)||1;
  const a=before?.loads||[],b=after?.loads||[];
  if(unitChanged||!eq(a,b)||oldSets!==count)target.loads=Array.from({length:count},(_,i)=>{
-  if(unitChanged)return isAerobicExercise(target)===isAerobicExercise(after)?structuredClone(b[i]??''):'';
+  if(unitChanged){const compatible=adaptedLoads123([oldLoads[i]??''],oldUnit,newUnit)[0];if(exerciseUnit123(target)!==exerciseUnit123(after))return compatible;if((oldUnit==='time')!==(newUnit==='time')||i>=oldSets||!eq(a[i],b[i])&&(!onlyMatching||eq(oldLoads[i],a[i])))return structuredClone(b[i]??'');return compatible;}
   if(isAerobicExercise(target)!==isAerobicExercise(after))return structuredClone(oldLoads[i]??'');
   if(i>=oldSets||!eq(a[i],b[i])&&(!onlyMatching||eq(oldLoads[i],a[i])))return structuredClone(b[i]??'');
   return structuredClone(oldLoads[i]??'');
@@ -5859,6 +5863,7 @@ for(const t of [lib.current,...lib.archived]) libraryEnsurePeriods(t,t===lib.cur
 reconcileIdentities(x,legacyCatalogMigration);
 if(x.buildMode&&x.buildRollback&&x.buildRollback.cardCatalogDrafts===undefined)x.buildRollback.cardCatalogDrafts=[];
 ensureUnits123(x);
+x.appSchema=112;
 recordEvolutionVersions(x);
  const r=x.sameDayReturn;
  if(r&&(!Number.isSafeInteger(r.previousId)||!Number.isSafeInteger(r.newId)||r.previousId===r.newId||typeof r.date!=='string'||typeof r.week!=='string'||!Number.isFinite(r.createdAt)||!Number.isFinite(r.expiresAt)||r.expiresAt<=r.createdAt||!lib.archived.some(t=>t.id===r.previousId)))delete x.sameDayReturn;
@@ -5871,15 +5876,15 @@ function isValidWorkoutData(raw){
  const obj=v=>v&&typeof v==='object'&&!Array.isArray(v);
  const str=v=>typeof v==='string';
  const validCycle=v=>v===undefined||Number.isSafeInteger(v)&&v>=0;
- const exercise=e=>obj(e)&&str(e.name)&&!!e.name.trim()&&Number.isSafeInteger(Number(e.sets))&&Number(e.sets)>=1&&Number(e.sets)<=100&&['muscle','equipment','execution','grip','note','id'].every(k=>e[k]===undefined||str(e[k]))&&(e.loads===undefined||Array.isArray(e.loads)&&e.loads.every(v=>v===null||str(v)||typeof v==='number'))&&(e.reps===undefined||str(e.reps)||Array.isArray(e.reps)&&e.reps.every(v=>v===null||str(v)||typeof v==='number'));
+ const exercise=e=>obj(e)&&(e.measureUnit123===undefined||validMeasureType123(e.measureUnit123))&&str(e.name)&&!!e.name.trim()&&Number.isSafeInteger(Number(e.sets))&&Number(e.sets)>=1&&Number(e.sets)<=100&&['muscle','equipment','execution','grip','note','id'].every(k=>e[k]===undefined||str(e[k]))&&(e.loads===undefined||Array.isArray(e.loads)&&e.loads.every(v=>v===null||str(v)||typeof v==='number'))&&(e.reps===undefined||str(e.reps)||Array.isArray(e.reps)&&e.reps.every(v=>v===null||str(v)||typeof v==='number'));
  const workouts=w=>obj(w)&&days.every(d=>Array.isArray(w[d])&&w[d].every(exercise));
  const checks=c=>obj(c)&&Object.values(c).every(v=>Array.isArray(v)&&v.every(x=>x===true||x===false||x===null));
  const session=v=>obj(v)&&['idle','active','paused','finished'].includes(v.status)&&(!isWorkoutOpenStatus(v.status)||(typeof v.startedAt==='string'&&Number.isFinite(Date.parse(v.startedAt))));
  if(!obj(raw)||!workouts(raw.workouts))return false;
- if(raw.muscleUnits123!==undefined&&(!obj(raw.muscleUnits123)||Object.values(raw.muscleUnits123).some(u=>u!=='kg'&&u!=='time')))return false;
- const validMeasure123=e=>e.measureUnit123===undefined||e.measureUnit123==='kg'||e.measureUnit123==='time';
- if((raw.completedWorkouts||[]).some?.(w=>w?.exercises?.some?.(e=>e&&!validMeasure123(e))))return false;
- if(raw.weeklyPlans&&Object.values(raw.weeklyPlans).some(a=>a?.some?.(e=>e&&!validMeasure123(e))))return false;
+ if(raw.muscleUnits123!==undefined&&(!obj(raw.muscleUnits123)||Object.values(raw.muscleUnits123).some(u=>!validMeasureType123(u))))return false;
+ const validMeasure123=e=>e.measureUnit123===undefined||validMeasureType123(e.measureUnit123);
+ if(Array.isArray(raw.completedWorkouts)&&raw.completedWorkouts.some(w=>Array.isArray(w?.exercises)&&w.exercises.some(e=>e&&!validMeasure123(e))))return false;
+ if(raw.weeklyPlans&&Object.values(raw.weeklyPlans).some(a=>Array.isArray(a)&&a.some(e=>e&&!validMeasure123(e))))return false;
  if(raw.exerciseCatalog!==undefined&&(!Array.isArray(raw.exerciseCatalog)||!raw.exerciseCatalog.every(exercise)))return false;
  if(raw.catalogs!==undefined&&(!obj(raw.catalogs)||Object.values(raw.catalogs).some(v=>!Array.isArray(v)||!v.every(str))))return false;
  if(!catalogEditOrderValid(raw.catalogEditOrder))return false;
@@ -5923,11 +5928,11 @@ function loadState(){
  try{
   const stored=localStorage.getItem('smartWorkoutData');primaryRead=true;observedWorkoutRaw=stored;
   if(stored===null){durableState=JSON.stringify(freshWorkoutState());return JSON.parse(durableState);}
-  const parsed=JSON.parse(stored);if(Number(parsed?.appSchema||0)>111){workoutStorageReadBlocked=true;setTimeout(()=>showCatalogNotice('Versão incompatível','Os dados foram gravados em uma versão mais recente. Atualize o aplicativo. Nenhum dado foi alterado.'),0);return freshWorkoutState();}if(!isValidWorkoutData(parsed))throw Error('Dados inválidos');
+  const parsed=JSON.parse(stored);if(Number(parsed?.appSchema||0)>112){workoutStorageReadBlocked=true;setTimeout(()=>showCatalogNotice('Versão incompatível','Os dados foram gravados em uma versão mais recente. Atualize o aplicativo. Nenhum dado foi alterado.'),0);return freshWorkoutState();}if(!isValidWorkoutData(parsed))throw Error('Dados inválidos');
   const normalized=normalizeState(parsed);if(!isValidWorkoutData(normalized))throw Error("Migração inválida");durableState=JSON.stringify(normalized);return normalized;
  }catch(error){
   if(!primaryRead){workoutStorageReadBlocked=true;return freshWorkoutState();}
-  try{const raw=localStorage.getItem('smartWorkoutRecoveryV2');const parsed=JSON.parse(raw);if(Number(parsed?.appSchema||0)>111||!isValidWorkoutData(parsed))throw Error('Sem recuperação');const recovered=normalizeState(parsed);if(!isValidWorkoutData(recovered))throw Error('Recuperação inválida');const candidate=JSON.stringify(recovered);if(observedWorkoutRaw!==null){localStorage.setItem('meuTreinoRecoveryOriginal',observedWorkoutRaw);if(localStorage.getItem('meuTreinoRecoveryOriginal')!==observedWorkoutRaw)throw Error('Original não preservado');}localStorage.setItem('smartWorkoutData',candidate);if(localStorage.getItem('smartWorkoutData')!==candidate)throw Error('Recuperação não confirmada');durableState=JSON.stringify(recovered);observedWorkoutRaw=durableState;storageRecoveryMessage='Foi recuperada a última cópia válida. Alterações mais recentes podem não ter sido preservadas.';setTimeout(()=>showCatalogNotice('Dados recuperados',storageRecoveryMessage),0);return recovered;}catch(_){workoutStorageReadBlocked=true;return freshWorkoutState();}
+  try{const raw=localStorage.getItem('smartWorkoutRecoveryV2');const parsed=JSON.parse(raw);if(Number(parsed?.appSchema||0)>112||!isValidWorkoutData(parsed))throw Error('Sem recuperação');const recovered=normalizeState(parsed);if(!isValidWorkoutData(recovered))throw Error('Recuperação inválida');const candidate=JSON.stringify(recovered);if(observedWorkoutRaw!==null){localStorage.setItem('meuTreinoRecoveryOriginal',observedWorkoutRaw);if(localStorage.getItem('meuTreinoRecoveryOriginal')!==observedWorkoutRaw)throw Error('Original não preservado');}localStorage.setItem('smartWorkoutData',candidate);if(localStorage.getItem('smartWorkoutData')!==candidate)throw Error('Recuperação não confirmada');durableState=JSON.stringify(recovered);observedWorkoutRaw=durableState;storageRecoveryMessage='Foi recuperada a última cópia válida. Alterações mais recentes podem não ter sido preservadas.';setTimeout(()=>showCatalogNotice('Dados recuperados',storageRecoveryMessage),0);return recovered;}catch(_){workoutStorageReadBlocked=true;return freshWorkoutState();}
  }
 }
 function showWorkoutStorageReadWarning(){
@@ -5947,7 +5952,7 @@ function save(source='ordinary'){
  }
  if(state.emptyNewLibrary&&Object.values(state.workouts).some(a=>a.length))delete state.emptyNewLibrary;
  ensureUnits123(state);
- state.selectedDay=day;state.progressVersion=2;state.appSchema=111;
+ state.selectedDay=day;state.progressVersion=2;state.appSchema=112;
  if(state.sameDayReturn&&!clockUnsafe110()&&(state.sameDayReturn.date!==localDateKey()||Date.now()>=state.sameDayReturn.expiresAt))delete state.sameDayReturn;
  for(const d of days){const session=state.sessions?.[d];if(!isWorkoutOpenStatus(session?.status))continue;const marks=state.weeklyChecks?.[session.week||weekKey()]||{};session.performedLoads||={};(state.workouts[d]||[]).forEach((e,i)=>{const loads=session.performedLoads[e.id]||={};(marks[d+'_'+i]||[]).forEach((done,j)=>{if(done===true){if(loads[j]===undefined&&validLoad110(e,j))loads[j]=String(e.loads?.[j]??'');}else delete loads[j];});});}
  recordWeeklyPlan(state);
@@ -6232,7 +6237,7 @@ if(state.buildMode)return;
     const completed=Array.from({length:count},(_,setIndex)=>checks[setIndex]===true);
     // Registra cada série confirmada individualmente; séries não realizadas ficam vazias.
     const loads=Array.from({length:count},(_,setIndex)=>completed[setIndex]?String(session.performedLoads?.[exercise.id]?.[setIndex]??(exercise.loads||[])[setIndex]??'').trim():'');
-    const measureUnit123=isAerobicExercise(exercise)?'time':'kg';
+    const measureUnit123=exerciseUnit123(exercise);
     const numericLoads=loads.filter(value=>value!=='').map(value=>measureUnit123==='time'?parseTimeMinutes(value):weeklyNumber(value)).filter(Number.isFinite);
     return [{
       exerciseId:exercise.id||(exercise.id='exercise_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,9)),
@@ -6904,7 +6909,7 @@ if(!auditNavigationOnly)save();
 // MARCAÇÃO DE SÉRIES
 // ========================================
 
-function validLoad110(e,j,x=state){const value=String(e?.loads?.[j]??'').trim();return isAerobicExercise(e,x)?(parseTimeMinutes(value)??0)>0:comparisonKey(value)==='corpo'||(/^\d+(?:[,.]\d+)?$/.test(value)&&Number.isFinite(Number(value.replace(',','.'))));}
+function validLoad110(e,j,x=state){return !!e&&validUnitValue123(e.loads?.[j],exerciseUnit123(e,x));}
 function allowWorkoutMarks122(){
  const session=getWorkoutStatus();
  if(!isWorkoutOpenStatus(session.status))return false;
@@ -7184,53 +7189,90 @@ data[b]=temp;
 // ========================================
 
 // Unidade da categoria independente do nome; unidade histórica independente do cadastro.
-function defaultMuscleUnit123(muscle){return /aerobic|cardio/.test(comparisonKey(muscle))?'time':'kg';}
+function validMeasureType123(unit){return unit==='kg'||unit==='time'||unit==='mixed';}
+function defaultMuscleUnit123(muscle){const key=comparisonKey(muscle);return /aerobic|cardio/.test(key)?'time':/abdomen|abdominal/.test(key)?'mixed':'kg';}
+function measureTypeLabel123(unit){return unit==='time'?'Tempo':unit==='mixed'?'KG + Texto':'KG';}
 function categoryUnit123(muscle,x){
  const key=comparisonKey(muscle),map=x?.muscleUnits123;
  return map&&Object.hasOwn(map,key)?map[key]:defaultMuscleUnit123(muscle);
 }
 function setCategoryUnit123(x,muscle,unit){
- const key=comparisonKey(muscle);if(!key||key==='-')return;
+ const key=comparisonKey(muscle);if(!key||key==='-'||!validMeasureType123(unit))return;
  x.muscleUnits123||={};Object.defineProperty(x.muscleUnits123,key,{value:unit,writable:true,enumerable:true,configurable:true});
 }
-function isAerobicExercise(ex,x=state){
- if(!ex)return false;
- return (ex.measureUnit123||categoryUnit123(ex.muscle,x))==='time';
+function exerciseUnit123(ex,x=state){return validMeasureType123(ex?.measureUnit123)?ex.measureUnit123:categoryUnit123(ex?.muscle,x);}
+function isAerobicExercise(ex,x=state){return !!ex&&exerciseUnit123(ex,x)==='time';}
+function isAbdominalExercise(ex,x=state){return !!ex&&exerciseUnit123(ex,x)==='mixed';}
+function explicitTime123(v){const raw=String(v??'').trim();return /[^0-9\s]/.test(raw)&&parseTimeMinutes(raw)!==null;}
+function validUnitValue123(value,unit){
+ const v=String(value??'').trim();
+ if(unit==='time')return (parseTimeMinutes(v)??0)>0;
+ if(unit==='mixed'&&comparisonKey(v)==='corpo')return true;
+ return /^\d+(?:[,.]\d+)?$/.test(v)&&Number.isFinite(Number(v.replace(',','.')));
+}
+function adaptedLoads123(loads,from,to){
+ if(from===to)return [...loads];
+ if((from==='time')!==(to==='time'))return loads.map(()=>'');
+ return loads.map(v=>String(v??'').trim()&&!validUnitValue123(v,to)?'':v);
 }
 function historicalUnit123(e,x){
- if(e.measureUnit123==='kg'||e.measureUnit123==='time')return e.measureUnit123;
- const category=e.muscle||e.evolutionAttributesSnapshot?.muscle||'';
- // Um tempo explícito antigo é evidência; números isolados não são convertidos.
- if((e.loads||[]).some(v=>/[:]|(?:minutos?|mins?|hr|horas?|h)\.?\s*$/i.test(String(v??'').trim())&&parseTimeMinutes(v)!==null))return 'time';
- return categoryUnit123(category,x);
+ if(validMeasureType123(e.measureUnit123))return e.measureUnit123;
+ const values=(e.loads||[]).filter(v=>String(v??'').trim());
+ if(values.some(explicitTime123))return 'time';
+ if(values.some(v=>comparisonKey(v)==='corpo'))return 'mixed';
+ return categoryUnit123(e.muscle||e.evolutionAttributesSnapshot?.muscle||'',x);
 }
+function archivedCategoryExercises123(x){
+ return [...(x.trainingLibrary?.archived||[]).flatMap(t=>Object.values(t.snapshot?.workouts||{}).flat()),...[x.editRollback,x.buildRollback].flatMap(r=>[...(r?.catalog||[]),...(r?.cardCatalogDrafts||[]),...Object.values(r?.snapshot?.workouts||{}).flat()])];
+}
+function categoryExercises123(x){
+ return [...new Set([...(x.exerciseCatalog||[]),...Object.values(x.workouts||{}).flat(),...archivedCategoryExercises123(x)])];
+}
+function reservedCategory123(x,muscle){return archivedCategoryExercises123(x).some(e=>comparisonKey(e.muscle)===comparisonKey(muscle));}
 function stampHistoricalUnits123(x){
- const stampRecord=w=>{for(const e of w?.exercises||[])if(!e.measureUnit123)e.measureUnit123=historicalUnit123(e,x);};
+ const stampRecord=w=>{for(const e of w?.exercises||[])if(!validMeasureType123(e.measureUnit123))e.measureUnit123=historicalUnit123(e,x);};
  for(const w of x.completedWorkouts||[])stampRecord(w);
- for(const list of Object.values(x.weeklyPlans||{}))for(const p of list)if(!p.measureUnit123)p.measureUnit123=categoryUnit123(p.muscle,x);
+ for(const list of Object.values(x.weeklyPlans||{}))for(const p of list)if(!validMeasureType123(p.measureUnit123))p.measureUnit123=categoryUnit123(p.muscle,x);
  const snapshots=[x,...(x.trainingLibrary?.archived||[]).map(t=>t.snapshot),x.editRollback?.snapshot,x.buildRollback?.snapshot];
  for(const snap of snapshots)for(const session of Object.values(snap?.sessions||{}))stampRecord(session.actionRecovery?.record);
 }
 function ensureUnits123(x){
  x.muscleUnits123||={};
- const names=[...(x.catalogs?.muscle||[]),...(x.exerciseCatalog||[]).map(e=>e.muscle),...Object.values(x.workouts||{}).flat().map(e=>e.muscle),...(x.trainingLibrary?.archived||[]).flatMap(t=>Object.values(t.snapshot?.workouts||{}).flat().map(e=>e.muscle)),...[x.editRollback,x.buildRollback].flatMap(r=>[...(r?.catalog||[]),...(r?.cardCatalogDrafts||[]),...Object.values(r?.snapshot?.workouts||{}).flat()].map(e=>e.muscle))];
- for(const name of names){const key=comparisonKey(name);if(key&&key!=='-'&&!Object.hasOwn(x.muscleUnits123,key))setCategoryUnit123(x,name,defaultMuscleUnit123(name));}
+ const legacy=Number(x.appSchema||0)<112;
+ const exercises=categoryExercises123(x);
+ const groups=new Map();
+ for(const e of exercises){const key=comparisonKey(e.muscle);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(e);}
+ const names=[...(x.catalogs?.muscle||[]),...exercises.map(e=>e.muscle)];
+ for(const name of names){
+  const key=comparisonKey(name);if(!key||key==='-')continue;
+  const has=Object.hasOwn(x.muscleUnits123,key);let unit=categoryUnit123(name,x);
+  if(legacy){
+   const values=(groups.get(key)||[]).flatMap(e=>e.loads||[]);
+   const body=values.some(v=>comparisonKey(v)==='corpo'),time=values.some(explicitTime123);
+   if(unit!=='time'&&!time&&(body||defaultMuscleUnit123(name)==='mixed'))unit='mixed';
+   else if(!has&&time&&!body)unit='time';
+  }
+  if(!has||unit!==categoryUnit123(name,x))setCategoryUnit123(x,name,unit);
+ }
  stampHistoricalUnits123(x);
 }
 function reclassifyExercise123(e,muscle,x){
- if(categoryUnit123(e.muscle,x)!==categoryUnit123(muscle,x))e.loads=Array.from({length:Number(e.sets)||1},()=>'');
- e.muscle=muscle;
+ const from=exerciseUnit123(e,x),to=categoryUnit123(muscle,x);
+ if(from!==to)e.loads=adaptedLoads123(e.loads||[],from,to);
+ delete e.measureUnit123;e.muscle=muscle;
 }
 function renameMuscleUnit123(x,oldValue,newValue){
  stampHistoricalUnits123(x);
- // A chave anterior permite comparar os rascunhos e instantâneos de desfazer.
  setCategoryUnit123(x,newValue,categoryUnit123(oldValue,x));
 }
-
-function isAbdominalExercise(ex){
-  if(!ex) return false;
-  const category=String(ex.muscle||'').trim().toLocaleLowerCase('pt-BR');
-  return /abd[oô]men|abdominal/.test(category);
+function changeMuscleUnit123(x,muscle,to){
+ const from=categoryUnit123(muscle,x);if(from===to)return;
+ stampHistoricalUnits123(x);
+ for(const e of categoryExercises123(x))if(comparisonKey(e.muscle)===comparisonKey(muscle)){
+  e.loads=adaptedLoads123(e.loads||[],exerciseUnit123(e,x),to);
+  delete e.measureUnit123;
+ }
+ setCategoryUnit123(x,muscle,to);
 }
 
 function parseTimeMinutes(value){
@@ -7282,8 +7324,8 @@ function renderLoadFields(loads,sets,aerobic=isAerobicExercise({muscle:fMuscle.v
       <label for="editLoad${index}">Série ${index+1}</label>
       <div class="load-control ${abdominal?'abdominal-load':''}">
         <input id="editLoad${index}" class="edit-load-input set-input" type="text"
-          inputmode="${aerobic?'text':(abdominal?'text':'decimal')}" ${aerobic?'data-time-field="true" data-original-time="'+esc(loads[index]??'')+'"':''}
-          placeholder="${aerobic?'30 min':(abdominal?'Carga':'Carga (kg)')}"
+          inputmode="${aerobic?'text':(abdominal?'text':'decimal')}" ${abdominal?'data-mixed-field="true"':''} ${aerobic?'data-time-field="true" data-original-time="'+esc(loads[index]??'')+'"':''}
+          placeholder="${aerobic?'30 min':(abdominal?'KG ou Corpo':'Carga (kg)')}"
           oninput="${aerobic?'formatTimeInput(this)':(abdominal?'toggleEditLoadStepper(this)':'')}"
           onblur="${aerobic?'normalizeTimeInput(this)':''}"
           value="${esc(aerobic?formatTimeValue(loads[index]):(loads[index]??''))}">
@@ -7335,14 +7377,14 @@ function adjustEditLoadStep(index,direction,button,aerobic=false){
 function readLoadFields(){
   return Array.from(document.querySelectorAll('.edit-load-input')).map(input=>{
     const value=input.value.trim();
-    if(!input.hasAttribute('data-time-field')||!value)return /^\d+(?:[,.]\d+)?$/.test(value)?value.replace('.',','):value;
+    if(!input.hasAttribute('data-time-field')||!value)return /^\d+(?:[,.]\d+)?$/.test(value)?value.replace('.',','):input.hasAttribute('data-mixed-field')&&comparisonKey(value)==='corpo'?'Corpo':value;
     const original=input.dataset.originalTime??'';
     if(value===formatTimeValue(original))return original;
     const minutes=parseTimeMinutes(value);
     return minutes===null?value:formatTimeMinutes(minutes);
   });
 }
-function auditLoadMessage(input){const v=input.value.trim(),time=input.hasAttribute('data-time-field');let msg='';if(v){if(time){const n=parseTimeMinutes(v);if(n===null||!Number.isFinite(n))msg='Informe um tempo válido. Exemplo: 30 min ou 01:15.';else if(n<=0)msg='Informe um tempo superior a zero.';}else if(/^[-−]/.test(v))msg='Informe uma carga igual ou superior a zero.';else if(comparisonKey(v)!=='corpo'&&(!/^\d+(?:[,.]\d+)?$/.test(v)||!Number.isFinite(Number(v.replace(',','.')))))msg='Informe um valor numérico ou utilize o termo “Corpo”.';}input.setCustomValidity(msg);input.classList.toggle('invalid-field-110',!!msg);if(!msg&&auditLoadToastField===input)hideAuditLoadToast();return msg;}
+function auditLoadMessage(input){const v=input.value.trim(),time=input.hasAttribute('data-time-field');let msg='';if(v){if(time){const n=parseTimeMinutes(v);if(n===null||!Number.isFinite(n))msg='Informe um tempo válido. Exemplo: 30 min ou 01:15.';else if(n<=0)msg='Informe um tempo superior a zero.';}else if(/^[-−]/.test(v))msg='Informe uma carga igual ou superior a zero.';else if(!validUnitValue123(v,input.hasAttribute('data-mixed-field')?'mixed':'kg'))msg=input.hasAttribute('data-mixed-field')?'Informe um valor numérico ou utilize o termo “Corpo”.':'Informe uma carga numérica em kg.';}input.setCustomValidity(msg);input.classList.toggle('invalid-field-110',!!msg);if(!msg&&auditLoadToastField===input)hideAuditLoadToast();return msg;}
 var auditLoadToastField=null,auditLoadToastTimer=0,auditLoadInvalidBatch=false;
 function hideAuditLoadToast(){clearTimeout(auditLoadToastTimer);auditLoadToastField=null;const toast=document.getElementById('auditLoadToast');if(toast)toast.hidden=true;}
 function positionAuditLoadToast(){const toast=document.getElementById('auditLoadToast'),vp=window.visualViewport;if(toast&&!toast.hidden)toast.style.setProperty('--keyboard-gap',`${vp?Math.max(0,window.innerHeight-vp.height-vp.offsetTop):0}px`);}
@@ -7521,7 +7563,7 @@ if(i===null){
 }
 // Grupos musculares disponíveis são reunidos de todos os exercícios cadastrados.
 const registeredMuscles=getCatalogValues('muscle',false);
-if(!registeredMuscles.some(m=>isAerobicExercise({muscle:m}))&&!registeredMuscles.some(m=>comparisonKey(m)==='aerobico')) registeredMuscles.push('Aeróbico');
+// Os grupos disponíveis são os cadastrados, com tipo de registro definido.
 
 const muscleOptions=[...registeredMuscles].sort((a,b)=>a.localeCompare(b,'pt-BR'));
 if(e.muscle && !muscleOptions.includes(e.muscle)){
@@ -8284,7 +8326,7 @@ function renderCatalogList(category){
   if(!container) return;
   const values=orderedCatalogValues(category,getCatalogValues(category,false));
   container.innerHTML=catalogSortMarkup(category)+(values.length?values.map(value=>`
-    <div class="catalog-list-item"><span>${esc(value)}</span>
+    <div class="catalog-list-item"><span>${esc(value)}${category==='muscle'?' · '+measureTypeLabel123(categoryUnit123(value,state)):''}</span>
       <div style="display:flex;gap:6px"><button type="button" class="btn" data-catalog-edit="${category}" data-catalog-value="${esc(value)}">Editar</button><button type="button" class="btn danger" data-catalog-delete="${category}" data-catalog-value="${esc(value)}">Excluir</button></div>
     </div>`).join(''):'<div class="catalog-empty">Nenhuma opção cadastrada.</div>');
  syncProtectedControls();
@@ -8681,10 +8723,13 @@ function openCatalogEdit(category,value){
   pendingCatalogEdit={category,value};
   document.getElementById('catalogEditTitle').textContent=`Editar ${catalogLabels[category]}`;
   document.getElementById('catalogEditInput').value=value;
+  document.getElementById('catalogEditUnitField123').hidden=category!=='muscle';
+  document.getElementById('catalogEditUnit123').value=category==='muscle'?categoryUnit123(value,state):'';
+  refreshAllStyledSelects();
   document.getElementById('catalogEditDialog').hidden=false;
   document.getElementById('catalogEditInput').focus();
 }
-function closeCatalogEdit(){document.getElementById('catalogEditDialog').hidden=true;pendingCatalogEdit=null;}
+function closeCatalogEdit(){document.getElementById('catalogEditDialog').hidden=true;document.getElementById('catalogEditUnitField123').hidden=true;pendingCatalogEdit=null;}
 function protectedRollbackExercises110(x=state){return [x.editRollback,x.buildRollback].flatMap(r=>Object.values(r?.snapshot?.workouts||{}).flat());}
 function protectedAttr110(category,value){if([...protectedRollbackExercises110(),...cardDrafts120(state)].some(e=>comparisonKey(e[category])===comparisonKey(value))){showCatalogNotice('Excluir atributo','Este atributo está vinculado à ficha que poderá ser restaurada. Conclua ou cancele o modo em andamento antes de excluí-lo.');return true;}return false;}
 function renameAttribute110(x,category,oldValue,newValue){
@@ -8705,15 +8750,22 @@ function saveCatalogEdit(confirmed=false){
   if(workoutEditProtected()&&linkedAttribute(category,oldValue)){ruleBusy();return;}
   const newValue=String(document.getElementById('catalogEditInput').value||'').trim();
   if(!newValue){showCatalogNotice('Nome obrigatório','Digite um nome para continuar.');return;}
+  const newUnit=category==='muscle'?document.getElementById('catalogEditUnit123').value:null,oldUnit=category==='muscle'?categoryUnit123(oldValue,state):null,unitChanged=category==='muscle'&&newUnit!==oldUnit;
+  if(category==='muscle'&&!validMeasureType123(newUnit)){showCatalogNotice('Tipo de registro obrigatório','Selecione KG, Tempo ou KG + Texto.');return;}
+  if(category==='muscle'&&comparisonKey(newValue)!==comparisonKey(oldValue)&&reservedCategory123(state,newValue)){showCatalogNotice('Nome reservado','Este nome pertence a um grupo presente em fichas arquivadas. Utilize outro nome.');return;}
+  if(unitChanged&&(hasWorkoutInProgress()||protectedWorkoutDay())){ruleBusy();return;}
+  if(unitChanged&&(state.buildMode||state.editRollback)){showCatalogNotice('Conclua a edição','Salve ou cancele a edição ou construção da ficha antes de alterar o tipo de registro.');return;}
   const duplicate=getCatalogValues(category,false).some(v=>comparisonKey(v)===comparisonKey(newValue)&&comparisonKey(v)!==comparisonKey(oldValue));
   if(duplicate){showCatalogNotice('Opção já cadastrada',`Já existe uma opção com esse nome em ${catalogLabels[category]}.`);return;}
   if(!validateCatalogTransform(ex=>comparisonKey(ex[category])===comparisonKey(oldValue)?{...ex,[category]:newValue}:ex))return;
+  if(!confirmed&&unitChanged){ruleConfirm('Alterar tipo de registro',`Alterar “${oldValue}” para “${newValue}” (${measureTypeLabel123(oldUnit)} → ${measureTypeLabel123(newUnit)}). As fichas atuais e arquivadas serão atualizadas. Valores incompatíveis serão limpos, sem conversão. Treinos realizados e suas médias serão preservados.`,()=>saveCatalogEdit(true));return;}
   if(!confirmed&&oldValue!==newValue){ruleConfirm('Renomear opção',`Alterar “${oldValue}” para “${newValue}”. A alteração será aplicada ao Cadastro geral, às fichas atuais e arquivadas e aos registros históricos. Utilize para corrigir ou padronizar nomenclaturas.`,()=>saveCatalogEdit(true));return;}
   hideUndo();
   if(oldValue!==newValue){forgetCatalogEdited(state,category,comparisonKey(oldValue));markCatalogEdited(state,category,comparisonKey(newValue));for(const ex of state.exerciseCatalog||[])if(comparisonKey(ex[category])===comparisonKey(oldValue))markExerciseEditedIfChanged(state,ex,{...ex,[category]:newValue});}
   state.catalogs[category]=(state.catalogs[category]||[]).map(v=>comparisonKey(v)===comparisonKey(oldValue)?newValue:v);
   [...(state.exerciseCatalog||[]),...Object.values(state.workouts||{}).flat()].forEach(ex=>{if(comparisonKey(ex?.[category])===comparisonKey(oldValue))ex[category]=newValue;});
   renameAttribute110(state,category,oldValue,newValue);
+  if(unitChanged)changeMuscleUnit123(state,newValue,newUnit);
   if(category==='equipment'&&state.equipmentPrepositions){const oldKey=Object.keys(state.equipmentPrepositions).find(k=>comparisonKey(k)===comparisonKey(oldValue));if(oldKey){state.equipmentPrepositions[newValue]=state.equipmentPrepositions[oldKey];delete state.equipmentPrepositions[oldKey];}}
   closeCatalogEdit();if(!save())return;renderAllCatalogLists();refreshAllStyledSelects();render();
   document.getElementById('catalogFeedback').textContent=`${catalogLabels[category]} ${['execution','grip'].includes(category)?'atualizada':'atualizado'} para "${newValue}".`;
@@ -8824,10 +8876,13 @@ function finishAddCatalogValue(category,value){
   const input=document.getElementById(inputIds[category]);
   state.catalogs=state.catalogs||{muscle:[],equipment:[],execution:[],grip:[]};
   state.catalogs[category]=state.catalogs[category]||[];
+  const unit=category==='muscle'?document.getElementById('newMuscleUnit123').value:null;
+  if(category==='muscle'&&(!validMeasureType123(unit)||reservedCategory123(state,value)&&categoryUnit123(value,state)!==unit)){showCatalogNotice('Tipo de registro incompatível','Selecione um tipo válido. Categorias ainda presentes em fichas arquivadas devem conservar sua classificação.');return;}
   state.catalogs[category].push(value);
-  if(category==='muscle')setCategoryUnit123(state,value,defaultMuscleUnit123(value));
+  if(category==='muscle')setCategoryUnit123(state,value,unit);
   if(!save())return;
   if(input) input.value='';
+  if(category==='muscle')document.getElementById('newMuscleUnit123').value='';
   document.getElementById('catalogFeedback').textContent=`${catalogLabels[category]} "${value}" ${category==='execution'||category==='grip'?'cadastrada':'cadastrado'} com sucesso.`;
   renderCatalogList(category);
   refreshAllStyledSelects();
@@ -8845,6 +8900,7 @@ function addCatalogValue(category){
     showCatalogNotice('Aviso',`Esse atributo já está cadastrado.`);
     return;
   }
+  if(category==='muscle'&&!validMeasureType123(document.getElementById('newMuscleUnit123').value)){showCatalogNotice('Tipo de registro obrigatório','Selecione KG, Tempo ou KG + Texto.');return;}
   if(category==='equipment'){
     askEquipmentPreposition(value);
     return;
@@ -9158,7 +9214,7 @@ function closeImportBackupDialog(){
 function importData(file){
  if(hasWorkoutInProgress()){ruleBusy();return;}if(state.buildMode||editingWorkout)return;
  const r=new FileReader();window.meuTreinoReadingBackup=true;r.addEventListener("loadend",()=>{window.meuTreinoReadingBackup=false;});const invalid=()=>showCatalogNotice('Backup inválido','O arquivo selecionado está corrompido ou é incompatível com o aplicativo. Nenhum dado foi alterado.');
- r.onload=()=>{try{const parsed=JSON.parse(r.result);if(Number(parsed?.appSchema||0)>111)throw Error('Versão incompatível');if(!parsed||typeof parsed!=='object'||!parsed.workouts)throw Error('Arquivo incompatível');if(!isValidWorkoutData(parsed))throw Error('Dados inconsistentes');const dupNames=(parsed.exerciseCatalog||[]).filter((e,i,a)=>a.findIndex(v=>exerciseVariationSignature(v)===exerciseVariationSignature(e))<i).map(e=>e.name);const dupLinks=duplicateLinks(parsed.workouts);if(dupNames.length||dupLinks.length)throw Error('Duplicidades: '+[...new Set([...dupNames,...dupLinks.map(v=>typeof v==='string'?v:v.exercise?.name||'vínculo repetido')])].join(', '));const hasProfile=Object.prototype.hasOwnProperty.call(parsed,'backupProfile');const profile=parsed.backupProfile;if(hasProfile)validateBackupProfile(profile);const settings=validateBackupSettings(parsed.backupSettings);delete parsed.backupProfile;delete parsed.backupSettings;showImportOverview({...parsed,...(hasProfile?{backupProfile:profile}:{})});delete parsed.backupExportedAt;if(Number(parsed.appSchema||0)>111)throw Error('Versão incompatível');ensureUnits123(parsed);const invalidFields=auditInvalidBackupLoads(parsed);if(invalidFields.length)throw Error('Cargas inválidas: '+invalidFields.join('; '));const imported=normalizeState(parsed);imported.appSchema=111;const markerSource=Array.isArray(imported.newExercisePickerSignatures)?imported.newExercisePickerSignatures:Object.hasOwn(settings,'smartWorkoutNewExercisePickerSignatures')?JSON.parse(settings.smartWorkoutNewExercisePickerSignatures||'[]'):[...newExercisePickerSignatures];imported.newExercisePickerSignatures=[...normalizedNewMarkers(markerSource,imported.exerciseCatalog)];if(!isValidWorkoutData(imported)||duplicateLinks(imported.workouts).length||new Set(imported.exerciseCatalog.map(exerciseVariationSignature)).size!==imported.exerciseCatalog.length||Object.values(imported.sessions).filter(v=>isWorkoutOpenStatus(v.status)).length>1)throw Error('Backup incompatível');if(protectedWorkoutDay()||hasWorkoutInProgress()){return;}if(state.buildMode||editingWorkout)return;pendingImportedBackup={imported,hasProfile,profile,settings};const pr=document.getElementById('auditRestoreProfile'),lay=document.getElementById('auditRestoreLayout');pr.checked=false;pr.disabled=!hasProfile;lay.disabled=!Object.hasOwn(settings,'smartWorkoutUiState_v1');lay.checked=!lay.disabled;const fa=document.getElementById('auditRestoreFuture');fa.disabled=!Array.isArray(parsed.futureAdjustments);fa.checked=!fa.disabled;refreshFutureImportPreview();document.getElementById('importBackupConfirm').hidden=false;}catch(e){console.warn(e);const msg=e.message||'';if(msg==='Versão incompatível')showCatalogNotice('Backup de versão mais recente','Atualize o aplicativo antes de importar. Nenhum dado foi alterado.');else if(e instanceof SyntaxError)showCatalogNotice('Arquivo danificado','Não foi possível ler o JSON do backup. Nenhum dado foi alterado.');else if(msg.startsWith('Duplicidades:'))showCatalogNotice('Cadastros duplicados',msg+'. Corrija os registros na versão de origem. Nenhum dado foi alterado.');else if(msg.startsWith('Cargas inválidas:'))showCatalogNotice('Cargas ou tempos inválidos',msg+'. Corrija no arquivo de origem antes de importar. Nenhum dado foi alterado.');else if(msg==='Arquivo incompatível')showCatalogNotice('Arquivo incompatível','O arquivo não foi reconhecido como backup do Meu Treino. Nenhum dado foi alterado.');else showCatalogNotice('Dados inconsistentes','Não foi possível validar os dados do backup. Nenhum dado foi alterado.');}};r.onerror=invalid;r.readAsText(file);
+ r.onload=()=>{try{const parsed=JSON.parse(r.result);if(Number(parsed?.appSchema||0)>112)throw Error('Versão incompatível');if(!parsed||typeof parsed!=='object'||!parsed.workouts)throw Error('Arquivo incompatível');if(!isValidWorkoutData(parsed))throw Error('Dados inconsistentes');const dupNames=(parsed.exerciseCatalog||[]).filter((e,i,a)=>a.findIndex(v=>exerciseVariationSignature(v)===exerciseVariationSignature(e))<i).map(e=>e.name);const dupLinks=duplicateLinks(parsed.workouts);if(dupNames.length||dupLinks.length)throw Error('Duplicidades: '+[...new Set([...dupNames,...dupLinks.map(v=>typeof v==='string'?v:v.exercise?.name||'vínculo repetido')])].join(', '));const hasProfile=Object.prototype.hasOwnProperty.call(parsed,'backupProfile');const profile=parsed.backupProfile;if(hasProfile)validateBackupProfile(profile);const settings=validateBackupSettings(parsed.backupSettings);delete parsed.backupProfile;delete parsed.backupSettings;showImportOverview({...parsed,...(hasProfile?{backupProfile:profile}:{})});delete parsed.backupExportedAt;if(Number(parsed.appSchema||0)>112)throw Error('Versão incompatível');ensureUnits123(parsed);const invalidFields=auditInvalidBackupLoads(parsed);if(invalidFields.length)throw Error('Cargas inválidas: '+invalidFields.join('; '));const imported=normalizeState(parsed);imported.appSchema=112;const markerSource=Array.isArray(imported.newExercisePickerSignatures)?imported.newExercisePickerSignatures:Object.hasOwn(settings,'smartWorkoutNewExercisePickerSignatures')?JSON.parse(settings.smartWorkoutNewExercisePickerSignatures||'[]'):[...newExercisePickerSignatures];imported.newExercisePickerSignatures=[...normalizedNewMarkers(markerSource,imported.exerciseCatalog)];if(!isValidWorkoutData(imported)||duplicateLinks(imported.workouts).length||new Set(imported.exerciseCatalog.map(exerciseVariationSignature)).size!==imported.exerciseCatalog.length||Object.values(imported.sessions).filter(v=>isWorkoutOpenStatus(v.status)).length>1)throw Error('Backup incompatível');if(protectedWorkoutDay()||hasWorkoutInProgress()){return;}if(state.buildMode||editingWorkout)return;pendingImportedBackup={imported,hasProfile,profile,settings};const pr=document.getElementById('auditRestoreProfile'),lay=document.getElementById('auditRestoreLayout');pr.checked=false;pr.disabled=!hasProfile;lay.disabled=!Object.hasOwn(settings,'smartWorkoutUiState_v1');lay.checked=!lay.disabled;const fa=document.getElementById('auditRestoreFuture');fa.disabled=!Array.isArray(parsed.futureAdjustments);fa.checked=!fa.disabled;refreshFutureImportPreview();document.getElementById('importBackupConfirm').hidden=false;}catch(e){console.warn(e);const msg=e.message||'';if(msg==='Versão incompatível')showCatalogNotice('Backup de versão mais recente','Atualize o aplicativo antes de importar. Nenhum dado foi alterado.');else if(e instanceof SyntaxError)showCatalogNotice('Arquivo danificado','Não foi possível ler o JSON do backup. Nenhum dado foi alterado.');else if(msg.startsWith('Duplicidades:'))showCatalogNotice('Cadastros duplicados',msg+'. Corrija os registros na versão de origem. Nenhum dado foi alterado.');else if(msg.startsWith('Cargas inválidas:'))showCatalogNotice('Cargas ou tempos inválidos',msg+'. Corrija no arquivo de origem antes de importar. Nenhum dado foi alterado.');else if(msg==='Arquivo incompatível')showCatalogNotice('Arquivo incompatível','O arquivo não foi reconhecido como backup do Meu Treino. Nenhum dado foi alterado.');else showCatalogNotice('Dados inconsistentes','Não foi possível validar os dados do backup. Nenhum dado foi alterado.');}};r.onerror=invalid;r.readAsText(file);
 }
 function confirmImportBackup(){if(protectedWorkoutDay())return;
  if(!pendingImportedBackup||unsaved110||protectedWorkoutDay())return;if(tabConflict||localStorage.getItem('smartWorkoutData')!==observedWorkoutRaw||localStorage.getItem(backupProfileKey)!==observedProfileRaw){showTabConflict();return;}if(hasWorkoutInProgress()){closeImportBackupDialog();ruleBusy();return;}if(state.buildMode||editingWorkout){closeImportBackupDialog();return;}
@@ -12080,7 +12136,7 @@ function auditFormSnapshot(id){const form=document.getElementById(id);return JSO
 function auditRememberForm(id){auditFormBaselines.set(id,auditFormSnapshot(id));}
 function auditDiscardForm(id,close){if(auditFormBaselines.has(id)&&auditFormBaselines.get(id)!==auditFormSnapshot(id)){ruleConfirm('Alterações não salvas','Existem alterações que ainda não foram salvas. Ao sair, essas informações serão descartadas.',close,()=>{},['Continuar editando','Descartar']);}else close();}
 function auditMeaningfulDifference(a,b){const strip=x=>{const n=structuredClone(x);delete n.selectedDay;for(const [d,v] of Object.entries(n.sessions||{}))if(v.status==='idle'&&!v.startedAt&&!v.finishedAt&&!v.restartCount)delete n.sessions[d];return n;};return !eq(strip(a),strip(b));}
-function auditInvalidBackupLoads(raw){const found=new Set();const groups=[raw.workouts,...(raw.trainingLibrary?.archived||[]).map(t=>t.snapshot.workouts)];for(const e of [...(raw.exerciseCatalog||[]),...groups.flatMap(w=>Object.values(w||{}).flat()),...cardDrafts120(raw)])for(let j=0;j<(e.loads||[]).length;j++){const val=String(e.loads[j]??'').trim();if(val&&!validLoad110(e,j,raw))found.add(e.name+' (série '+(j+1)+')');}return [...found];}
+function auditInvalidBackupLoads(raw){const found=new Set();for(const e of categoryExercises123(raw))for(let j=0;j<(e.loads||[]).length;j++){const val=String(e.loads[j]??'').trim();if(val&&!validLoad110(e,j,raw))found.add(e.name+' (série '+(j+1)+')');}return [...found];}
 function auditDialog(id,title,message,actions){document.getElementById(id)?.remove();const overlay=document.createElement('div');overlay.id=id;overlay.className='confirm-backdrop';overlay.style.zIndex='2147483646';const section=document.createElement('section');section.className='confirm-dialog';section.setAttribute('role','dialog');section.setAttribute('aria-modal','true');const h=document.createElement('h2');h.textContent=title;const p=document.createElement('p');p.textContent=message;const row=document.createElement('div');row.className='confirm-actions';for(const [label,fn,cls] of actions){const b=document.createElement('button');b.type='button';b.className='btn '+cls;b.textContent=label;b.onclick=()=>{overlay.remove();fn();};row.append(b);}section.append(h,p,row);overlay.append(section);document.body.append(overlay);}
 function auditExportPending(){const candidate=unsaved110||state;let profile=null;try{profile=JSON.parse(observedProfileRaw||'null');}catch(_){}const blob=new Blob([JSON.stringify({...candidate,backupProfile:profile,backupSettings:collectBackupSettings(),backupExportedAt:new Date().toISOString()},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='backup-meu-treino-pendente-'+Date.now()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 function auditStorageEstimate(){let used=0;try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);used+=2*(k.length+(localStorage.getItem(k)||'').length);}}catch(_){}const limit=5*1024*1024;return {used,limit,percent:Math.round(100*used/limit)};}
