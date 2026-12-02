@@ -9753,8 +9753,12 @@ function weeklyRecords(group,weekDate){
  records.sort((a,b)=>a.date-b.date);const aerobic=isAerobicExercise(group),sessions=consultationSessions120(),ficha=weeklyCurrentFichaId();
  const planned=(state.weeklyPlans?.[key]||[]).filter(e=>group.ids.includes(weeklyEvolutionIdentity(e)));const known=Object.hasOwn(state.weeklyPlans||{},key);const current=key===weekKey();
  const pendingPlans=current?planned.filter(p=>!(p.finalized===true||((p.trainingId===undefined||p.trainingId===ficha)&&sessions?.[p.day]?.week===key&&sessions[p.day].status==='finished'))):[];
+ // Preserve planned but unrecorded sessions on closed weeks without manufacturing workout records.
+ const coveredPlans=new Set(),usedRecords=new Set();
+ if(!current){for(const exact of [true,false])for(const p of planned){if(coveredPlans.has(p))continue;const i=records.findIndex((r,i)=>!usedRecords.has(i)&&r.day===p.day&&(exact?r.trainingId===p.trainingId:r.trainingId===undefined||p.trainingId===undefined));if(i>=0){coveredPlans.add(p);usedRecords.add(i);}}}
+ const missedPlans=current?[]:planned.filter(p=>!coveredPlans.has(p));
  const finished=current&&planned.length>0&&pendingPlans.length===0;
- return {key,records,finished,average:weeklyMean120(records,aerobic),planned,pendingPlans,known,current};
+ return {key,records,finished,average:weeklyMean120(records,aerobic),planned,pendingPlans,missedPlans,known,current};
 }
 function weeklyFormatLoad(v,aerobic=false){const str=String(v??'').trim();return str?(aerobic?esc(formatTimeValue(str)):esc(str)+(weeklyNumber(str)!==null?' kg':'')):(aerobic?'tempo não informado':'carga não informada');}
 function weeklyMissingIcon(pending){return `<svg class="weekly-series-status${pending?'':' not-done'}" viewBox="0 0 24 24" role="img" aria-label="${pending?'Pendente':'Não realizada'}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${pending?'<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>':'<path d="M5 5l14 14M19 5 5 19"/>'}</svg>`;}
@@ -9860,16 +9864,17 @@ function renderWeeklyEvolution(mode='all'){
       const recordedCount=w.records.reduce((m,r)=>Math.max(m,r.loads.length,r.done.length),0);
       const visible=[...new Set([...Array.from({length:Math.max(plannedCount,recordedCount)},(_,j)=>j),...latest.keys()])].sort((a,b)=>a-b);
       const items=visible.map(j=>latest.has(j)?seriesBlock(j,true,latest.get(j).load,latest.get(j).aerobic):seriesBlock(j,false,'',aerobic,pending&&j>=recordedCount));
-      const multiple=w.records.length+w.pendingPlans.length>1;
+      const multiple=w.records.length+w.pendingPlans.length+w.missedPlans.length>1;
       const sessionDetails=multiple?w.records.map((r,n)=>`<div class="weekly-session-detail"><small class="weekly-session-title">Sessão ${n+1} · ${esc(r.date.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'}))}${r.trainingName?' · '+esc(r.trainingName):''}</small><div class="weekly-series">${Array.from({length:Math.max(r.loads.length,r.done.length)},(_,j)=>seriesBlock(j,r.done[j]===true,r.loads[j],r.aerobic,false)).join('')}</div></div>`).join(''):'';
       const pendingDetails=multiple?w.pendingPlans.map(p=>{const name=futurePlans(state).find(t=>t.meta.id===(p.trainingId??weeklyCurrentFichaId()))?.meta.name;return `<div class="weekly-session-detail"><small class="weekly-session-title">Sessão pendente · ${esc(p.day)}${name?' · '+esc(name):''}</small><div class="weekly-series">${Array.from({length:Number(p.sets)||1},(_,j)=>seriesBlock(j,false,'',aerobic,true)).join('')}</div></div>`;}).join(''):'';
+      const missedDetails=multiple?w.missedPlans.map(p=>{const name=p.trainingId===undefined?null:futurePlans(state).find(t=>t.meta.id===p.trainingId)?.meta.name;return `<div class="weekly-session-detail"><small class="weekly-session-title">Sessão não realizada · ${esc(p.day)}${name?' · '+esc(name):''}</small><div class="weekly-series">${Array.from({length:Number(p.sets)||1},(_,j)=>seriesBlock(j,false,'',aerobic,false)).join('')}</div></div>`;}).join(''):'';
       const hasRecordedMissing=w.records.some(r=>Array.from({length:Math.max(r.loads.length,r.done.length)},(_,j)=>r.done[j]!==true).some(Boolean));
-      const hasMissing=hasRecordedMissing||visible.some(j=>!latest.has(j));
+      const hasMissing=hasRecordedMissing||w.missedPlans.length>0||visible.some(j=>!latest.has(j));
       const exerciseStatus=weeklyExerciseStatus(w);
       const description=exerciseStatus==='not-planned'||exerciseStatus==='unknown';
       const status=description?weeklyExerciseStatusLabel(exerciseStatus):pending&&w.records.length?(hasRecordedMissing?'Há séries não realizadas e séries pendentes.':'Há séries pendentes.'):exerciseStatus==='done'?(hasMissing?'Há séries não realizadas.':'Todas as séries registradas foram concluídas.'):!items.length?(exerciseStatus==='pending'?'Exercício pendente.':'Exercício não realizado.'):'';
       const average=w.average===null?'':`<span class="weekly-average">Média: <b>${metricValue(w.average)}</b></span>`;
-      return `<article class="weekly-week-card${w.current?' weekly-current':''}"><div class="weekly-week-heading"><strong>${w.current?'Semana atual':'Semana '+i} · ${esc(w.label)}</strong>${average}</div>${multiple?sessionDetails+pendingDetails:items.length?`<div class="weekly-series">${items.join('')}</div>`:''}${status?`<p class="weekly-week-status">${esc(status)}</p>`:''}</article>`;
+      return `<article class="weekly-week-card${w.current?' weekly-current':''}"><div class="weekly-week-heading"><strong>${w.current?'Semana atual':'Semana '+i} · ${esc(w.label)}</strong>${average}</div>${multiple?sessionDetails+pendingDetails+missedDetails:items.length?`<div class="weekly-series">${items.join('')}</div>`:''}${status?`<p class="weekly-week-status">${esc(status)}</p>`:''}</article>`;
     }).join('')+periodSummary;
   }else{
     const chartWeeks=[...weeks].reverse(); // Da semana mais antiga à mais recente, para leitura temporal do gráfico.
