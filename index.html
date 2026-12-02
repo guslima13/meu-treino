@@ -4901,7 +4901,7 @@ body.weekly-evolution-open{overflow:hidden}
       <a class="menu-connection" href="https://open.spotify.com/" onclick="openTrainingConnection(event,'spotify')" aria-label="Abrir Spotify"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#1DB954"/><path d="M6 9c4-1 8-.6 12 1.5M7 12.5c3.4-.8 6.6-.3 10 1.1M8 16c2.6-.5 5-.2 7.6.9" fill="none" stroke="#101010" stroke-width="1.7" stroke-linecap="round"/></svg><span>Spotify</span></a>
       <a class="menu-connection" href="https://www.youtube.com/" onclick="openTrainingConnection(event,'youtube')" aria-label="Abrir YouTube"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="4" width="22" height="16" rx="5" fill="#FF0033"/><path d="m10 8 6 4-6 4z" fill="#fff"/></svg><span>YouTube</span></a>
     </div>
-    <div class="menu-version">Versão 1.1.27</div>
+    <div class="menu-version">Versão 1.1.28</div>
     </nav>
   </div>
 </div>
@@ -6486,6 +6486,7 @@ function toggleProgressOverview(){
 })();
 
 function toggleAllExerciseDetails(){
+  const motionBefore=motionCapture128();
   allExercisesCollapsed=[...document.querySelectorAll("#exerciseList .exercise")].some(card=>card.classList.contains("is-collapsed"));
   // Atua somente sobre os cards do treino/dia atualmente exibido.
   allExercisesCollapsed=!allExercisesCollapsed;
@@ -6503,6 +6504,7 @@ function toggleAllExerciseDetails(){
   });
   updateExerciseListToggle();
   alignExerciseDragHandles();
+  motionCards128(motionBefore);
 }
 
 function updateExerciseCollapseButton(button,collapsed){
@@ -6516,11 +6518,13 @@ function updateExerciseCollapseButton(button,collapsed){
 function toggleExerciseDetails(index,button){
   const card=button.closest('.exercise');
   if(!card) return;
+  const motionBefore=motionCapture128();
   const collapsed=!card.classList.contains('is-collapsed');
   card.classList.toggle('is-collapsed',collapsed);
   exerciseCollapseOverrides.set(`${day}_${index}`,collapsed);
   updateExerciseCollapseButton(button,collapsed);
   if(!collapsed) alignExerciseDragHandles();
+  motionCards128(motionBefore);
 }
 
 function updateExerciseListToggle(){
@@ -6970,6 +6974,8 @@ if(!isWorkoutOpenStatus(getWorkoutStatus().status)) return;
 
 const a=checksFor(day,i);
 const wasDone=a[j]===true;
+const motionProgress=motionProgressCapture128();
+const motionBefore=motionCapture128();
 a[j]=v;
 if(wasDone!==v)rememberPerformedLoad(state.workouts[day][i],j,v);
 // A marcação é provisória; a carga só entra no histórico ao finalizar o treino.
@@ -6988,6 +6994,7 @@ if(row){
     btn.setAttribute('aria-label',`${v?'Desmarcar':'Marcar'} série ${j+1} como feita`);
     btn.innerHTML=v?'<svg class="check-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5 9.2 18 20 6"/></svg>':'OK';
     btn.setAttribute('onclick',`toggleSet(${i},${j},${!v})`);
+    if(v&&!wasDone)motionCheck128(btn.querySelector('.check-mark'));
   }
 }
 const exercises=state.workouts[day]||[];
@@ -7002,7 +7009,7 @@ for(let k=0;k<exercises.length;k++){
     if(exerciseButton){
       card.classList.toggle('exercise-finished-active',complete && (isWorkoutOpenStatus(getWorkoutStatus().status)||getWorkoutStatus().status==='finished'));
       const wasComplete=exerciseButton.classList.contains('done');
-      if(complete&&!wasComplete){exerciseCollapseOverrides.set(day+'_'+i,true);card.classList.add('is-collapsed');updateExerciseListToggle();}
+      if(complete&&!wasComplete){exerciseCollapseOverrides.set(day+'_'+i,true);card.classList.add('is-collapsed');updateExerciseListToggle();motionCheck128(exerciseButton.querySelector('.check-mark'));}
       exerciseButton.classList.toggle('done',complete);
       exerciseButton.title=complete?'Desmarcar exercício':'Concluir todas as séries';
       exerciseButton.setAttribute('aria-label',complete?'Desmarcar exercício':'Concluir todas as séries do exercício');
@@ -7022,6 +7029,7 @@ document.getElementById('weeklyPercent').textContent=Math.round(weeklyPercent)+'
 document.getElementById('weeklyDescription').textContent=weekly.done+' de '+weekly.total+(weekly.total===1?' série concluída nesta semana.':' séries concluídas nesta semana.');
 // Os botões de início/fim continuam sincronizados sem substituir os exercícios.
 renderWorkoutButtons();
+motionProgress128(motionProgress);motionCards128(motionBefore);
 
 }
 
@@ -7050,8 +7058,11 @@ for(let j=0;j<count;j++){
 }
 
 // O check geral não altera a abertura/recolhimento do card.
+const motionProgress=motionProgressCapture128();
 save();
 render();
+motionProgress128(motionProgress);
+if(!alreadyDone)motionCheck128(document.querySelector('#exerciseList .exercise[data-exercise-index="'+i+'"] .exercise-done-btn.done .check-mark'));
 
 }
 
@@ -11429,7 +11440,7 @@ button{font-family:inherit;}
  list.addEventListener('pointerdown',e=>{const card=free(e);if(!card||!e.isPrimary||e.button!==0){press=null;last=null;return;}press={card,id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now()};},{passive:true});
  window.addEventListener('pointermove',e=>{if(press&&e.pointerId===press.id&&Math.hypot(e.clientX-press.x,e.clientY-press.y)>9){press=null;last=null;}},{passive:true});
  window.addEventListener('pointercancel',()=>{press=null;last=null;},{passive:true});
- window.addEventListener('pointerup',e=>{const p=press;press=null;if(!p||e.pointerId!==p.id)return;const now=performance.now();if(now-p.t>=350||free(e)!==p.card||!p.card.isConnected){last=null;return;}if(last&&last.card===p.card&&now-last.t<=350&&Math.hypot(e.clientX-last.x,e.clientY-last.y)<=35){last=null;const index=Number(p.card.dataset.exerciseIndex);if(!Number.isInteger(index))return;const collapsed=!p.card.classList.contains('is-collapsed');if(!collapsed)expansionGesture={card:p.card,t:now};p.card.classList.toggle('is-collapsed',collapsed);exerciseCollapseOverrides.set(`${day}_${index}`,collapsed);updateExerciseListToggle();alignExerciseDragHandles();}else last={card:p.card,t:now,x:e.clientX,y:e.clientY};},{passive:true});
+ window.addEventListener('pointerup',e=>{const p=press;press=null;if(!p||e.pointerId!==p.id)return;const now=performance.now();if(now-p.t>=350||free(e)!==p.card||!p.card.isConnected){last=null;return;}if(last&&last.card===p.card&&now-last.t<=350&&Math.hypot(e.clientX-last.x,e.clientY-last.y)<=35){last=null;const index=Number(p.card.dataset.exerciseIndex);if(!Number.isInteger(index))return;const collapsed=!p.card.classList.contains('is-collapsed');if(!collapsed)expansionGesture={card:p.card,t:now};const motionBefore=motionCapture128();p.card.classList.toggle('is-collapsed',collapsed);exerciseCollapseOverrides.set(`${day}_${index}`,collapsed);updateExerciseListToggle();alignExerciseDragHandles();motionCards128(motionBefore);}else last={card:p.card,t:now,x:e.clientX,y:e.clientY};},{passive:true});
 })();
 </script><style>
 /* Base visual */
@@ -12909,5 +12920,75 @@ body.keyboard-review-open .confirm-backdrop.keyboard-review-target>.confirm-dial
   .confirm-backdrop:not([hidden]) > .confirm-dialog > h2::before{width:34px;height:34px;background-size:21px;margin-bottom:8px}
 }
 </style>
+
+<style id="motion-system-128">
+/* Movimentos apenas em resposta a uma ação, sem alterar a estrutura dos cards. */
+:root{--motion-press:110ms;--motion-dialog:160ms;--motion-card:200ms;--motion-check:180ms;--motion-progress:250ms;--motion-page:150ms;--motion-ease:cubic-bezier(.2,.7,.2,1)}
+#progressBar,#weeklyProgressBar{transition:none!important}
+@media(prefers-reduced-motion:no-preference){
+  body.motion-ready-128 :is(.btn,.set-done-btn,.exercise-done-btn,.workout-quick-action,.replace-cancel,.replace-close):not(:disabled){
+    transition:scale var(--motion-press) ease-out,background-color var(--motion-press) ease-out,border-color var(--motion-press) ease-out,color var(--motion-press) ease-out;
+  }
+  body.motion-ready-128 :is(.btn,.set-done-btn,.exercise-done-btn,.workout-quick-action,.replace-cancel,.replace-close):not(:disabled):active{scale:.96}
+  body.motion-ready-128 .confirm-backdrop:not([hidden])>.confirm-dialog,
+  body.motion-ready-128 .replace-modal-backdrop:not([hidden])>.replace-modal,
+  body.motion-ready-128 #modal.edit-mode.open .dialog{
+    animation:motion-dialog-in-128 var(--motion-dialog) var(--motion-ease) both;
+  }
+  body:not(.motion-ready-128) .confirm-backdrop>.confirm-dialog{animation:none!important}
+  body.motion-ready-128 :is(.summary-page,.catalog-page):not([hidden]),
+  body.motion-ready-128 #modal.add-page-mode.open .exercise-page-shell{
+    animation:motion-page-in-128 var(--motion-page) ease-out both;
+  }
+}
+@keyframes motion-dialog-in-128{from{opacity:.82;translate:0 5px;scale:.985}to{opacity:1;translate:0 0;scale:1}}
+@keyframes motion-page-in-128{from{opacity:.92}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){
+  :is(.btn,.set-done-btn,.exercise-done-btn,.workout-quick-action,.replace-cancel,.replace-close,.summary-page,.catalog-page,.confirm-dialog,.replace-modal,#modal .dialog,#modal .exercise-page-shell){animation:none!important;transition:none!important;scale:none!important}
+  .daynav .daybtn.today-notice .daybtn-label,.build-status .build-hammer,.workout-indicator,.workout-indicator::after,.workout-indicator::before{animation:none!important;-webkit-animation:none!important}
+}
+</style>
+<script id="motion-script-128">
+/* Web Animations: somente a apresentação, sem timers de persistência ou callbacks
+   de negócio. Fecha janelas imediatamente para preservar o bloqueio do fundo. */
+function motionAllowed128(){return document.body.classList.contains('motion-ready-128')&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&typeof Element.prototype.animate==='function'}
+(function(){
+ const ready=e=>{if(e.isTrusted)document.body.classList.add('motion-ready-128')};
+ document.addEventListener('pointerdown',ready,{capture:true,passive:true});
+ document.addEventListener('keydown',ready,true);
+})();
+const motionRunning128=new WeakMap();
+function motionPlay128(el,frames,duration){
+ if(!el||!motionAllowed128()||!el.isConnected||!el.getClientRects().length)return;
+ try{motionRunning128.get(el)?.cancel();const a=el.animate(frames,{duration,easing:'cubic-bezier(.2,.7,.2,1)'});motionRunning128.set(el,a);return a}catch(_){}
+}
+function motionCapture128(){
+ if(!motionAllowed128()||document.querySelector('.exercise-drag-source'))return null;
+ const cards=[...document.querySelectorAll('#exerciseList .exercise')];
+ if(cards.length>40)return null;
+ return cards.map(el=>{motionRunning128.get(el)?.cancel();return {el,top:el.getBoundingClientRect().top,collapsed:el.classList.contains('is-collapsed')}});
+}
+function motionCards128(before){
+ if(!before||!motionAllowed128())return;
+ for(const item of before){
+  const el=item.el;if(!el.isConnected)continue;
+  const rect=el.getBoundingClientRect(),dy=item.top-rect.top;
+  // Mantém layout final, sem alterar alturas fixas nem alças de arrastar.
+  if(Math.abs(dy)>1&&Math.abs(dy)<900)motionPlay128(el,[{translate:'0 '+dy+'px'},{translate:'0 0px'}],200);
+  if(item.collapsed&&!el.classList.contains('is-collapsed'))motionPlay128(el.querySelector('.exercise-sets-area'),[{opacity:.72},{opacity:1}],200);
+ }
+}
+function motionCheck128(el){motionPlay128(el,[{scale:.82},{scale:1.08,offset:.65},{scale:1}],180)}
+function motionProgressCapture128(){
+ if(!motionAllowed128())return null;
+ return ['progressBar','weeklyProgressBar'].map(id=>{const e=document.getElementById(id);return {id,width:e?.getBoundingClientRect().width||0}});
+}
+function motionProgress128(before){
+ if(!before||!motionAllowed128())return;
+ for(const p of before){const el=document.getElementById(p.id);if(!el)continue;motionRunning128.get(el)?.cancel();const width=el.getBoundingClientRect().width;if(Math.abs(width-p.width)>1)motionPlay128(el,[{width:p.width+'px'},{width:width+'px'}],250)}
+}
+// Ações rápidas e arrastar têm prioridade sobre efeitos decorativos em andamento.
+document.addEventListener('pointerdown',()=>{for(const el of document.querySelectorAll('#exerciseList .exercise,#exerciseList .exercise-sets-area'))motionRunning128.get(el)?.cancel()},{capture:true,passive:true});
+</script>
 </body>
 </html>
