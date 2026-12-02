@@ -5129,8 +5129,8 @@ body.weekly-evolution-open{overflow:hidden}
 <div class="confirm-backdrop" id="catalogEditDialog" hidden>
   <section class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="catalogEditTitle">
     <h2 id="catalogEditTitle">Editar opção cadastrada</h2>
-    <p>Altere o nome no campo abaixo.</p>
-    <div class="field" style="margin-top:14px"><label for="catalogEditInput">Novo nome</label><input id="catalogEditInput" type="text" autocomplete="off"></div>
+    <p id="catalogEditDescription124">Altere o nome no campo abaixo.</p>
+    <div class="field" style="margin-top:14px"><label id="catalogEditNameLabel124" for="catalogEditInput">Novo nome</label><input id="catalogEditInput" type="text" autocomplete="off"></div>
     <div class="field muscle-unit-field123" id="catalogEditUnitField123" hidden><label for="catalogEditUnit123">Tipo de registro *</label><select id="catalogEditUnit123"><option value="">Selecione o tipo de registro</option><option value="kg">KG</option><option value="time">Tempo</option><option value="mixed">KG + Texto</option></select><small>KG + Texto aceita números e “Corpo”.</small></div><div class="confirm-actions"><button type="button" class="btn" id="cancelCatalogEditBtn">Cancelar</button><button type="button" class="btn primary" id="saveCatalogEditBtn">Salvar</button></div>
   </section>
 </div>
@@ -5163,7 +5163,7 @@ body.weekly-evolution-open{overflow:hidden}
         <div id="exerciseCatalogResults"></div>
       </div>
     </div>
-    <div class="catalog-entry"><label for="newMuscle">Grupo muscular</label><div><input id="newMuscle" type="text" placeholder="Novo grupo muscular"><button type="button" class="btn primary" data-catalog-add="muscle" aria-label="Adicionar" title="Adicionar">+</button><button type="button" class="btn catalog-list-toggle" data-catalog-list="muscle" aria-expanded="false">Ver lista <span aria-hidden="true">⌄</span></button></div><div class="field muscle-unit-field123"><label for="newMuscleUnit123">Tipo de registro *</label><select id="newMuscleUnit123" required><option value="">Selecione o tipo de registro</option><option value="kg">KG</option><option value="time">Tempo</option><option value="mixed">KG + Texto</option></select><small>KG + Texto aceita números e “Corpo”.</small></div><div class="catalog-list" id="catalogList-muscle" hidden></div></div>
+    <div class="catalog-entry"><label for="newMuscle">Grupo muscular</label><div><input id="newMuscle" type="text" placeholder="Novo grupo muscular"><button type="button" class="btn primary" data-catalog-add="muscle" aria-label="Adicionar" title="Adicionar">+</button><button type="button" class="btn catalog-list-toggle" data-catalog-list="muscle" aria-expanded="false">Ver lista <span aria-hidden="true">⌄</span></button></div><div class="catalog-list" id="catalogList-muscle" hidden></div></div>
     <div class="catalog-entry"><label for="newEquipment">Equipamento</label><div><input id="newEquipment" type="text" placeholder="Novo equipamento"><button type="button" class="btn primary" data-catalog-add="equipment" aria-label="Adicionar" title="Adicionar">+</button><button type="button" class="btn catalog-list-toggle" data-catalog-list="equipment" aria-expanded="false">Ver lista <span aria-hidden="true">⌄</span></button></div><div class="catalog-list" id="catalogList-equipment" hidden></div></div>
     <div class="catalog-entry"><label for="newExecution">Execução</label><div><input id="newExecution" type="text" placeholder="Nova execução"><button type="button" class="btn primary" data-catalog-add="execution" aria-label="Adicionar" title="Adicionar">+</button><button type="button" class="btn catalog-list-toggle" data-catalog-list="execution" aria-expanded="false">Ver lista <span aria-hidden="true">⌄</span></button></div><div class="catalog-list" id="catalogList-execution" hidden></div></div>
     <div class="catalog-entry"><label for="newGrip">Pegada</label><div><input id="newGrip" type="text" placeholder="Nova pegada"><button type="button" class="btn primary" data-catalog-add="grip" aria-label="Adicionar" title="Adicionar">+</button><button type="button" class="btn catalog-list-toggle" data-catalog-list="grip" aria-expanded="false">Ver lista <span aria-hidden="true">⌄</span></button></div><div class="catalog-list" id="catalogList-grip" hidden></div></div>
@@ -6840,7 +6840,7 @@ title="Equipamento: ${esc(e.equipment)} · Pegada: ${esc(e.grip)} · Execução:
 <div class="exercise-head-controls">
 <button
 type="button"
-class="exercise-done-btn ${Array.from({length:+e.sets||1},(_,j)=>checks[j]===true).every(Boolean)?'done':''}"
+class="exercise-done-btn ${exerciseCompletion124(checks,+e.sets||1)}"
 onclick="toggleExercise(${i})"
 title="${Array.from({length:+e.sets||1},(_,j)=>checks[j]===true).every(Boolean)?'Desmarcar exercício':'Concluir todas as séries'}"
 aria-label="${Array.from({length:+e.sets||1},(_,j)=>checks[j]===true).every(Boolean)?'Desmarcar exercício':'Concluir todas as séries do exercício'}">
@@ -8352,7 +8352,7 @@ function renderCatalogList(category){
   if(!container) return;
   const values=orderedCatalogValues(category,getCatalogValues(category,false));
   container.innerHTML=catalogSortMarkup(category)+(values.length?values.map(value=>`
-    <div class="catalog-list-item"><span>${esc(value)}${category==='muscle'?' · '+measureTypeLabel123(categoryUnit123(value,state)):''}</span>
+    <div class="catalog-list-item"><span>${esc(value)}</span>
       <div style="display:flex;gap:6px"><button type="button" class="btn" data-catalog-edit="${category}" data-catalog-value="${esc(value)}">Editar</button><button type="button" class="btn danger" data-catalog-delete="${category}" data-catalog-value="${esc(value)}">Excluir</button></div>
     </div>`).join(''):'<div class="catalog-empty">Nenhuma opção cadastrada.</div>');
  syncProtectedControls();
@@ -8743,11 +8743,25 @@ function performDeleteCatalogValue(category,value,skipUndo=false){
 }
 
 let pendingCatalogEdit=null;
+function openNewMuscle124(value=''){
+ pendingExerciseRename=null;pendingCatalogEdit={category:'muscle',value:'',creating:true};
+ document.getElementById('catalogEditTitle').textContent='Novo grupo muscular';
+ document.getElementById('catalogEditDescription124').hidden=true;
+ document.getElementById('catalogEditNameLabel124').textContent='Nome do grupo muscular *';
+ document.getElementById('catalogEditInput').value=value;
+ document.getElementById('catalogEditUnitField123').hidden=false;
+ document.getElementById('catalogEditUnit123').value='';
+ refreshAllStyledSelects();
+ document.getElementById('catalogEditDialog').hidden=false;
+ document.getElementById('catalogEditInput').focus();
+}
 function openCatalogEdit(category,value){
   if(workoutEditProtected()&&Object.values(state.workouts).flat().some(e=>comparisonKey(e[category])===comparisonKey(value))){ruleBusy();return;}
   pendingExerciseRename=null;
   pendingCatalogEdit={category,value};
-  document.getElementById('catalogEditTitle').textContent=`Editar ${catalogLabels[category]}`;
+  document.getElementById('catalogEditTitle').textContent=category==='muscle'?'Editar grupo muscular':`Editar ${catalogLabels[category]}`;
+  document.getElementById('catalogEditDescription124').hidden=category==='muscle';
+  document.getElementById('catalogEditNameLabel124').textContent=category==='muscle'?'Nome do grupo muscular *':'Novo nome';
   document.getElementById('catalogEditInput').value=value;
   document.getElementById('catalogEditUnitField123').hidden=category!=='muscle';
   document.getElementById('catalogEditUnit123').value=category==='muscle'?categoryUnit123(value,state):'';
@@ -8755,7 +8769,7 @@ function openCatalogEdit(category,value){
   document.getElementById('catalogEditDialog').hidden=false;
   document.getElementById('catalogEditInput').focus();
 }
-function closeCatalogEdit(){document.getElementById('catalogEditDialog').hidden=true;document.getElementById('catalogEditUnitField123').hidden=true;pendingCatalogEdit=null;}
+function closeCatalogEdit(){document.getElementById('catalogEditDialog').hidden=true;document.getElementById('catalogEditUnitField123').hidden=true;document.getElementById('catalogEditDescription124').hidden=false;document.getElementById('catalogEditNameLabel124').textContent='Novo nome';pendingCatalogEdit=null;}
 function protectedRollbackExercises110(x=state){return [x.editRollback,x.buildRollback].flatMap(r=>Object.values(r?.snapshot?.workouts||{}).flat());}
 function protectedAttr110(category,value){if([...protectedRollbackExercises110(),...cardDrafts120(state)].some(e=>comparisonKey(e[category])===comparisonKey(value))){showCatalogNotice('Excluir atributo','Este atributo está vinculado à ficha que poderá ser restaurada. Conclua ou cancele o modo em andamento antes de excluí-lo.');return true;}return false;}
 function renameAttribute110(x,category,oldValue,newValue){
@@ -8772,6 +8786,14 @@ function renameAttribute110(x,category,oldValue,newValue){
 }
 function saveCatalogEdit(confirmed=false){
   if(!pendingCatalogEdit)return;
+  if(pendingCatalogEdit.creating){
+   const name=document.getElementById('catalogEditInput').value.trim(),unit=document.getElementById('catalogEditUnit123').value;
+   if(!name){showCatalogNotice('Nome obrigatório','Digite um nome para continuar.');return;}
+   if(!validMeasureType123(unit)){showCatalogNotice('Tipo de registro obrigatório','Selecione KG, Tempo ou KG + Texto.');return;}
+   if(getCatalogValues('muscle',true).some(v=>comparisonKey(v)===comparisonKey(name))){showCatalogNotice('Opção já cadastrada','Já existe um grupo muscular com esse nome.');return;}
+   if(finishAddCatalogValue('muscle',name,unit))closeCatalogEdit();
+   return;
+  }
   const {category,value:oldValue}=pendingCatalogEdit;
   if(workoutEditProtected()&&linkedAttribute(category,oldValue)){ruleBusy();return;}
   const newValue=String(document.getElementById('catalogEditInput').value||'').trim();
@@ -8897,36 +8919,38 @@ function saveEquipmentPreposition(){
   closeEquipmentPrepositionDialog();
   finishAddCatalogValue('equipment',value);
 }
-function finishAddCatalogValue(category,value){
+function finishAddCatalogValue(category,value,selectedUnit=null){
   const inputIds={muscle:'newMuscle',equipment:'newEquipment',execution:'newExecution',grip:'newGrip'};
   const input=document.getElementById(inputIds[category]);
   state.catalogs=state.catalogs||{muscle:[],equipment:[],execution:[],grip:[]};
   state.catalogs[category]=state.catalogs[category]||[];
-  const unit=category==='muscle'?document.getElementById('newMuscleUnit123').value:null;
+  const unit=category==='muscle'?selectedUnit:null;
   if(category==='muscle'&&(!validMeasureType123(unit)||reservedCategory123(state,value)&&categoryUnit123(value,state)!==unit)){showCatalogNotice('Tipo de registro incompatível','Selecione um tipo válido. Categorias ainda presentes em fichas arquivadas devem conservar sua classificação.');return;}
   state.catalogs[category].push(value);
   if(category==='muscle')setCategoryUnit123(state,value,unit);
   if(!save())return;
   if(input) input.value='';
-  if(category==='muscle')document.getElementById('newMuscleUnit123').value='';
+  
   document.getElementById('catalogFeedback').textContent=`${catalogLabels[category]} "${value}" ${category==='execution'||category==='grip'?'cadastrada':'cadastrado'} com sucesso.`;
   renderCatalogList(category);
   refreshAllStyledSelects();
   renderAllCatalogLists();
   render();
+  return true;
 }
 
 function addCatalogValue(category){
   const inputIds={muscle:'newMuscle',equipment:'newEquipment',execution:'newExecution',grip:'newGrip'};
   const input=document.getElementById(inputIds[category]);
   const value=String(input?.value||'').trim();
+  if(category==='muscle'){openNewMuscle124(value);return;}
   if(!value){showCatalogNotice('Aviso',`Informe uma opção para ${catalogLabels[category]}.`);return;}
   const exists=getCatalogValues(category,true).some(item=>comparisonKey(item)===comparisonKey(value));
   if(exists){
     showCatalogNotice('Aviso',`Esse atributo já está cadastrado.`);
     return;
   }
-  if(category==='muscle'&&!validMeasureType123(document.getElementById('newMuscleUnit123').value)){showCatalogNotice('Tipo de registro obrigatório','Selecione KG, Tempo ou KG + Texto.');return;}
+  
   if(category==='equipment'){
     askEquipmentPreposition(value);
     return;
@@ -9137,6 +9161,10 @@ function confirmResetDay(){
  if(target===todayName){state.todayNoticeDismissedDate=null;state.todayNoticeResumeAt=null;}
  if(save())render();else if(tabConflict&&!unsaved110&&durableState){state=JSON.parse(durableState);render();}
 }
+function exerciseCompletion124(checks,count){
+ const done=Array.from({length:count},(_,i)=>checks[i]===true).filter(Boolean).length;
+ return done===count?'done':done>0?'partial':'none';
+}
 function syncFinalExerciseVisual(session=getWorkoutStatus()){
  const final=finalWeekVisual(session);
  const openOrGrace=isWorkoutOpenStatus(session.status)||(session.status==='finished'&&!final);
@@ -9147,7 +9175,17 @@ function syncFinalExerciseVisual(session=getWorkoutStatus()){
    card.classList.toggle('exercise-finished-active',openOrGrace&&done===count);
    card.classList.toggle('exercise-week-closed',final);
    const check=card.querySelector('.exercise-done-btn');
-   if(check){check.classList.toggle('finished-partial',session.status==='finished'&&done>0&&done<count);check.classList.toggle('finished-none',session.status==='finished'&&done===0);}
+   if(check){
+    const completion=exerciseCompletion124(checks,count);
+    check.classList.toggle('done',completion==='done');
+    check.classList.toggle('partial',completion==='partial');
+    check.classList.toggle('none',completion==='none');
+    check.setAttribute('aria-pressed',completion==='done'?'true':completion==='partial'?'mixed':'false');
+    const status=done+' de '+count+' séries realizadas';
+    const action=session.status==='finished'?'Exercício finalizado':completion==='done'?'Desmarcar exercício':'Concluir todas as séries do exercício';
+    check.title=action+' — '+status;
+    check.setAttribute('aria-label',action+' — '+status);
+   }
  });
 }
 function syncProtectedControls(){
@@ -12235,8 +12273,12 @@ body:has(#exerciseReplaceModal) #undoToast{visibility:hidden;pointer-events:none
 /* Encerramento definitivo: uma única camada de esmaecimento; controles acessíveis conservam o contraste. */
 #exerciseList .exercise.exercise-week-closed .exhead>div:first-child,#exerciseList .exercise.exercise-week-closed .exercise-head-controls,#exerciseList .exercise.exercise-week-closed .sets-head,#exerciseList .exercise.exercise-week-closed .set-row,#exerciseList .exercise.exercise-week-closed .actions .iconbtn:not([onclick^="editExercise"]){opacity:.56!important;filter:saturate(.65);transition:opacity .22s ease,filter .22s ease;}
 #exerciseList .exercise.exercise-week-closed .set-row .saved-load-value,#exerciseList .exercise.exercise-week-closed .set-done-btn:disabled,#exerciseList .exercise.exercise-week-closed .exercise-done-btn:disabled{opacity:1!important;filter:none!important;}
-#exerciseList .exercise .exercise-done-btn.finished-partial:disabled{background:#997522!important;border-color:#997522!important;color:#fff!important;opacity:1;filter:none;}
-#exerciseList .exercise .exercise-done-btn.finished-none:disabled{background:#414b43!important;border-color:#414b43!important;color:#a0aaa3!important;opacity:1;filter:none;}
+/* Mesmo estado, contraste e posição do check antes e depois de finalizar. */
+#exerciseList .exercise .exercise-head-controls{opacity:1!important;filter:none!important}
+#exerciseList .exercise .exercise-done-btn.done{background:#249b28!important;border-color:#249b28!important;color:#fff!important;opacity:1!important;filter:none!important}
+#exerciseList .exercise .exercise-done-btn.partial{background:linear-gradient(135deg,#249b28 0%,#249b28 50%,#202d27 50%,#202d27 100%)!important;border-color:#3b5140!important;color:#fff!important;opacity:1!important;filter:none!important}
+#exerciseList .exercise .exercise-done-btn.none{background:#202d27!important;border-color:#3b5140!important;color:var(--accent)!important;opacity:1!important;filter:none!important}
+#exerciseList .exercise .exercise-done-btn.none .check-mark{visibility:hidden!important}
 </style>
 <style>
 .ficha-minimum-hint{font-size:12px;line-height:1.3;color:#d7ff00;text-align:center;margin:0;padding:2px 0;font-weight:500;}
