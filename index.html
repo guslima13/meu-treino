@@ -6897,8 +6897,22 @@ if(!auditNavigationOnly)save();
 // ========================================
 
 function validLoad110(e,j){const value=String(e?.loads?.[j]??'').trim();return isAerobicExercise(e)?(parseTimeMinutes(value)??0)>0:comparisonKey(value)==='corpo'||(/^\d+(?:[,.]\d+)?$/.test(value)&&Number.isFinite(Number(value.replace(',','.'))));}
+function allowWorkoutMarks122(){
+ const session=getWorkoutStatus();
+ if(!isWorkoutOpenStatus(session.status))return false;
+ const cutoff=new Date(session.startedAt);
+ if(Number.isFinite(cutoff.getTime())){
+  cutoff.setHours(23,59,0,0);
+  if(Date.now()>=cutoff.getTime()){
+   finishWorkout({targetDay:day,finishedAt:cutoff.toISOString(),automatic:true});
+   return false;
+  }
+ }
+ return true;
+}
 function toggleSet(i,j,v){
 if(clockUnsafe110()||tabConflict||workoutStorageReadBlocked||unsaved110)return;
+if(!allowWorkoutMarks122())return;
 if(v&&!validLoad110(state.workouts[day]?.[i],j))return;
 if(state.buildMode)return;
 
@@ -6964,6 +6978,7 @@ renderWorkoutButtons();
 
 function toggleExercise(i){
 if(clockUnsafe110()||tabConflict||workoutStorageReadBlocked||unsaved110)return;
+if(!allowWorkoutMarks122())return;
 
 if(!isWorkoutOpenStatus(getWorkoutStatus().status)) return;
 
