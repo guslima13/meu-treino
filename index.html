@@ -6211,8 +6211,8 @@ if(state.buildMode)return;
   session.cancelAvailableUntil=null;
   session.preStartSnapshot=null;
   session.finishedAt=forcedFinishedAt||new Date().toISOString();
-  // Guarda um retrato de todas as séries confirmadas nesta sessão.
-  // Cada registro preserva individualmente as séries feitas para a evolução histórica.
+  // Guarda um retrato de todos os exercícios previstos nesta sessão finalizada.
+  // Preserva também as séries não realizadas, sem incluí-las nas médias de carga.
   state.completedWorkouts=Array.isArray(state.completedWorkouts)?state.completedWorkouts:[];
   const completedExercises=(state.workouts[targetDay]||[]).flatMap((exercise,index)=>{
     const count=Number(exercise.sets)||1;
@@ -6220,8 +6220,7 @@ if(state.buildMode)return;
     const historicalChecks=state.weeklyChecks?.[historicalWeek]||{};
     const checks=Array.isArray(historicalChecks[targetDay+'_'+index])?historicalChecks[targetDay+'_'+index]:[];
     const completed=Array.from({length:count},(_,setIndex)=>checks[setIndex]===true);
-    if(!completed.some(Boolean)) return [];
-    // Registra cada série confirmada individualmente; séries pendentes ficam vazias.
+    // Registra cada série confirmada individualmente; séries não realizadas ficam vazias.
     const loads=Array.from({length:count},(_,setIndex)=>completed[setIndex]?String(session.performedLoads?.[exercise.id]?.[setIndex]??(exercise.loads||[])[setIndex]??'').trim():'');
     const numericLoads=loads.filter(value=>value!=='').map(value=>Number(value.replace(',','.'))).filter(Number.isFinite);
     return [{
@@ -9852,14 +9851,16 @@ function renderWeeklyEvolution(mode='all'){
       const seriesBlock=(j,done,load,aerobic,isPending=pending)=>`<span class="weekly-series-item${done?'':' missing'}" title="${done?'Realizada':isPending?missing:'Não realizada'}"><span class="weekly-series-label">Série ${j+1}:</span>${done?`<b class="weekly-series-value">${weeklyFormatLoad(load,aerobic)}</b>`:`${weeklyMissingIcon(isPending)}`}</span>`;
       const latest=new Map();for(const r of w.records)r.loads.forEach((load,j)=>{if(r.done[j]===true)latest.set(j,{load,aerobic:r.aerobic});});
       const plannedCount=w.planned.reduce((m,p)=>Math.max(m,Number(p.sets)||0),0);
-      const visible=[...new Set([...Array.from({length:plannedCount},(_,j)=>j),...latest.keys()])].sort((a,b)=>a-b);
-      const items=visible.map(j=>latest.has(j)?seriesBlock(j,true,latest.get(j).load,latest.get(j).aerobic):seriesBlock(j,false,'',aerobic));
+      const recordedCount=w.records.reduce((m,r)=>Math.max(m,r.loads.length,r.done.length),0);
+      const visible=[...new Set([...Array.from({length:Math.max(plannedCount,recordedCount)},(_,j)=>j),...latest.keys()])].sort((a,b)=>a-b);
+      const items=visible.map(j=>latest.has(j)?seriesBlock(j,true,latest.get(j).load,latest.get(j).aerobic):seriesBlock(j,false,'',aerobic,pending&&j>=recordedCount));
       const multiple=w.records.length>1;
       const sessionDetails=multiple?w.records.map((r,n)=>`<div class="weekly-session-detail"><small class="weekly-session-title">Sessão ${n+1} · ${esc(r.date.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'}))}${r.trainingName?' · '+esc(r.trainingName):''}</small><div class="weekly-series">${Array.from({length:Math.max(r.loads.length,r.done.length)},(_,j)=>seriesBlock(j,r.done[j]===true,r.loads[j],r.aerobic,false)).join('')}</div></div>`).join(''):'';
-      const hasMissing=multiple?w.records.some(r=>r.done.some(v=>v!==true))||visible.some(j=>!latest.has(j)):visible.some(j=>!latest.has(j));
+      const hasRecordedMissing=w.records.some(r=>Array.from({length:Math.max(r.loads.length,r.done.length)},(_,j)=>r.done[j]!==true).some(Boolean));
+      const hasMissing=hasRecordedMissing||visible.some(j=>!latest.has(j));
       const exerciseStatus=weeklyExerciseStatus(w);
       const description=exerciseStatus==='not-planned'||exerciseStatus==='unknown';
-      const status=description?weeklyExerciseStatusLabel(exerciseStatus):exerciseStatus==='done'?(hasMissing?(pending?'Há séries pendentes.':'Há séries não realizadas.'):'Todas as séries registradas foram concluídas.'):!items.length?(exerciseStatus==='pending'?'Exercício pendente.':'Exercício não realizado.'):'';
+      const status=description?weeklyExerciseStatusLabel(exerciseStatus):exerciseStatus==='done'?(hasMissing?(hasRecordedMissing||!pending?'Há séries não realizadas.':'Há séries pendentes.'):'Todas as séries registradas foram concluídas.'):!items.length?(exerciseStatus==='pending'?'Exercício pendente.':'Exercício não realizado.'):'';
       const average=w.average===null?'':`<span class="weekly-average">Média: <b>${metricValue(w.average)}</b></span>`;
       return `<article class="weekly-week-card${w.current?' weekly-current':''}"><div class="weekly-week-heading"><strong>${w.current?'Semana atual':'Semana '+i} · ${esc(w.label)}</strong>${average}</div>${multiple?sessionDetails:items.length?`<div class="weekly-series">${items.join('')}</div>`:''}${status?`<p class="weekly-week-status">${esc(status)}</p>`:''}</article>`;
     }).join('')+periodSummary;
