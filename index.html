@@ -4871,7 +4871,7 @@ body.weekly-evolution-open{overflow:hidden}
       <a class="menu-connection" href="https://open.spotify.com/" onclick="openTrainingConnection(event,'spotify')" aria-label="Abrir Spotify"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#1DB954"/><path d="M6 9c4-1 8-.6 12 1.5M7 12.5c3.4-.8 6.6-.3 10 1.1M8 16c2.6-.5 5-.2 7.6.9" fill="none" stroke="#101010" stroke-width="1.7" stroke-linecap="round"/></svg><span>Spotify</span></a>
       <a class="menu-connection" href="https://www.youtube.com/" onclick="openTrainingConnection(event,'youtube')" aria-label="Abrir YouTube"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="4" width="22" height="16" rx="5" fill="#FF0033"/><path d="m10 8 6 4-6 4z" fill="#fff"/></svg><span>YouTube</span></a>
     </div>
-    <div class="menu-version">Versão 1.1.20</div>
+    <div class="menu-version">Versão 1.1.21 (teste)</div>
     </nav>
   </div>
 </div>
@@ -9379,6 +9379,10 @@ function refreshStyledSelect(select){
         }else{
           item.textContent=option.textContent;
         }
+      }else if(isWeeklyPicker&&option.value===WEEKLY_ALL121){
+        item.classList.add('weekly-all-option121');
+        const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('aria-hidden','true');icon.innerHTML='<path d="m12 3 9 5-9 5-9-5 9-5ZM3 12l9 5 9-5M3 16l9 5 9-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>';
+        const name=document.createElement('span');name.textContent=option.textContent;item.append(icon,name);
       }else if(isWeeklyPicker&&option.dataset.weeklyResult){
         item.classList.add('weekly-ranked-option');
         const name=document.createElement('span');name.className='weekly-ranked-name';name.textContent=option.textContent;
@@ -9560,18 +9564,20 @@ function refreshAllStyledSelects(){
 
 
 // Evolução semanal: leitura dos registros existentes, sem modificar os dados dos treinos.
+const WEEKLY_ALL121='__weekly_all__';
+let weeklyExpanded121=new Set();
 let weeklySelectedExercise='';
 let weeklyView='numbers';
 let weeklyEvolutionSort='default';
 let weeklyLastFichaId=undefined;
 let weeklyPopup=null;
-function resetWeeklyFichaSelection(){weeklySelectedExercise='';}
+function resetWeeklyFichaSelection(){weeklySelectedExercise='';weeklyExpanded121.clear();}
 function weeklyCurrentFichaId(){return futureCurrent()?.meta.id??null;}
 function weeklyHasFicha(){return weeklyCurrentFichaId()!==null&&days.some(d=>(consultationWorkouts120()[d]||[]).length>0);}
 function selectWeeklyExercise(value){
   if(value===weeklySelectedExercise)return;
-  if(!weeklyGroups().some(entry=>entry.key===value))return;
-  weeklySelectedExercise=value;
+  const groups=weeklyGroups();if(!groups.length||value!==WEEKLY_ALL121&&!groups.some(entry=>entry.key===value))return;
+  weeklyExpanded121.clear();weeklySelectedExercise=value;
   renderWeeklyEvolution();
   document.getElementById('weeklyEvolutionPage').scrollTop=0;
 }
@@ -9585,6 +9591,7 @@ function setWeeklyEvolutionSort(sort){
   if(!['default','gain','loss','most','least'].includes(sort)||weeklyGroups().length<2)return;
   closeWeeklyPopup(false);
   weeklyEvolutionSort=sort;
+  if(weeklySelectedExercise===WEEKLY_ALL121){renderWeeklyEvolution();return;}
   renderWeeklyEvolution('picker');
   openWeeklyPopup('exercises',true);
 }
@@ -9773,11 +9780,12 @@ function weeklyChartAverageLabel(w,aerobic=false){
   return ' — Sem média numérica registrada';
 }
 function weeklyPeriods(){const start=weeklyStart(new Date());return [0,1,2,3,4].map(n=>{const d=new Date(start);d.setDate(d.getDate()-7*n);return d;});}
+function weeklyToggleMarkup121(open){return `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${open?'m7 11 5-5 5 5m-10 7 5-5 5 5':'m7 6 5 5 5-5m-10 7 5 5 5-5'}"/></svg><span>${open?'Recolher todos':'Expandir todos'}</span>`;}
 function renderWeeklyEvolution(mode='all'){
   weeklyLastRenderedWeek=weeklyDateKey(weeklyStart(new Date()));
   const page=document.getElementById('weeklyEvolutionPage');if(!page||page.hidden)return;
   const ficha=weeklyCurrentFichaId();
-  if(weeklyLastFichaId!==undefined&&weeklyLastFichaId!==ficha)weeklySelectedExercise='';
+  if(weeklyLastFichaId!==undefined&&weeklyLastFichaId!==ficha)resetWeeklyFichaSelection();
   weeklyLastFichaId=ficha;
   const groups=weeklyGroups(), select=document.getElementById('weeklyEvolutionExercise');
   const tabs=document.getElementById('weeklyEvolutionTabs'),filter=document.getElementById('weeklyEvolutionFilter'),summary=filter.querySelector('summary');
@@ -9792,35 +9800,38 @@ function renderWeeklyEvolution(mode='all'){
   filter.classList.toggle('is-active',weeklyEvolutionSort!=='default');
   filter.querySelectorAll('[data-weekly-sort]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.weeklySort===weeklyEvolutionSort)));
   if(!groups.length){
-    closeWeeklyPopup(false);weeklySelectedExercise='';select.disabled=true;
+    closeWeeklyPopup(false);resetWeeklyFichaSelection();select.disabled=true;
     select.innerHTML='<option value="" disabled selected>Selecione um exercício</option>';
     document.getElementById('weeklyEvolutionContent').innerHTML='<div class="summary-empty-state">Nenhuma ficha de treino atual</div>';
     setupStyledSelects();refreshStyledSelect(select);return;
   }
   select.disabled=false;
-  if(!groups.some(entry=>entry.key===weeklySelectedExercise))weeklySelectedExercise='';
+  if(weeklySelectedExercise!==WEEKLY_ALL121&&!groups.some(entry=>entry.key===weeklySelectedExercise))resetWeeklyFichaSelection();
+  const currentKeys=new Set(groups.map(e=>e.key));for(const key of weeklyExpanded121)if(!currentKeys.has(key))weeklyExpanded121.delete(key);
+  const periods=weeklyPeriods();
+  const metrics=new Map(weeklyEvolutionSort==='default'||(mode==='content'&&weeklySelectedExercise!==WEEKLY_ALL121)?[]:groups.map(entry=>[entry.key,weeklyPeriodMetrics(periods.map(d=>weeklyRecords(entry.group,d)))]));
+  const sorted=weeklyEvolutionSort==='default'||!metrics.size?groups:sortWeeklyEntries(groups,metrics);
   if(mode!=='content'){
-    const periods=weeklyPeriods();
-    const metrics=new Map(weeklyEvolutionSort==='default'?[]:groups.map(entry=>[entry.key,weeklyPeriodMetrics(periods.map(d=>weeklyRecords(entry.group,d)))]));
     const optionMarkup=entry=>{
       const m=metrics.get(entry.key),showPercent=weeklyEvolutionSort==='gain'||weeklyEvolutionSort==='loss';
       const result=!m?'':showPercent?(m.fromZero!==null?weeklyZeroLabel(m.fromZero,isAerobicExercise(entry.group)):m.evolution===null?'':weeklyPercentLabel(m.evolution)):m.sets.toLocaleString('pt-BR')+(m.sets===1?' série':' séries');
       const tone=!m||!showPercent?'neutral':m.fromZero!==null?'positive':weeklyMetricTone(m.evolution);
       return `<option value="${esc(entry.key)}" data-weekly-result="${esc(result)}" data-weekly-tone="${tone}" ${entry.key===weeklySelectedExercise?'selected':''}>${esc(weeklyDisplayName(entry.group,groups))}</option>`;
     };
-    const sorted=sortWeeklyEntries(groups,metrics);
     const groupMarkup=(name,entries)=>entries.length?`<optgroup label="${esc(name)}">${entries.map(optionMarkup).join('')}</optgroup>`:'';
     const isPercent=weeklyEvolutionSort==='gain'||weeklyEvolutionSort==='loss';
     select.innerHTML='<option value="" disabled '+(!weeklySelectedExercise?'selected':'')+'>Selecione um exercício</option>'+
       (weeklyEvolutionSort==='default'?days.map(d=>groupMarkup(d,groups.filter(e=>e.day===d))).join(''):
       sorted.filter(e=>weeklyRankBucket(metrics.get(e.key),weeklyEvolutionSort)===0).map(optionMarkup).join('')+
       groupMarkup(isPercent?'EVOLUÇÃO A PARTIR DE ZERO':'SEM SÉRIES CONCLUÍDAS',sorted.filter(e=>weeklyRankBucket(metrics.get(e.key),weeklyEvolutionSort)===1))+
-      (isPercent?groupMarkup('SEM DADOS SUFICIENTES',sorted.filter(e=>weeklyRankBucket(metrics.get(e.key),weeklyEvolutionSort)===2)):''));
+      (isPercent?groupMarkup('SEM DADOS SUFICIENTES',sorted.filter(e=>weeklyRankBucket(metrics.get(e.key),weeklyEvolutionSort)===2)):''))+
+      `<option value="${WEEKLY_ALL121}" ${weeklySelectedExercise===WEEKLY_ALL121?'selected':''}>Todos os exercícios</option>`;
     setupStyledSelects();refreshStyledSelect(select);
   }
   if(mode==='picker')return;
   const selectedEntry=groups.find(entry=>entry.key===weeklySelectedExercise);
-  const selectedEntries=selectedEntry?[selectedEntry]:[];
+  const allSelected=weeklySelectedExercise===WEEKLY_ALL121;
+  const selectedEntries=allSelected?sorted:selectedEntry?[selectedEntry]:[];
   if(!selectedEntries.length){
     document.getElementById('weeklyEvolutionContent').innerHTML='<div class="evolution-initial"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18M6 15l5-5 4 4 6-7"/></svg><span>Selecione um exercício para consultar sua evolução.</span></div>';
     if(typeof setupStyledSelects==='function')setupStyledSelects();
@@ -9890,7 +9901,23 @@ function renderWeeklyEvolution(mode='all'){
   }
   }
   const target=document.getElementById('weeklyEvolutionContent');
-  target.innerHTML=`<section class="weekly-exercise-group">${renderWeeklyGroup(selectedEntry.group)}</section>`;
+  if(!allSelected){target.innerHTML=`<section class="weekly-exercise-group">${renderWeeklyGroup(selectedEntry.group)}</section>`;}
+  else{
+    const allOpen=selectedEntries.every(entry=>weeklyExpanded121.has(entry.key));
+    let lastDay='';
+    target.innerHTML=`<div class="weekly-all-toolbar121"><span>${selectedEntries.length} ${selectedEntries.length===1?'exercício':'exercícios'}</span><button type="button" class="btn weekly-all-toggle121" aria-label="${allOpen?'Recolher todos':'Expandir todos'}">${weeklyToggleMarkup121(allOpen)}</button></div>`+
+      selectedEntries.map((entry,i)=>{
+        const heading=weeklyEvolutionSort==='default'&&lastDay!==entry.day?`<h2 class="weekly-all-day121">${esc(entry.day)}</h2>`:'';
+        lastDay=entry.day;
+        const open=weeklyExpanded121.has(entry.key),name=weeklyDisplayName(entry.group,groups);
+        return heading+`<details class="weekly-all-card121" data-weekly-index="${i}"${open?' open':''}><summary><span>${esc(name)}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="weekly-all-body121">${open?renderWeeklyGroup(entry.group):''}</div></details>`;
+      }).join('');
+    const cards=[...target.querySelectorAll('.weekly-all-card121')],button=target.querySelector('.weekly-all-toggle121');
+    const syncButton=()=>{const open=cards.length>0&&cards.every(card=>card.open);button.innerHTML=weeklyToggleMarkup121(open);button.setAttribute('aria-label',open?'Recolher todos':'Expandir todos');};
+    const syncCard=(card,i)=>{const entry=selectedEntries[i];if(card.open){weeklyExpanded121.add(entry.key);const body=card.querySelector('.weekly-all-body121');if(!body.hasChildNodes())body.innerHTML=renderWeeklyGroup(entry.group);}else weeklyExpanded121.delete(entry.key);};
+    cards.forEach((card,i)=>card.addEventListener('toggle',()=>{if(!card.isConnected)return;syncCard(card,i);syncButton();}));
+    button.addEventListener('click',()=>{const open=!cards.every(card=>card.open);cards.forEach((card,i)=>{card.open=open;syncCard(card,i);});syncButton();});
+  }
   if(typeof setupStyledSelects==='function')setupStyledSelects();
 }
 // Ao retornar ao aplicativo após a virada de semana, recalcula as quatro semanas encerradas.
@@ -9906,6 +9933,7 @@ function openWeeklyEvolution(restoring=false){
   const page=document.getElementById('weeklyEvolutionPage');page.hidden=false;
   document.body.classList.add('weekly-evolution-open');
   weeklyEvolutionSort='default';
+  weeklyExpanded121.clear();
   closeWeeklyPopup(false);
   renderWeeklyEvolution();
   page.scrollTop=0;
@@ -12444,6 +12472,29 @@ function openTrainingConnection(event,app){
 #weeklyEvolutionPage .weekly-filter.is-disabled>summary,#weeklyEvolutionPage .summary-tab:disabled,#weeklyEvolutionPage .styled-select-trigger:disabled{opacity:.38!important;cursor:not-allowed!important}
 #weeklyEvolutionPage .summary-tab:disabled{color:var(--muted)!important;border-bottom-color:transparent!important}
 #weeklyEvolutionPage .weekly-filter>summary{height:48px}
+
+/* 1.1.21 — mesma geometria nas séries da consulta individual e coletiva. */
+#weeklyEvolutionPage .weekly-series{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px!important;align-items:stretch!important;width:100%;box-sizing:border-box}
+#weeklyEvolutionPage .weekly-series>.weekly-series-item{grid-column:span 2;width:100%;min-width:0;min-height:36px;margin:0;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:5px;padding:6px 5px;text-align:center}
+#weeklyEvolutionPage .weekly-series>.weekly-series-item:last-child:nth-child(odd){grid-column:2/span 2}
+#weeklyEvolutionPage .weekly-series .weekly-series-label{flex:0 0 auto;white-space:nowrap}
+#weeklyEvolutionPage .weekly-series .weekly-series-value{min-width:0;overflow-wrap:anywhere}
+#weeklyEvolutionPage .weekly-series .weekly-series-status{width:20px;height:20px;flex:0 0 20px}
+.weekly-all-option121{color:var(--accent)!important;font-weight:700!important;display:flex!important;align-items:center;gap:8px;border-top:1px solid var(--line)!important;margin-top:5px}
+.weekly-all-option121 svg,.weekly-all-toggle121 svg{width:16px;height:16px;flex:none}
+#weeklyEvolutionPage .weekly-all-toolbar121{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 12px;color:var(--muted);font-size:12px}
+#weeklyEvolutionPage .weekly-all-toggle121{display:flex;align-items:center;justify-content:center;gap:5px;color:var(--accent);background:#202619;border:1px solid #53602f;border-radius:8px;font-size:11px;min-height:34px;padding:6px 9px;white-space:nowrap}
+#weeklyEvolutionPage .weekly-all-toggle121 svg,#weeklyEvolutionPage .weekly-all-card121 summary svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#weeklyEvolutionPage .weekly-all-day121{margin:14px 0 6px;color:var(--accent);font-size:11px;letter-spacing:.04em;text-transform:uppercase;font-weight:800}
+#weeklyEvolutionPage .weekly-all-card121{background:#141817;border:1px solid var(--line);border-radius:12px;margin:0 0 8px;min-width:0;overflow:hidden}
+#weeklyEvolutionPage .weekly-all-card121>summary{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:46px;padding:10px 12px;list-style:none;cursor:pointer;font-weight:700;font-size:13px;box-sizing:border-box}
+#weeklyEvolutionPage .weekly-all-card121>summary::-webkit-details-marker{display:none}
+#weeklyEvolutionPage .weekly-all-card121>summary>span{min-width:0;overflow-wrap:anywhere}
+#weeklyEvolutionPage .weekly-all-card121>summary svg{width:16px;height:16px;flex:none;color:var(--accent)}
+#weeklyEvolutionPage .weekly-all-card121[open]>summary svg{transform:rotate(180deg)}
+#weeklyEvolutionPage .weekly-all-body121{padding:0 8px 8px;min-width:0}
+#weeklyEvolutionPage .weekly-all-body121 .weekly-period-summary{margin-top:8px}
+@media(max-width:360px){#weeklyEvolutionPage .weekly-series>.weekly-series-item{gap:3px;padding:5px 3px}#weeklyEvolutionPage .weekly-series .weekly-series-label,#weeklyEvolutionPage .weekly-series .weekly-series-value{font-size:11px}}
 </style>
 </body>
 </html>
