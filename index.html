@@ -13348,23 +13348,33 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
   if(failed){block('Não foi possível inicializar o aplicativo. Recarregue a página para tentar novamente.',true);retry.onclick=()=>location.reload();return;}
   gate.hidden=true;root.classList.remove('mt-session-pending');
  }
- function acquire(){
+ function acquire(manual=false){
   if(starting||started)return;
   if(!navigator.locks?.request){block('Este navegador não oferece a proteção necessária para salvar os dados. Abra o Meu Treino em um navegador compatível.',false);return;}
   starting=true;retry.disabled=true;
-  navigator.locks.request(name,{mode:'exclusive',ifAvailable:true},lock=>{
-   starting=false;
-   if(!lock){block('O Meu Treino já está aberto em outra aba ou janela. Feche a outra sessão e tente novamente.');return;}
+  const occupied='O Meu Treino já está aberto em outra aba ou janela. Feche a outra sessão e tente novamente.';
+  // A solicitação inicial não espera. Na nova tentativa explícita, aguarda-se
+  // uma concessão nativa por até três segundos, sem roubar ou contornar a trava.
+  // A espera é cancelada se a sessão anterior ainda estiver ativa.
+  const controller=manual?new AbortController():null;
+  const timer=controller?setTimeout(()=>controller.abort(),3000):null;
+  const options=controller?{mode:'exclusive',signal:controller.signal}:{mode:'exclusive',ifAvailable:true};
+  navigator.locks.request(name,options,lock=>{
+   clearTimeout(timer);starting=false;
+   if(!lock){block(occupied);return;}
    started=true;
    // Never release on visibilitychange: an inactive/minimized workout still owns the session.
    // The browser releases the lock when this document is destroyed.
    boot();
    return new Promise(()=>{});
-  }).catch(()=>{starting=false;block('Não foi possível obter a proteção de armazenamento. Tente novamente.');});
+  }).catch(error=>{
+   clearTimeout(timer);starting=false;
+   block(controller?.signal.aborted&&error?.name==='AbortError'?occupied:'Não foi possível obter a proteção de armazenamento. Tente novamente.');
+  });
  }
  // A restored document must never resume stale data.
  window.addEventListener('pageshow',e=>{if(e.persisted&&started){e.stopImmediatePropagation();root.classList.add('mt-session-pending');location.reload();}},{capture:true});
- retry.onclick=acquire;acquire();
+ retry.onclick=()=>acquire(true);acquire();
 })();
 </script>
 </body>

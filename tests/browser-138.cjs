@@ -6,7 +6,15 @@ const server=http.createServer((req,res)=>{const name=new URL(req.url,'http://lo
 try{for(const [name,engine] of [['Firefox',firefox],['WebKit',webkit]]){let browser;try{browser=await engine.launch({headless:true});const c=await browser.newContext({viewport:{width:390,height:844}});const a=await c.newPage();const errors=[];a.on('pageerror',e=>errors.push(String(e)));await a.goto(url);const locks=await a.evaluate(()=>!!navigator.locks?.request);if(!locks){await a.getByText('Este navegador não oferece a proteção necessária',{exact:false}).waitFor({state:'visible'});assert.equal(await a.evaluate(()=>localStorage.getItem('smartWorkoutData')),null);throw Error('Web Locks indisponível: bloqueio seguro confirmado, navegador não homologado');}
 await a.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});assert.equal(await a.evaluate(()=>futureCommit(x=>{x.futureAdjustments=[{id:'cross-browser',ficha:x.trainingLibrary.current.id,exerciseId:null,day:'Segunda',text:'Teste entre navegadores',done:false}];})),true);
 assert.ok(await a.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
-const b=await c.newPage();await b.goto(url);await b.locator('#mtSessionRetry').waitFor({state:'visible'});assert.match(await b.locator('#mtSessionMessage').textContent(),/já está aberto/);assert.equal(await b.evaluate(()=>typeof state),'undefined');assert.equal(await b.evaluate(async()=>{const locks=await navigator.locks.query();return locks.held.filter(l=>l.name==='meu-treino-exclusive-session-v1').length;}),1);await a.close();
+const b=await c.newPage();await b.goto(url);await b.locator('#mtSessionRetry').waitFor({state:'visible'});assert.match(await b.locator('#mtSessionMessage').textContent(),/já está aberto/);assert.equal(await b.evaluate(()=>typeof state),'undefined');assert.equal(await b.evaluate(async()=>{const locks=await navigator.locks.query();return locks.held.filter(l=>l.name==='meu-treino-exclusive-session-v1').length;}),1);
+// Uma tentativa manual enquanto o titular está aberto deve expirar sem inicializar, sem gravação e sem solicitação pendente.
+const durable=await a.evaluate(()=>localStorage.getItem('smartWorkoutData'));
+await b.locator('#mtSessionRetry').click();await b.waitForFunction(()=>!document.getElementById('mtSessionRetry').disabled,{},{timeout:10000});
+assert.equal(await b.evaluate(()=>typeof state),'undefined');assert.equal(await b.evaluate(()=>document.getElementById('mtSessionGate').hidden),false);
+assert.equal(await a.evaluate(()=>localStorage.getItem('smartWorkoutData')),durable);
+assert.equal(await b.evaluate(async()=>{const locks=await navigator.locks.query();return locks.pending.filter(l=>l.name==='meu-treino-exclusive-session-v1').length;}),0);
+assert.equal(await b.evaluate(async()=>{const locks=await navigator.locks.query();return locks.held.filter(l=>l.name==='meu-treino-exclusive-session-v1').length;}),1);
+await a.close();
 // Closing a page and releasing its native Web Lock need not finish in the same event turn.
 // Verify actual release before the user's single retry; never bypass or forcibly steal the lock.
 try{

@@ -46,3 +46,8 @@ Base: main 1.1.37, cc2dfed72c01c4b6a97be413d5b40d251b8b1625. Não publicar sem v
 
 ## Rodada consolidada
 - 40 cenários funcionais e de integridade, mais regressão visual, Firefox/WebKit e análise axe-core de sete telas em três resoluções. A matriz executa quatro suítes em paralelo com fail-fast desativado. Falhas graves/críticas detectadas pela análise acessível bloqueiam a publicação; o relatório registra também demais violações e verificações inconclusivas. Não constitui certificação WCAG nem substitui avaliação humana, leitor de tela ou aparelho físico. Resultados pendentes.
+
+## Validação da publicação
+- 47193020406: 41/41 testes de integridade, 21/21 cenários de acessibilidade (sem violações graves/críticas), regressão visual e Firefox/WebKit aprovados.
+- 47196703188: nova validação na main aprovou integridade, visual e acessibilidade, mas WebKit voltou a falhar ao tentar adquirir a trava após o fechamento da primeira aba. O diagnóstico mostrou ausência de travas mantidas e pendentes após a tentativa; build e deploy foram pulados. Não há evidência de perda de dados.
+- Correção candidata: tentativa explícita aguarda a trava exclusiva nativa com cancelamento em três segundos; inicialização continua condicionada à concessão real. Teste adicional verifica que tentar enquanto a sessão titular está aberta não inicializa, não altera dados, não deixa solicitação pendente e não toma a trava. Resultado pendente.
