@@ -4901,7 +4901,7 @@ body.weekly-evolution-open{overflow:hidden}
       <a class="menu-connection" href="https://open.spotify.com/" onclick="openTrainingConnection(event,'spotify')" aria-label="Abrir Spotify"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#1DB954"/><path d="M6 9c4-1 8-.6 12 1.5M7 12.5c3.4-.8 6.6-.3 10 1.1M8 16c2.6-.5 5-.2 7.6.9" fill="none" stroke="#101010" stroke-width="1.7" stroke-linecap="round"/></svg><span>Spotify</span></a>
       <a class="menu-connection" href="https://www.youtube.com/" onclick="openTrainingConnection(event,'youtube')" aria-label="Abrir YouTube"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="4" width="22" height="16" rx="5" fill="#FF0033"/><path d="m10 8 6 4-6 4z" fill="#fff"/></svg><span>YouTube</span></a>
     </div>
-    <div class="menu-version">Versão 1.1.33</div>
+    <div class="menu-version">Versão 1.1.34</div>
     </nav>
   </div>
 </div>
@@ -6689,9 +6689,13 @@ days.map(d=>{
     :workoutStatus==='finished');
   const completed=!state.buildMode&&(finished||isDayWorkoutCompleted(d,completionSource));
   const showTodayNotice=!neutralDayNav&&d===todayWeekday && !todayNoticeSuppressed && !todayAlreadyDismissed && workoutStatus!=='finished' && (isWorkoutOpenStatus(workoutStatus)||!isDayWorkoutCompleted(d)) && (state.workouts[d]||[]).length>0;
-  const dayText=showTodayNotice?'É  HOJE!':d.slice(0,3).toUpperCase();
-  return `<div class="day-item ${d===day?'active':''} ${completed?'completed':''} ${finished?'finished':''} ${inProgress?'workout-in-progress':''}" data-day-item="${d}">
-    <button type="button" class="daybtn ${d===day?'active':''} ${completed?'completed':''} ${inProgress?'workout-in-progress':''} ${showTodayNotice?'today-notice':''}" data-day="${d}" aria-pressed="${d===day}" ${showTodayNotice?`aria-label="${d}, É  HOJE!"`:''}><span class="daybtn-label">${dayText}</span>${completed?'<span class="day-completed-check" aria-label="Treino concluído">✓</span>':''}</button>
+  const dayText=d.slice(0,3).toUpperCase();
+  const selected=d===day;
+  const statusText=completed?'Treino concluído':inProgress?'Treino em andamento':'';
+  const statusIcon=completed?'<span class="day-completed-check" aria-hidden="true">✓</span>':inProgress?'<svg class="day134-clock" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>':'';
+  const dayLabel=[weekdayFull(d),d===todayWeekday?'Hoje':'',statusText,selected?'Selecionado':''].filter(Boolean).join(', ');
+  return `<div class="day-item ${selected?'active':''} ${completed?'completed':''} ${finished?'finished':''} ${inProgress?'workout-in-progress':''}" data-day-item="${d}">
+    <button type="button" class="daybtn ${selected?'active':''} ${completed?'completed':''} ${inProgress?'workout-in-progress':''} ${showTodayNotice?'today-notice':''}" data-day="${d}" aria-pressed="${selected}" aria-label="${dayLabel}" ${d===todayWeekday?'aria-current="date"':''}><span class="day134-name"><span class="daybtn-label">${dayText}</span>${showTodayNotice?statusIcon:''}</span><span class="day134-status">${showTodayNotice?'<span class="day134-today" aria-hidden="true">É HOJE!</span>':statusIcon||'<span class="day134-dot" aria-hidden="true"></span>'}</span></button>
   </div>`;
 }).join('');
 
@@ -13102,6 +13106,27 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
 #weeklyEvolutionPage .weekly133-info-key .weekly132-done{color:var(--accent)}
 #weeklyEvolutionPage .weekly-week-status .weekly133-partial{width:15px;height:15px;vertical-align:middle;margin-right:6px}
 
+</style>
+<style id="meu-treino-1-1-34">
+/* Navegação semanal: a seleção é independente da situação do treino. */
+#daynav{display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:4px!important}
+#daynav .day-item{min-width:0}
+#daynav .day-item .daybtn{box-sizing:border-box!important;width:100%!important;height:54px!important;min-height:54px!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:2px!important;padding:4px 1px 2px!important;border:0!important;border-bottom:3px solid transparent!important;border-radius:9px!important;background:#1b201d!important;color:#a0aaa3!important;-webkit-text-fill-color:currentColor!important;box-shadow:none!important;animation:none!important;transition:background-color .18s ease,border-bottom-color .18s ease,color .18s ease!important;overflow:visible!important}
+#daynav .day-item .daybtn.completed{color:#45d68b!important}
+#daynav .day-item .daybtn.workout-in-progress{color:#d7ff00!important}
+#daynav .day-item .daybtn.active{background:#283319!important;border-bottom-color:#d7ff00!important;color:#d7ff00!important}
+#daynav .day-item .daybtn.today-notice{color:#d7ff00!important}
+#daynav .day-item .daybtn .daybtn-label{font-size:clamp(11px,3.3vw,14px)!important;font-weight:800!important;line-height:16px!important;letter-spacing:0!important;white-space:nowrap!important;color:inherit!important;-webkit-text-fill-color:currentColor!important;animation:none!important;-webkit-animation:none!important;filter:none!important;text-shadow:none!important}
+#daynav .day134-name,#daynav .day134-status{display:flex;align-items:center;justify-content:center;gap:2px;max-width:100%;height:16px;min-height:16px;line-height:1}
+#daynav .day134-status{height:17px;min-height:17px}
+#daynav .day134-today{font-size:clamp(8px,2.5vw,10px);font-weight:800;letter-spacing:-.2px;white-space:nowrap;color:#d7ff00;-webkit-text-fill-color:currentColor;animation:todayLetterHaloPulse 2.6s ease-in-out infinite}
+#daynav .day134-clock{width:15px;height:15px;flex:0 0 15px;color:#d7ff00}
+#daynav .day134-name .day134-clock{width:11px;height:11px;flex-basis:11px}
+#daynav .day-completed-check{color:#45d68b!important;-webkit-text-fill-color:#45d68b!important;line-height:1!important}
+#daynav .day134-dot{width:4px;height:4px;border-radius:50%;background:#49524c}
+#daynav .day-item .daybtn:focus-visible{outline:2px solid #d7ff00!important;outline-offset:2px}
+@media(max-width:350px){#daynav{gap:3px!important}#daynav .day134-name .day134-clock{width:9px;height:9px;flex-basis:9px}#daynav .day134-name{gap:1px}}
+@media(prefers-reduced-motion:reduce){#daynav .day-item .daybtn{transition:none!important}#daynav .day134-today{animation:none!important}}
 </style>
 </body>
 </html>
