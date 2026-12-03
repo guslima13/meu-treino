@@ -98,6 +98,32 @@ const server=http.createServer((req,res)=>{
   await check('layout móvel sem rolagem horizontal na tela inicial',async()=>{
     const c=await browser.newContext({viewport:{width:320,height:640},isMobile:true,hasTouch:true});try{const a=await c.newPage();await a.goto(url);await a.locator('#mtSessionGate').waitFor({state:'hidden'});assert.equal(await a.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1),true);}finally{await c.close();}
   });
+  await check('exportação real distingue backup comum de emergencial e importa rascunho',async()=>{
+    const c=await browser.newContext({acceptDownloads:true});try{
+      const a=await c.newPage();await a.goto(url);await a.locator('#mtSessionGate').waitFor({state:'hidden'});
+      assert.equal(await a.evaluate(()=>futureCommit(x=>{const ficha=x.trainingLibrary.current.id;x.futureAdjustments=[{id:'saved',ficha,exerciseId:null,day:'Segunda',text:'Salvo',done:false}];x.futureDraft={ficha,exerciseId:null,day:'Segunda',id:null,text:'Pendente'};})),true);
+      const readDownload=async fn=>{const promise=a.waitForEvent('download');await a.evaluate(fn);const d=await promise;return JSON.parse(fs.readFileSync(await d.path(),'utf8'));};
+      const normal=await readDownload(()=>exportData());assert.equal(normal.futureAdjustments[0].text,'Salvo');assert.equal(normal.futureDraft,undefined);
+      const emergency=await readDownload(()=>auditExportPending());assert.equal(emergency.futureDraft.text,'Pendente');
+      assert.equal(await a.evaluate(()=>futureCommit(x=>{delete x.futureDraft;x.futureAdjustments[0].text='Outro ajuste';})),true);
+      await a.locator('#importFile').setInputFiles({name:'emergencial.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(emergency))});
+      await a.locator('#importBackupConfirm').waitFor({state:'visible'});await a.locator('#confirmImportBackupBtn').click();
+      await a.locator('#importBackupConfirm').waitFor({state:'hidden'});
+      assert.equal(await a.evaluate(()=>state.futureDraft?.text),'Pendente');
+      assert.equal(await a.evaluate(()=>state.futureAdjustments[0].text),'Salvo');
+    }finally{await c.close();}
+  });
+  await check('importação de arquivo inválido não altera base',async()=>{
+    const c=await browser.newContext();try{
+      const a=await c.newPage();await a.goto(url);await a.locator('#mtSessionGate').waitFor({state:'hidden'});
+      const bad=await a.evaluate(()=>{const x=structuredClone(state);x.weeklyPlans={'2026-99-99':[]};return JSON.stringify(x);});
+      const before=await a.evaluate(()=>localStorage.getItem('smartWorkoutData'));
+      await a.locator('#importFile').setInputFiles({name:'invalido.json',mimeType:'application/json',buffer:Buffer.from(bad)});
+      await a.locator('#catalogNotice').waitFor({state:'visible'});
+      assert.equal(await a.locator('#importBackupConfirm').isVisible(),false);
+      assert.equal(await a.evaluate(()=>localStorage.getItem('smartWorkoutData')),before);
+    }finally{await c.close();}
+  });
   await check('atualização v47 para v48 preserva dados e recusa outra aba',async()=>{
     const c=await browser.newContext();try{
       legacyFiles=Object.fromEntries(['index.html','service-worker.js'].map(f=>[f,execFileSync('git',['show',base+':'+f],{maxBuffer:4*1024*1024})]));
