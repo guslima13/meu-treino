@@ -1,5 +1,5 @@
 // A versão do cache deve mudar a cada publicação de uma nova versão do aplicativo.
-const CACHE_NAME = 'meu-treino-v48'; // Versão 1.1.38 — Integridade e regressão
+const CACHE_NAME = 'meu-treino-v49'; // Versão candidata 1.1.39 — qualidade estrutural
 const FILES_TO_CACHE = ['./', './index.html', './manifest.json', './icons/icon-512.svg', './icons/icon-192-v2.png'];
 self.addEventListener('install', event => {
   // Não chamar skipWaiting durante a instalação. A versão anterior continua ativa.
@@ -20,7 +20,16 @@ self.addEventListener('message', event => {
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
     // Não remover caches de outros aplicativos do mesmo domínio.
-    for (const name of await caches.keys()) if (name.startsWith('meu-treino-') && name !== CACHE_NAME) await caches.delete(name);
+    const scope = self.registration.scope;
+    for (const name of await caches.keys()) {
+      if (name === CACHE_NAME || !/^meu-treino-(?:v\d+|cache-v\d+|pwa-v\d+)$/.test(name)) continue;
+      const old = await caches.open(name);
+      const keys = await old.keys();
+      const owned = keys.filter(request => request.url.startsWith(scope));
+      if (!owned.length) continue;
+      if (owned.length === keys.length) await caches.delete(name);
+      else await Promise.all(owned.map(request => old.delete(request)));
+    }
     await self.clients.claim();
   })());
 });

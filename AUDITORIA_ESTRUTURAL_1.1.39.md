@@ -53,3 +53,10 @@ A extração inicial é organizacional, não modularização semântica. Regras 
 - Arquivadas duas cópias PWA antigas de .github e três workflows históricos em docs/legacy, sem apagar o conteúdo do histórico. Teste do artefato público confirma lista explícita de arquivos, conteúdo e ícones.
 - Mantidos sw.js e manifest.webmanifest na raiz para compatibilidade. O sw.js histórico tem estratégia de limpeza abrangente; é necessário validar transição segura para a implementação atual com cache v49 antes de publicar. Não se afirma ausência de instalações antigas.
 - Não foram removidas funções ou campos de dados com base em heurísticas. Resultados pendentes.
+
+## Etapa 8 — preparação de versão e migração de cache
+- 47228454322: cinco suítes aprovadas, incluindo equivalência CSS e artefato público.
+- Versão candidata 1.1.39 e cache v49. URL legada sw.js preservada como adaptador para o mesmo worker canônico; implementação v6 arquivada. A inicialização conserva a URL de registro legada se existente no escopo do app.
+- Limpeza de cache restrita a nomes históricos conhecidos e recursos do escopo; não remove caches de outros aplicativos. A ativação continua condicionada à política existente; nenhuma mudança nos dados locais ou em regras de treino.
+- Testes de atualização direta v47/v48 para v49 e da URL antiga sw.js, com verificação de dados, exclusividade, offline e cache alheio. O cenário sw.js combina a implementação histórica do worker e a versão 1.1.38 do app configurada para essa URL; não representa todas as versões antigas reais. Validação pendente.
+- Nenhuma publicação até nova autorização. Proteção administrativa da main e validação em aparelho físico permanecem pendentes.

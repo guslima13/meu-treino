@@ -355,7 +355,7 @@ const server=http.createServer((req,res)=>{
     assert.ok(!result.a.includes('Repetições')&&!result.b.includes('Repetições'));
     assert.match(result.a,/Duração:<\/b> 60 min/);assert.ok(!result.b.includes('Duração'));assert.equal(result.preserved,true);
   });
-  await check('atualização v47 para v48 preserva dados e recusa outra aba',async()=>{
+  await check('atualização v47 para v49 preserva dados e recusa outra aba',async()=>{
     const c=await browser.newContext();try{
       legacyFiles=Object.fromEntries(['index.html','service-worker.js'].map(f=>[f,execFileSync('git',['show',base+':'+f],{maxBuffer:4*1024*1024})]));
       const a=await c.newPage();await a.goto(url);
@@ -368,14 +368,46 @@ const server=http.createServer((req,res)=>{
       legacyFiles=null;
       await a.evaluate(async()=>{const r=await navigator.serviceWorker.ready;await r.update();});
       await a.waitForFunction(async()=>!!(await navigator.serviceWorker.getRegistration()).waiting,{},{timeout:20000});
-      const denied=await a.evaluate(async()=>{let worker=null;const deadline=Date.now()+15000;while(!worker&&Date.now()<deadline){const r=await navigator.serviceWorker.getRegistration();worker=r?.waiting;if(!worker)await new Promise(resolve=>setTimeout(resolve,100));}if(!worker)throw new Error('Service Worker v48 não permaneceu em espera antes da solicitação de ativação');return new Promise(resolve=>{const fn=e=>{if(e.data?.type==='MEU_TREINO_ACTIVATION_DENIED'){navigator.serviceWorker.removeEventListener('message',fn);resolve(true);}};navigator.serviceWorker.addEventListener('message',fn);setTimeout(()=>{navigator.serviceWorker.removeEventListener('message',fn);resolve(false);},5000);worker.postMessage({type:'MEU_TREINO_ACTIVATE'});});});
+      const denied=await a.evaluate(async()=>{let worker=null;const deadline=Date.now()+15000;while(!worker&&Date.now()<deadline){const r=await navigator.serviceWorker.getRegistration();worker=r?.waiting;if(!worker)await new Promise(resolve=>setTimeout(resolve,100));}if(!worker)throw new Error('Service Worker v49 não permaneceu em espera antes da solicitação de ativação');return new Promise(resolve=>{const fn=e=>{if(e.data?.type==='MEU_TREINO_ACTIVATION_DENIED'){navigator.serviceWorker.removeEventListener('message',fn);resolve(true);}};navigator.serviceWorker.addEventListener('message',fn);setTimeout(()=>{navigator.serviceWorker.removeEventListener('message',fn);resolve(false);},5000);worker.postMessage({type:'MEU_TREINO_ACTIVATE'});});});
       assert.equal(denied,true);assert.match(await a.locator('.menu-version').textContent(),/1\.1\.37/);
       await b.close();await a.reload();await a.waitForFunction(()=>typeof state==='object');
       await a.locator('#safeUpdateDialog').waitFor({state:'visible',timeout:20000});
       await a.locator('#safeUpdateDialog').getByRole('button',{name:'Atualizar',exact:true}).click();
-      await a.waitForFunction(()=>document.querySelector('.menu-version')?.textContent.includes('1.1.38')&&typeof state==='object',{},{timeout:20000});
+      await a.waitForFunction(()=>document.querySelector('.menu-version')?.textContent.includes('1.1.39')&&typeof state==='object',{},{timeout:20000});
       assert.equal(await a.evaluate(()=>state.futureAdjustments.some(n=>n.id==='legacy-note'&&n.text==='Ajuste da versão anterior')),true);
-      assert.equal(await a.evaluate(async()=>{const keys=await caches.keys();return keys.includes('meu-treino-v48')&&!keys.includes('meu-treino-v47');}),true);
+      assert.equal(await a.evaluate(async()=>{const keys=await caches.keys();return keys.includes('meu-treino-v49')&&!keys.includes('meu-treino-v47');}),true);
+    }finally{legacyFiles=null;await c.close();}
+  });
+  // Testa a versão estável imediatamente anterior e uma instalação na URL antiga.
+  for(const legacyAlias of [false,true])await check('migração '+(legacyAlias?'sw.js v6':'v48')+' para v49 conserva dados, trava e caches alheios',async()=>{
+    const c=await browser.newContext();try{
+      const stable='9549014e3995a783f6d035ce549b382cfa9a4e43';
+      const prior=f=>execFileSync('git',['show',stable+':'+f],{maxBuffer:4*1024*1024});
+      const priorHtml=prior('index.html').toString('utf8');
+      legacyFiles={'index.html':legacyAlias?priorHtml.replace("register('./service-worker.js'","register('./sw.js'"):priorHtml,'service-worker.js':prior('service-worker.js'),'sw.js':prior('sw.js')};
+      const a=await c.newPage();await a.goto(url);
+      await a.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
+      assert.match(await a.locator('.menu-version').textContent(),/1\.1\.38/);
+      await a.evaluate(async()=>{await navigator.serviceWorker.ready;});
+      await a.waitForFunction(()=>!!navigator.serviceWorker.controller);
+      assert.equal(await a.evaluate(()=>navigator.serviceWorker.controller.scriptURL.endsWith('/sw.js')),legacyAlias);
+      assert.equal(await a.evaluate(()=>futureCommit(x=>{x.futureAdjustments=[{id:'upgrade139',ficha:x.trainingLibrary.current.id,exerciseId:null,day:'Segunda',text:'Preservar na atualização',done:false}];})),true);
+      await a.evaluate(async()=>{const c=await caches.open('outro-app-cache');await c.put(new URL('other',location.href),new Response('preservar'));});
+      const raw=await a.evaluate(()=>localStorage.getItem('smartWorkoutData'));
+      legacyFiles=null;
+      await a.evaluate(async()=>{const r=await navigator.serviceWorker.ready;await r.update();});
+      await a.waitForFunction(async()=>!!(await navigator.serviceWorker.getRegistration()).waiting,{},{timeout:20000});
+      assert.match(await a.locator('.menu-version').textContent(),/1\.1\.38/);
+      await a.locator('#safeUpdateDialog').waitFor({state:'visible',timeout:20000});
+      await a.locator('#safeUpdateDialog').getByRole('button',{name:'Atualizar',exact:true}).click();
+      await a.waitForFunction(()=>document.querySelector('.menu-version')?.textContent.includes('1.1.39')&&typeof state==='object',{},{timeout:20000});
+      assert.equal(await a.evaluate(()=>state.futureAdjustments.some(n=>n.id==='upgrade139'&&n.text==='Preservar na atualização')),true);
+      const previous=JSON.parse(raw);assert.deepEqual(await a.evaluate(()=>state.futureAdjustments),previous.futureAdjustments);
+      assert.equal(await a.evaluate(async()=>{const keys=await caches.keys();return keys.includes('meu-treino-v49')&&keys.includes('outro-app-cache')&&!keys.includes('meu-treino-v48')&&!keys.includes('meu-treino-cache-v6');}),true);
+      assert.equal(await a.evaluate(()=>navigator.serviceWorker.controller.scriptURL.endsWith('/sw.js')),legacyAlias);
+      const second=await c.newPage();await second.goto(url);await second.locator('#mtSessionRetry').waitFor({state:'visible'});assert.equal(await second.evaluate(()=>typeof state),'undefined');await second.close();
+      await a.close();await c.setOffline(true);
+      const offline=await c.newPage();await offline.goto(url);await offline.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});assert.equal(await offline.evaluate(()=>state.futureAdjustments[0].text),'Preservar na atualização');
     }finally{legacyFiles=null;await c.close();}
   });
  }finally{await browser.close();server.close();}
