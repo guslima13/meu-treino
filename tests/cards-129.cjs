@@ -15,8 +15,8 @@ const path = require('node:path');
    const page=await browser.newPage({viewport,serviceWorkers:'block',reducedMotion:'reduce'});
    const errors=[];page.on('pageerror',e=>errors.push(String(e)));
    await page.goto('http://127.0.0.1:'+server.address().port+'/');
-   await page.waitForTimeout(1100);
-   assert.match(await page.locator('.menu-version').textContent(),/1\.1\.29/);
+   await page.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
+   assert.match(await page.locator('.menu-version').textContent(),/1\.1\.38/);
    const ids=await page.locator('.confirm-backdrop[id]').evaluateAll(ns=>ns.map(n=>n.id));
    for(const id of ids){
     const overlay=page.locator('#'+id);
@@ -46,7 +46,7 @@ const path = require('node:path');
    const page=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block',reducedMotion});
    const errors=[];page.on('pageerror',e=>errors.push(String(e)));
    await page.goto('http://127.0.0.1:'+server.address().port+'/');
-   await page.waitForTimeout(1100);
+   await page.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
    assert.equal(await page.evaluate(()=>motionAllowed128()),false,'No motion on initial load');
    await page.keyboard.press('Tab');
    assert.equal(await page.evaluate(()=>motionAllowed128()),reducedMotion==='no-preference');
@@ -70,7 +70,7 @@ const path = require('node:path');
     const page=await browser.newPage({viewport,serviceWorkers:'block',reducedMotion:'reduce'});
     const errors=[];page.on('pageerror',e=>errors.push(String(e)));
     await page.goto('http://127.0.0.1:'+server.address().port+'/');
-    await page.waitForTimeout(1100);
+    await page.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
     // Usa a própria função render() para criar os cards de teste, sem tocar em dados reais.
     await page.evaluate(()=>{
       window.__testState129=JSON.stringify(state);
