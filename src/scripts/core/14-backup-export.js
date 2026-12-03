@@ -1,0 +1,52 @@
+// ========================================
+// EXPORTAR BACKUP
+// ========================================
+
+const backupProfileKey='smartWorkoutProfileV1';
+function validateBackupProfile(profile){
+  if(profile===null)return;
+ const fields=['profileName','profileBirth','profileHeight','profileWeight'];
+  if(!profile||typeof profile!=='object'||Array.isArray(profile)||!fields.every(k=>typeof profile[k]==='string'&&profile[k].trim()))throw new Error('Perfil inválido');
+  const m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(profile.profileBirth);
+  if(!m)throw new Error('Data inválida');
+  const d=+m[1],mo=+m[2],y=+m[3],birth=new Date(y,mo-1,d);
+  if(y<1900||birth>new Date()||birth.getFullYear()!==y||birth.getMonth()!==mo-1||birth.getDate()!==d)throw new Error('Data inválida');
+  const number=v=>/^\d+(?:[,.]\d+)?$/.test(v.trim())?Number(v.trim().replace(',','.')):NaN;
+  let h=number(profile.profileHeight);if(h>=50&&h<=250){h/=100;profile.profileHeight=String(h).replace('.',',');}const w=number(profile.profileWeight),b=w/(h*h);
+  if(!(h>0&&w>0&&b>0&&Number.isFinite(b)))throw new Error('Altura ou peso inválido');
+}
+function exportData(){
+if(tabConflict||localStorage.getItem('smartWorkoutData')!==observedWorkoutRaw||localStorage.getItem(backupProfileKey)!==observedProfileRaw){showTabConflict();return;}
+if(workoutStorageReadBlocked){showCatalogNotice('Backup indisponível','Os dados salvos não puderam ser lidos. Importe um backup válido para recuperá-los.');return;}
+let profile;
+try{
+  profile=JSON.parse(localStorage.getItem(backupProfileKey)||'null');
+  validateBackupProfile(profile);
+}catch(error){showCatalogNotice('Backup indisponível','Não foi possível ler o perfil para exportar o backup. Nenhum dado foi alterado.');return;}
+
+const blob=new Blob(
+
+[JSON.stringify({...((unsaved110)||state),futureAdjustments:((unsaved110)||state).futureAdjustments||[],futureDraft:undefined,auditDraftGeneration138:undefined,backupProfile:profile,backupSettings:collectBackupSettings(),backupExportedAt:new Date().toISOString()},null,2)],
+
+{type:'application/json'}
+
+);
+
+const url=URL.createObjectURL(blob);
+
+const a=document.createElement('a');
+
+a.href=url;
+
+const now=new Date(),pad=v=>String(v).padStart(2,'0');a.download=`backup-meu-treino_${pad(now.getDate())}-${pad(now.getMonth()+1)}-${now.getFullYear()}_${pad(now.getHours())}h${pad(now.getMinutes())}.json`;
+
+a.click();
+try{localStorage.setItem('meuTreinoLastExport',now.toISOString());localStorage.removeItem('meuTreinoBackupSnooze');updateLastBackupExport();}catch(e){console.warn('Data da exportação não armazenada',e);}
+
+setTimeout(
+()=>URL.revokeObjectURL(url),
+1000
+);
+
+}
+

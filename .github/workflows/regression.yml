@@ -41,14 +41,7 @@ jobs:
           node-version: '22'
       - name: Verificar composição e sintaxe do aplicativo
         run: node scripts/build.cjs --check
-      - run: npm install --no-save --no-package-lock playwright@1.65.2 axe-core@4.14.1
-      - name: Gerar lockfile para revisão
-        if: matrix.suite == 'integridade'
-        run: |
-          npm install --package-lock-only --ignore-scripts
-          echo 'MT_LOCKFILE_BEGIN'
-          cat package-lock.json
-          echo 'MT_LOCKFILE_END'
+      - run: npm ci --ignore-scripts
       - name: Registrar versões de teste instaladas
         run: node -e "for (const n of ['playwright','playwright-core','axe-core']) console.log(n + '@' + require(n + '/package.json').version)"
       - run: npx playwright install --with-deps ${{ matrix.browsers }}

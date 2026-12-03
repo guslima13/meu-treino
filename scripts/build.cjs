@@ -5,7 +5,7 @@ const read=name=>fs.readFileSync(path.join(root,name),'utf8');
 let html=read('src/index.template.html');
 for(const [marker,source] of Object.entries(JSON.parse(read('src/sources.json')))){
   assert.equal(html.split(marker).length,2,'Marcador ausente ou duplicado: '+marker);
-  html=html.replace(marker,()=>read(source));
+  html=html.replace(marker,()=>Array.isArray(source)?source.map(read).join(''):read(source));
 }
 assert.ok(!html.includes('__MT_SOURCE_'),'Marcador de compilação não resolvido');
 for(const script of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi))new vm.Script(script[1]);

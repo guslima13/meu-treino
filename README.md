@@ -6,7 +6,7 @@ Endereço oficial: https://guslima13.github.io/meu-treino/
 
 ## Desenvolvimento
 - Alterações estruturais na ramificação audit/1.1.39-estrutura; não publicar sem aprovação.
-- Fontes: src/index.template.html, src/styles/ (45 blocos), src/scripts/ (22 blocos), src/sources.json (mapa de composição). Os blocos preservam a posição original. O core ainda precisa de modularização por responsabilidade.
+- Fontes: src/index.template.html, src/styles/ (45 blocos), src/scripts/ (22 blocos), src/sources.json (mapa de composição). Os blocos preservam a posição original. O núcleo tem 21 arquivos por responsabilidade, recompostos em um único script clássico para preservar escopo, hoisting e ordem. Dependências de teste: npm ci --ignore-scripts.
 - Gerar index.html: node scripts/build.cjs
 - Conferir geração e sintaxe: node scripts/build.cjs --check
 - O HTML gerado continua versionado para preservar funcionamento offline e compatibilidade com instalações anteriores. Não editar diretamente o HTML gerado; alterar as fontes.

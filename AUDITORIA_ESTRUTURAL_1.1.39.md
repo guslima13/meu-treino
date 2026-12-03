@@ -24,3 +24,9 @@ A extração inicial é organizacional, não modularização semântica. Regras 
 - Execução 47210878067: quatro suítes aprovadas com versões fixadas.
 - Todos os 45 blocos CSS e 22 blocos JS têm fonte própria, com mapa de composição explícito. A estrutura HTML e a ordem dos blocos são preservadas. A recomposição foi comparada integralmente ao HTML estável, sem diferenças. O core ainda é monolítico e não houve redução de regras CSS.
 - package.json registra dependências de teste; a CI gera lockfile de revisão a partir do registro npm para posterior adoção de npm ci. Lockfile ainda não aprovado/commitado nesta etapa.
+
+## Etapa 4 — núcleo por responsabilidade e lockfile
+- Execução 47212067873: quatro suítes aprovadas; 41/41 integridade.
+- Lockfile v3 recuperado diretamente do log npm da execução aprovada, com versões e hashes de integridade; CI passa a usar npm ci --ignore-scripts.
+- Núcleo dividido em 21 unidades de fonte por responsabilidade. A composição mantém um único script clássico, sem alterar escopo, hoisting ou ordem. Núcleo recomposto idêntico ao original; verificação integral do HTML na CI. Nenhuma alteração de comportamento pretendida.
+- Limitação: separação física de fontes, não isolamento de módulos ES; ainda há dependências globais. Próximas etapas: análise de dependências, CSS, arquivos legados e cobertura.
