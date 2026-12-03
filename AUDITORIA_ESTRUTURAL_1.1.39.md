@@ -65,3 +65,7 @@ A extração inicial é organizacional, não modularização semântica. Regras 
 - Execuções 47228986924 e 47229922383: cinco suítes aprovadas em cada; migração v47/v48 e URL legada para v49, inclusive subdiretório e caches mistos.
 - Retiradas 13 declarações idênticas de Minha Evolução no bloco 43, mantendo as mesmas declarações no bloco 44 posterior, incondicional, com mesmos seletores e prioridades. Nenhuma mudança de regras de negócio, dados, ícones, dimensões ou paleta pretendida. Mantidas regras responsivas e fallbacks. Teste verifica a transformação exata; regressão visual e de navegadores pendente.
 - Nenhuma publicação. Proteção administrativa da main, análise de dependências e homologação física permanecem pendentes.
+
+## Ajuste pontual autorizado — abertura silenciosa
+- O gate de proteção de sessão mostrava o título MEU TREINO e a mensagem de verificação durante a aquisição normal da trava. Ocultada apenas a seção visual enquanto não há bloqueio real; fundo escuro uniforme durante a espera. O gate continua ativo e o app permanece oculto até a aquisição. Alertas de sessão ocupada, navegador incompatível e falha de inicialização continuam disponíveis. Sem alteração da política de locks ou dos manifestos/ícones PWA.
+- Teste retém a solicitação real da trava até liberação explícita, verifica ausência do flash, abertura após a concessão e aviso de sessão ocupada. Validação pendente; splash nativo do sistema não é controlado por este ajuste e requer conferência em dispositivo físico.

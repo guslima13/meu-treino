@@ -4848,6 +4848,10 @@ html.mt-session-pending body>:not(#mtSessionGate){display:none!important}
 #ruleConfirmation button:focus-visible,[role="dialog"][aria-labelledby$="-heading"] button:focus-visible,#mtSessionRetry:focus-visible{outline:2px solid var(--accent,#d7ff00)!important;outline-offset:2px}
 #mtSessionGate{position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;padding:20px;background:var(--bg,#101010);overflow:auto}
 #mtSessionGate[hidden]{display:none!important}
+/* A verificação normal permanece invisível; o fundo coincide com o manifesto PWA. */
+html.mt-session-pending{background:#0c0d0d}
+html.mt-session-pending body{background:#0c0d0d}
+#mtSessionGate:not([data-blocked]) section{visibility:hidden}
 #mtSessionGate section{width:min(100%,360px);padding:22px 18px;border:1px solid var(--line,#303535);border-radius:16px;background:var(--panel,#171919);text-align:center}
 #mtSessionGate h1{font-size:17px;margin:0 0 12px;color:var(--text,#fff)}
 #mtSessionGate p{color:var(--muted,#9da5a1);line-height:1.5}
@@ -13327,7 +13331,7 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
  const name='meu-treino-exclusive-session-v1'; // All paths on this origin share the same localStorage keys.
  let starting=false,started=false;
  function block(message,canRetry=true){
-  root.classList.add('mt-session-pending');gate.hidden=false;document.getElementById('mtSessionTitle').textContent=message.includes('já está aberto')?'APLICATIVO JÁ ABERTO':'MEU TREINO';msg.textContent=message;retry.hidden=!canRetry;retry.disabled=false;
+  root.classList.add('mt-session-pending');gate.dataset.blocked='true';gate.hidden=false;document.getElementById('mtSessionTitle').textContent=message.includes('já está aberto')?'APLICATIVO JÁ ABERTO':'MEU TREINO';msg.textContent=message;retry.hidden=!canRetry;retry.disabled=false;
   if(canRetry)retry.focus({preventScroll:true});
  }
  function boot(){

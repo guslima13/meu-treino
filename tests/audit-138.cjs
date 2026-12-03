@@ -31,6 +31,38 @@ const server=http.createServer((req,res)=>{
   let p=await context.newPage();const errors=[];p.on('pageerror',e=>errors.push(String(e)));
   await p.goto(url);
   await check('inicialização real sem exceções',async()=>{await p.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});assert.deepEqual(errors,[]);assert.equal(await p.evaluate(()=>typeof state),'object');});
+  await check('abertura silenciosa enquanto aguarda a trava e aviso real preservado',async()=>{
+    const c=await browser.newContext();try{
+      // Retém a solicitação inicial de forma determinística, sem liberar ou simular uma trava.
+      await c.addInitScript(()=>{
+        const request=LockManager.prototype.request;
+        let release;
+        const pending=new Promise(resolve=>{release=resolve;});
+        window.releaseStartupTest=release;
+        LockManager.prototype.request=function(name,...args){
+          if(name==='meu-treino-exclusive-session-v1')return pending.then(()=>request.call(this,name,...args));
+          return request.call(this,name,...args);
+        };
+      });
+      const a=await c.newPage();await a.goto(url);
+      await a.locator('#mtSessionGate').waitFor({state:'visible'});
+      assert.equal(await a.locator('#mtSessionGate section').isVisible(),false);
+      assert.equal(await a.locator('main').isVisible(),false);
+      assert.equal(await a.evaluate(()=>getComputedStyle(document.getElementById('mtSessionGate')).backgroundColor),'rgb(12, 13, 13)');
+      assert.equal(await a.evaluate(()=>typeof state),'undefined');
+      await a.evaluate(()=>{window.releaseStartupTest();});
+      await a.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
+      assert.equal(await a.locator('main').isVisible(),true);
+      assert.equal(await a.evaluate(()=>typeof state),'object');
+      const b=await c.newPage();await b.goto(url);
+      assert.equal(await b.locator('#mtSessionGate section').isVisible(),false);
+      await b.evaluate(()=>{window.releaseStartupTest();});
+      await b.locator('#mtSessionRetry').waitFor({state:'visible'});
+      assert.equal(await b.locator('#mtSessionGate section').isVisible(),true);
+      assert.match(await b.locator('#mtSessionMessage').textContent(),/já está aberto/);
+      assert.equal(await b.evaluate(()=>typeof state),'undefined');
+    }finally{await c.close();}
+  });
   await check('calendário e data impossível',async()=>assert.equal(await p.evaluate(()=>auditWeekKey138('2026-11-29')&&!auditWeekKey138('2026-11-30')&&!auditWeekKey138('2026-02-30')&&!auditWeekKey138('2026-99-99')),true));
   await check('sessões duplicadas iguais e distintas',async()=>assert.equal(await p.evaluate(()=>{const a={id:'1',week:'2026-11-29',exercises:[]};const x={completedWorkouts:[a,{exercises:[],week:a.week,id:a.id},{...a,id:'2'}]};auditDeduplicate138(x);return x.completedWorkouts.length;}),2));
   await check('sessões conflitantes rejeitadas',async()=>assert.equal(await p.evaluate(()=>{try{auditDeduplicate138({completedWorkouts:[{id:'1',a:1},{id:'1',a:2}]});return false;}catch{return true;}}),true));
