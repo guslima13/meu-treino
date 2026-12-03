@@ -12,3 +12,10 @@ Premissas: preservar regras, dados, aparência, URLs, identidade PWA, ordem de i
 
 ## Riscos
 A extração inicial é organizacional, não modularização semântica. Regras CSS e scripts complementares continuam no template. Não remover funções ou regras CSS apenas por contagem textual. Não eliminar service workers antigos sem investigar o caminho de atualização.
+
+## Etapa 2 — repetibilidade da CI
+- Execução 47205898801: quatro suítes aprovadas; HTML gerado idêntico ao original (SHA-256 9198e772f32562a1824b7650ddd9642c798ef0203b8406a82a026cf076141df9).
+- Execução anterior 47205661037, disparada pela criação da branch, foi cancelada; não representa falha do aplicativo.
+- Concorrência: novo push cancela execução substituída somente na mesma branch audit/**. Validações da main e de PRs não entram nesse grupo.
+- Fixadas as versões Playwright 1.65.2 e axe-core 4.14.1, confirmadas nos logs da execução aprovada. Ainda falta gerar e versionar lockfile com integridades reais das dependências; não inventar hashes.
+- Nenhuma alteração no HTML, nos dados, nas regras ou no cache.

@@ -7,6 +7,10 @@ on:
     branches: [main]
 permissions:
   contents: read
+# Only newer pushes to the same audit branch replace older checks.
+concurrency:
+  group: regression-${{ github.event_name == 'push' && startsWith(github.ref, 'refs/heads/audit/') && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/heads/audit/') }}
 jobs:
   regression:
     runs-on: ubuntu-latest
@@ -37,7 +41,7 @@ jobs:
           node-version: '22'
       - name: Verificar composição e sintaxe do aplicativo
         run: node scripts/build.cjs --check
-      - run: npm install --no-save --no-package-lock playwright axe-core
+      - run: npm install --no-save --no-package-lock playwright@1.65.2 axe-core@4.14.1
       - name: Registrar versões de teste instaladas
         run: node -e "for (const n of ['playwright','playwright-core','axe-core']) console.log(n + '@' + require(n + '/package.json').version)"
       - run: npx playwright install --with-deps ${{ matrix.browsers }}
