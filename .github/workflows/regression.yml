@@ -35,7 +35,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Verificar composição e sintaxe do aplicativo
+        run: node scripts/build.cjs --check
       - run: npm install --no-save --no-package-lock playwright axe-core
+      - name: Registrar versões de teste instaladas
+        run: node -e "for (const n of ['playwright','playwright-core','axe-core']) console.log(n + '@' + require(n + '/package.json').version)"
       - run: npx playwright install --with-deps ${{ matrix.browsers }}
       - run: ${{ matrix.command }}
       - uses: actions/upload-artifact@v4

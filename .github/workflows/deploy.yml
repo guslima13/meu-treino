@@ -18,6 +18,7 @@ concurrency:
 
 jobs:
   validate:
+    if: github.ref == 'refs/heads/main'
     uses: ./.github/workflows/regression.yml
     permissions:
       contents: read
@@ -32,10 +33,13 @@ jobs:
       - name: Configurar GitHub Pages
         uses: actions/configure-pages@v5
 
+      - name: Selecionar somente arquivos públicos
+        run: node scripts/stage.cjs
+
       - name: Preparar aplicativo
         uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: dist
 
   deploy:
     environment:
