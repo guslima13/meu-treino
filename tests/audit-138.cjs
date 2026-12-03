@@ -4,6 +4,9 @@ const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
 const {chromium} = require('playwright');
+const {execFileSync}=require('node:child_process');
+const base='cc2dfed72c01c4b6a97be413d5b40d251b8b1625';
+let legacyFiles=null;
 const root = process.cwd();
 const html=fs.readFileSync('index.html','utf8');
 for(const m of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi))new Function(m[1]);
@@ -13,7 +16,7 @@ const server=http.createServer((req,res)=>{
  const file=path.resolve(root,'.'+(pathname==='/'?'/index.html':pathname));
  if(!file.startsWith(root+path.sep)){res.writeHead(403).end();return;}
  const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.json':'application/json','.svg':'image/svg+xml','.png':'image/png'};
- try{res.writeHead(200,{'Content-Type':mime[path.extname(file)]||'application/octet-stream'});res.end(fs.readFileSync(file));}catch{res.writeHead(404).end();}
+ try{const name=path.relative(root,file);const body=legacyFiles?.[name]||fs.readFileSync(file);res.writeHead(200,{'Content-Type':mime[path.extname(file)]||'application/octet-stream','Cache-Control':'no-store'});res.end(body);}catch{res.writeHead(404).end();}
 });
 (async()=>{
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
@@ -94,6 +97,29 @@ const server=http.createServer((req,res)=>{
   });
   await check('layout móvel sem rolagem horizontal na tela inicial',async()=>{
     const c=await browser.newContext({viewport:{width:320,height:640},isMobile:true,hasTouch:true});try{const a=await c.newPage();await a.goto(url);await a.locator('#mtSessionGate').waitFor({state:'hidden'});assert.equal(await a.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1),true);}finally{await c.close();}
+  });
+  await check('atualização v47 para v48 preserva dados e recusa outra aba',async()=>{
+    const c=await browser.newContext();try{
+      legacyFiles=Object.fromEntries(['index.html','service-worker.js'].map(f=>[f,execFileSync('git',['show',base+':'+f],{maxBuffer:4*1024*1024})]));
+      const a=await c.newPage();await a.goto(url);
+      await a.waitForFunction(()=>typeof state==='object');
+      assert.match(await a.locator('.menu-version').textContent(),/1\.1\.37/);
+      await a.evaluate(async()=>{await navigator.serviceWorker.ready;});
+      await a.waitForFunction(()=>!!navigator.serviceWorker.controller);
+      assert.equal(await a.evaluate(()=>futureCommit(x=>{x.futureAdjustments=[{id:'legacy-note',ficha:x.trainingLibrary.current.id,exerciseId:null,day:'Segunda',text:'Ajuste da versão anterior',done:false}];})),true);
+      const b=await c.newPage();await b.goto(url);await b.waitForFunction(()=>typeof state==='object');
+      legacyFiles=null;
+      await a.evaluate(async()=>{const r=await navigator.serviceWorker.ready;await r.update();});
+      await a.waitForFunction(async()=>!!(await navigator.serviceWorker.getRegistration()).waiting,{},{timeout:20000});
+      const denied=await a.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();return new Promise(resolve=>{const fn=e=>{if(e.data?.type==='MEU_TREINO_ACTIVATION_DENIED'){navigator.serviceWorker.removeEventListener('message',fn);resolve(true);}};navigator.serviceWorker.addEventListener('message',fn);setTimeout(()=>{navigator.serviceWorker.removeEventListener('message',fn);resolve(false);},5000);r.waiting.postMessage({type:'MEU_TREINO_ACTIVATE'});});});
+      assert.equal(denied,true);assert.match(await a.locator('.menu-version').textContent(),/1\.1\.37/);
+      await b.close();await a.reload();await a.waitForFunction(()=>typeof state==='object');
+      await a.locator('#safeUpdateDialog').waitFor({state:'visible',timeout:20000});
+      await a.locator('#safeUpdateDialog').getByRole('button',{name:'Atualizar',exact:true}).click();
+      await a.waitForFunction(()=>document.querySelector('.menu-version')?.textContent.includes('1.1.38')&&typeof state==='object',{},{timeout:20000});
+      assert.equal(await a.evaluate(()=>state.futureAdjustments.some(n=>n.id==='legacy-note'&&n.text==='Ajuste da versão anterior')),true);
+      assert.equal(await a.evaluate(async()=>{const keys=await caches.keys();return keys.includes('meu-treino-v48')&&!keys.includes('meu-treino-v47');}),true);
+    }finally{legacyFiles=null;await c.close();}
   });
  }finally{await browser.close();server.close();}
  console.log(JSON.stringify({passed,failed}));if(failed)process.exitCode=1;
