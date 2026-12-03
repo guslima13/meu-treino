@@ -5266,7 +5266,7 @@ html.mt-session-pending body>:not(#mtSessionGate){display:none!important}
  <div class="summary-page-shell"><div class="summary-page-topline"><span class="eyebrow">PLANEJAR ALTERAÇÕES NO TREINO</span><button type="button" class="btn summary-back-btn" onclick="closeFuturePage()">Voltar</button></div><h1>AJUSTES FUTUROS</h1>
  <nav id="futureTotals" class="future-totals" aria-label="Filtrar ajustes"></nav><nav id="futureDays" class="future-days" aria-label="Dias da semana"></nav><div class="future-day-heading"><h2 id="futureDayTitle"></h2><button type="button" class="btn future-expand-all" id="futureExpand" onclick="futureToggleAll()" aria-label="Expandir ou recolher todos os ajustes"></button></div><div id="futureCards"></div><div id="futureClear"></div><p class="future-footnote">As anotações não alteram sua ficha de treino.</p></div>
 </section>
-<section id="futureEditor" class="confirm-backdrop" hidden><div class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="futureEditorTitle"><h2 id="futureEditorTitle"></h2><p id="futureEditorContext" class="future-context"></p><textarea id="futureEditorText" rows="4" placeholder="Descreva o ajuste que deseja realizar..." aria-label="Anotação"></textarea><p id="futureEditorError" role="alert"></p><div class="confirm-actions"><button type="button" class="btn" onclick="futureCloseEditor()">Voltar</button><button type="button" class="btn primary" id="futureEditorSave" onclick="futureSaveEditor()">Adicionar</button></div></div></section>
+<section id="futureEditor" class="confirm-backdrop" hidden><div class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="futureEditorTitle"><h2 id="futureEditorTitle"></h2><p id="futureEditorContext" class="future-context"></p><textarea id="futureEditorText" aria-describedby="futureEditorContext futureEditorError" rows="4" placeholder="Descreva o ajuste que deseja realizar..." aria-label="Anotação"></textarea><p id="futureEditorError" role="alert"></p><div class="confirm-actions"><button type="button" class="btn" onclick="futureCloseEditor()">Voltar</button><button type="button" class="btn primary" id="futureEditorSave" onclick="futureSaveEditor()">Adicionar</button></div></div></section>
 <section class="summary-page weekly-evolution-page" id="weeklyEvolutionPage" hidden aria-label="Evolução semanal">
   <div class="summary-page-shell">
     <div class="summary-page-topline">
@@ -7533,7 +7533,7 @@ function readLoadFields(){
     return minutes===null?value:formatTimeMinutes(minutes);
   });
 }
-function auditLoadMessage(input){const v=input.value.trim(),time=input.hasAttribute('data-time-field');let msg='';if(v){if(time){const n=parseTimeMinutes(v);if(n===null||!Number.isFinite(n))msg='Informe um tempo válido. Exemplo: 30 min ou 01:15.';else if(n<=0)msg='Informe um tempo superior a zero.';}else if(/^[-−]/.test(v))msg='Informe uma carga igual ou superior a zero.';else if(!validUnitValue123(v,input.hasAttribute('data-mixed-field')?'mixed':'kg'))msg=input.hasAttribute('data-mixed-field')?'Informe um valor numérico ou utilize o termo “Corpo”.':'Informe uma carga numérica em kg.';}input.setCustomValidity(msg);input.classList.toggle('invalid-field-110',!!msg);if(!msg&&auditLoadToastField===input)hideAuditLoadToast();return msg;}
+function auditLoadMessage(input){const v=input.value.trim(),time=input.hasAttribute('data-time-field');let msg='';if(v){if(time){const n=parseTimeMinutes(v);if(n===null||!Number.isFinite(n))msg='Informe um tempo válido. Exemplo: 30 min ou 01:15.';else if(n<=0)msg='Informe um tempo superior a zero.';}else if(/^[-−]/.test(v))msg='Informe uma carga igual ou superior a zero.';else if(!validUnitValue123(v,input.hasAttribute('data-mixed-field')?'mixed':'kg'))msg=input.hasAttribute('data-mixed-field')?'Informe um valor numérico ou utilize o termo “Corpo”.':'Informe uma carga numérica em kg.';}input.setCustomValidity(msg);input.setAttribute('aria-invalid',String(!!msg));input.classList.toggle('invalid-field-110',!!msg);if(!msg&&auditLoadToastField===input)hideAuditLoadToast();return msg;}
 var auditLoadToastField=null,auditLoadToastTimer=0,auditLoadInvalidBatch=false;
 function hideAuditLoadToast(){clearTimeout(auditLoadToastTimer);auditLoadToastField=null;const toast=document.getElementById('auditLoadToast');if(toast)toast.hidden=true;}
 function positionAuditLoadToast(){const toast=document.getElementById('auditLoadToast'),vp=window.visualViewport;if(toast&&!toast.hidden)toast.style.setProperty('--keyboard-gap',`${vp?Math.max(0,window.innerHeight-vp.height-vp.offsetTop):0}px`);}
@@ -11976,9 +11976,8 @@ function openVariationMenu(root,trigger,menu){
 .daynav .day-item .daybtn .day-completed-check{color:#45d68b!important;-webkit-text-fill-color:#45d68b!important;font-size:13px!important;line-height:1!important;}
 .daynav .day-item .daybtn.today-notice .daybtn-label{font-size:clamp(9px,2.8vw,12px)!important;}
 
-</style>
 
-<style>
+
 /* Uma linha de séries, sem rolagem vertical. */
 #exerciseList .exercise .sets-table{grid-template-rows:minmax(0,1fr)!important;grid-auto-flow:column!important;grid-auto-rows:auto!important;overflow:hidden!important;scrollbar-width:none!important;align-content:stretch!important;gap:4px!important;padding:6px 0 2px!important;}
 #exerciseList .exercise .set-row > .set-done-btn{margin-top:4px!important;flex-shrink:0!important;}
@@ -11986,21 +11985,20 @@ function openVariationMenu(root,trigger,menu){
 #exerciseList .exercise .set-row{min-height:0!important;min-width:0!important;gap:4px!important;}
 #exerciseList .exercise .saved-load-value{min-width:0!important;font-size:clamp(11px,calc(3vw + 1px),14px)!important;line-height:1.15!important;}
 #exerciseList .exercise .sets-table.legacy-extra-sets{grid-template-columns:none!important;grid-auto-columns:calc((100% - 16px)/5)!important;overflow-x:auto!important;overflow-y:hidden!important;}
-</style>
-<style>
+
+
 /* Seta geral interna, alinhada ao check, com folga de 16px. */
 #exerciseList .exercise .exhead:has(>.exercise-collapse-all-btn){grid-template-columns:minmax(0,1fr) 100px!important;}
 #exerciseList .exercise .exhead:has(>.exercise-collapse-all-btn)>.exercise-head-controls{justify-self:end!important;}
 #exerciseList .exercise .exhead>.exercise-collapse-all-btn{top:0!important;bottom:auto!important;left:auto!important;right:64px!important;transform:none!important;align-self:start!important;z-index:3!important;}
 #exerciseList .exercise .exhead:has(>.exercise-collapse-all-btn)>.exercise-head-controls{align-self:start!important;}
-#exerciseList .exercise .exhead>.exercise-collapse-all-btn{top:0!important;}
-</style>
-<style>
+
+
 /* Reducao proporcional dos tres botoes de acao dos cards (30/32). */
 #exerciseList .exercise .actions .iconbtn{width:30px!important;min-width:30px!important;height:30px!important;min-height:30px!important;flex:0 0 30px!important;border-radius:7.5px!important;font-size:17.8125px!important;}
 #exerciseList .exercise .actions .iconbtn svg{width:17.8125px!important;height:17.8125px!important;}
-</style>
-<style>
+
+
 /* Espaçamento visual dos títulos: referência das abas Meus treinos. */
 #myProfilePage h1{margin-bottom:26px!important;}
 #summaryPage h1{margin-bottom:24px!important;}
@@ -12008,9 +12006,8 @@ function openVariationMenu(root,trigger,menu){
 #weeklyEvolutionPage h1{margin-bottom:12px!important;}
 #infoCatalogModal #infoCatalogTitle{margin-bottom:12px!important;}
 #infoCatalogModal .catalog-entry:first-of-type{padding-top:12px!important;}
-</style>
 
-<style>
+
 /* Cabecalhos compactos: -5px acima e -5px abaixo, apenas nas cinco paginas. */
 #myProfilePage h1,#summaryPage h1,#weeklyEvolutionPage h1,#backupMenuConfirm .summary-page-shell>h1,#infoCatalogModal #infoCatalogTitle{margin-top:-1px!important;}
 #myProfilePage h1{margin-bottom:21px!important;}
@@ -12042,9 +12039,9 @@ function ruleConfirm(title,message,action,back=()=>{},labels=['Voltar','Confirma
 <script type="text/x-meu-treino">
 (function(){let last=weekKey();const check=()=>{const current=weekKey();if(current!==last){last=current;if(recordWeeklyPlan(state))save();render();}};setInterval(check,10000);window.addEventListener("pageshow",check);document.addEventListener("visibilitychange",()=>{if(!document.hidden)check();});})();
 </script>
-<style>#loadsBySet.legacy-load-fields{display:grid!important;grid-template-columns:none!important;grid-auto-flow:column;grid-auto-columns:minmax(74px,calc((100% - 24px)/5));overflow-x:auto;scrollbar-width:none}#loadsBySet.legacy-load-fields::-webkit-scrollbar{display:none}</style>
-<style>#exerciseList .exercise .saved-load-value.duration-value{overflow-wrap:normal!important;padding-left:3px!important;padding-right:3px!important;}#loadsBySet input[data-time-field]{font-size:12px;}</style>
-<style>
+<style>#loadsBySet.legacy-load-fields{display:grid!important;grid-template-columns:none!important;grid-auto-flow:column;grid-auto-columns:minmax(74px,calc((100% - 24px)/5));overflow-x:auto;scrollbar-width:none}#loadsBySet.legacy-load-fields::-webkit-scrollbar{display:none}
+#exerciseList .exercise .saved-load-value.duration-value{overflow-wrap:normal!important;padding-left:3px!important;padding-right:3px!important;}#loadsBySet input[data-time-field]{font-size:12px;}
+
 /* Cadastro e exclusao: opcao 1, lista compacta. */
 #infoCatalogModal .catalog-entry{padding:10px 0!important;gap:5px!important;}
 #infoCatalogModal .catalog-entry:first-of-type{padding-top:10px!important;}
@@ -12057,17 +12054,16 @@ function ruleConfirm(title,message,action,back=()=>{},labels=['Voltar','Confirma
   text-align:right!important;
 }
 #infoCatalogModal .catalog-list-toggle span{display:inline-block!important;flex:0 0 auto!important;margin:0!important;line-height:1!important;}
-</style>
-<style>
+
+
 /* Edição da ficha: mesmos controles e indicadores da construção. */
 #editWorkoutControls[hidden],#editWorkoutFinishBtn[hidden],#startWorkoutBtn[hidden]{display:none!important}
 #editWorkoutControls:not([hidden]),#editWorkoutFinishBtn:not([hidden]){display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:center!important;gap:8px!important;text-align:center!important}
 #editWorkoutControls .workout-label,#editWorkoutFinishBtn .workout-label{flex:0 1 auto!important;margin:0!important}
 #trainingLibrary .library-edit-current{margin-bottom:10px!important}
 @media(prefers-reduced-motion:reduce){#editWorkoutControls .build-hammer{animation:none!important}}
-</style>
 
-<style>
+
 /* Cabeçalho fixo: a expansão só revela ações e séries; nunca redistribui os textos. */
 #exerciseList .exercise:not(.is-collapsed) .exhead,
 #exerciseList .exercise.is-collapsed .exhead,
@@ -12103,9 +12099,8 @@ function ruleConfirm(title,message,action,back=()=>{},labels=['Voltar','Confirma
 #exerciseList .exercise .exhead>.exercise-collapse-all-btn{position:absolute!important;top:0!important;right:64px!important;left:auto!important;bottom:auto!important;transform:none!important;}
 #exerciseList .exercise:not(.is-collapsed) .exhead>.actions{position:absolute!important;right:0!important;bottom:4px!important;top:auto!important;left:auto!important;transform:none!important;translate:none!important;}
 #exerciseList .exercise .saved-load-value{white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;height:36px!important;min-height:36px!important;max-height:36px!important;}
-</style>
 
-<style>
+
 /* Janela de backup: ações verticais com hierarquia visual e descrições. */
 #dataBackupMenu>.confirm-dialog{width:min(100%,390px);max-height:calc(100dvh - 36px);overflow-y:auto;box-sizing:border-box;padding:20px;border-radius:18px;background:#171b1b;border-color:#46534b;}
 #dataBackupMenu h2{margin:0 0 10px;font-size:18px;line-height:24px;font-weight:800;}
@@ -12124,17 +12119,15 @@ function ruleConfirm(title,message,action,back=()=>{},labels=['Voltar','Confirma
 #dataBackupMenu .backup-option:disabled{opacity:.4;cursor:not-allowed;}
 #dataBackupMenu > .confirm-dialog > .confirm-actions{border-top:1px solid #303535;padding:16px 0 0;margin:16px 0 0;justify-content:flex-end;align-items:center;}
 #dataBackupMenu .confirm-actions .btn{min-height:40px;font-size:13px;border-radius:9px;}
-</style>
 
-<style>
+
 /* Titulos das cinco paginas: 9px apos o cabecalho e 12px antes do primeiro elemento. */
 #myProfilePage h1,#summaryPage h1,#weeklyEvolutionPage h1,#backupMenuConfirm .summary-page-shell>h1,#infoCatalogModal #infoCatalogTitle{margin-top:-1px!important;margin-bottom:12px!important;}
 #infoCatalogModal .catalog-page-topline{margin-bottom:10px!important;}
 #infoCatalogModal .catalog-entry:first-of-type{padding-top:0!important;}
 #summaryPage .summary-overview-cards{margin-top:0!important;}
-</style>
 
-<style>
+
 /* Compensação óptica: a referência são as letras visíveis das abas de Meus treinos,
    não apenas o início da caixa do componente. */
 #myProfilePage h1,#infoCatalogModal #infoCatalogTitle{margin-bottom:20px!important;}
@@ -12148,25 +12141,23 @@ function ruleConfirm(title,message,action,back=()=>{},labels=['Voltar','Confirma
   #backupMenuConfirm .summary-page-topline .eyebrow,
   #infoCatalogModal .catalog-page-topline .eyebrow{font-size:9px!important;letter-spacing:.5px!important;}
 }
-</style>
 
-<style>
+
 /* Resumo por dia: mantém a tipografia, a altura e o alinhamento dos cartões. */
 #summaryPage .summary-day-heading{min-height:46px;}
 #summaryPage .summary-day-caption{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0;white-space:nowrap;}
 #summaryPage .summary-day-caption h3{flex:0 0 auto;margin:0!important;}
 #summaryPage .summary-day-caption span{color:#ffffff;white-space:nowrap;}
-</style>
-<style>
+
+
 /* Perfil: nascimento e idade lado a lado, preservando os campos e a tipografia. */
 #myProfilePage .profile-birth-row{display:grid;grid-template-columns:minmax(0,65fr) minmax(0,35fr);gap:10px;align-items:start;min-width:0;}
 #myProfilePage .profile-birth-row>.field{min-width:0;grid-template-rows:15px 42px;align-content:start;}
 #myProfilePage .profile-birth-row>.profile-age{display:grid;justify-content:stretch;align-items:stretch;text-align:center;}
 #myProfilePage .profile-age-label{font-family:inherit;font-size:var(--ui-label-size);line-height:var(--ui-label-line);font-weight:700;letter-spacing:0;color:var(--muted);}
 #myProfilePage .profile-birth-row #profileAge{display:flex;align-items:center;justify-content:center;height:42px;min-width:0;}
-</style>
 
-<style>
+
 #editWorkoutCancelBtn[hidden]{display:none!important}#editWorkoutCancelBtn:not([hidden]){display:flex!important;align-items:center;justify-content:center;gap:8px;margin-top:8px;width:100%;min-height:44px;background:#202323;color:#fff;border:1px solid #394040;border-radius:10px;font-weight:700}#editWorkoutCancelBtn .workout-label{flex:0 1 auto;margin:0}
 .weekly-current{background:#21291b;border-color:#849e32}.weekly-current .weekly-week-heading strong,.weekly-chart-wrap .current-label{color:#d7ff00;fill:#d7ff00}.weekly-chart-wrap .current-trend{stroke-dasharray:7 5}.weekly-chart-wrap .current-dot{fill:#171919;stroke:#d7ff00;stroke-width:2}
 #dataBackupMenu .last-backup-export{font-size:11px;line-height:1.4;color:#a0aaa3;text-align:center;margin:14px 0 0}.import-backup-overview{background:#202622;border:1px solid #394743;border-radius:10px;padding:4px 12px;margin:12px 0}.import-backup-overview>div{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 0;font-size:12px}.import-backup-overview>div+div{border-top:1px solid #343d36}.import-backup-overview strong{color:#d7ff00;text-align:right;overflow-wrap:anywhere}.menu-version{font-size:10px;color:#89948b;text-align:center;padding-top:10px;margin-top:8px;border-top:1px solid #46534b}#libraryConfirmText{white-space:pre-line}
@@ -12530,14 +12521,14 @@ function futureFitEditor(){
 window.addEventListener('resize',futureFitEditor);
 window.visualViewport?.addEventListener('resize',futureFitEditor);
 window.visualViewport?.addEventListener('scroll',futureFitEditor);
-function futureOpenEditor(t,n=null,recovered=null){if(!futureTargetValid(state,t)||t.ficha!==futureCurrent().meta.id)return;futureEditor={ficha:t.ficha,exerciseId:t.exerciseId,day:t.day,id:n?n.id:null,original:n?n.text:''};const el=document.getElementById('futureEditorText');el.value=recovered===null?futureEditor.original:recovered;document.getElementById('futureEditorTitle').textContent=n?'Editar ajuste':'Adicionar ajuste';document.getElementById('futureEditorContext').textContent=futureContext(t).toUpperCase();document.getElementById('futureEditorSave').textContent=n?'Salvar':'Adicionar';document.getElementById('futureEditorError').textContent='';document.getElementById('futureEditor').hidden=false;futureEditorUpdate(false);futureFitEditor();el.focus({preventScroll:true});requestAnimationFrame(futureFitEditor);}
+function futureOpenEditor(t,n=null,recovered=null){if(!futureTargetValid(state,t)||t.ficha!==futureCurrent().meta.id)return;futureEditor={ficha:t.ficha,exerciseId:t.exerciseId,day:t.day,id:n?n.id:null,original:n?n.text:'',returnFocus:document.activeElement};const el=document.getElementById('futureEditorText');el.value=recovered===null?futureEditor.original:recovered;document.getElementById('futureEditorTitle').textContent=n?'Editar ajuste':'Adicionar ajuste';document.getElementById('futureEditorContext').textContent=futureContext(t).toUpperCase();document.getElementById('futureEditorSave').textContent=n?'Salvar':'Adicionar';document.getElementById('futureEditorError').textContent='';document.getElementById('futureEditor').hidden=false;futureEditorUpdate(false);futureFitEditor();el.focus({preventScroll:true});requestAnimationFrame(futureFitEditor);}
 function futureEditorUpdate(persist=true){if(!futureEditor)return;const text=document.getElementById('futureEditorText').value,changed=text.trim()!==futureEditor.original.trim();document.getElementById('futureEditorSave').disabled=!text.trim()||!changed;if(!persist)return;const editor=futureEditor;const desired=changed?{ficha:editor.ficha,exerciseId:editor.exerciseId,day:editor.day,id:editor.id,text}:null;const ok=auditDraftWrite138(desired);document.getElementById('futureEditorError').textContent=ok?'':'Não foi possível proteger o rascunho. Mantenha a janela aberta e tente salvar.';}
-function futureHideEditor(){futureEditor=null;const overlay=document.getElementById('futureEditor');document.getElementById('futureEditorText').blur();overlay.hidden=true;}
+function futureHideEditor(){const previous=futureEditor?.returnFocus;futureEditor=null;const overlay=document.getElementById('futureEditor');document.getElementById('futureEditorText').blur();overlay.hidden=true;requestAnimationFrame(()=>{if(futureEditor||document.getElementById('futurePage').hidden)return;const target=previous?.isConnected&&previous.getClientRects().length?previous:document.querySelector('#futurePage [data-fday].active');target?.focus({preventScroll:true});});}
 function futureCloseEditor(){if(!futureEditor)return;const changed=document.getElementById('futureEditorText').value.trim()!==futureEditor.original.trim();const close=()=>{if(state.futureDraft&&!futureCommit(x=>{delete x.futureDraft;}))return;futureHideEditor();};if(changed)ruleConfirm('Descartar alterações','As alterações realizadas nesta anotação serão descartadas.',close);else close();}
 function futureSaveEditor(){const ed=futureEditor;if(!ed||!futureTargetValid(state,ed))return;const text=document.getElementById('futureEditorText').value.trim();if(!text||text===ed.original.trim())return;const ok=futureCommit(x=>{if(ed.id){const n=x.futureAdjustments.find(n=>n.id===ed.id);if(n){n.text=text;}}else{x.futureAdjustments.push({id:newExerciseId('adjustment'),ficha:ed.ficha,exerciseId:ed.exerciseId,day:ed.day,text,done:false});}delete x.futureDraft;});if(ok){futureExpanded.add(futureKey(ed));futureHideEditor();if(!ed.id&&futureFilter==='done')futureFilter='pending';renderFuturePage();}}
 function futureDeleteNote(id){ruleConfirm('Excluir ajuste','A anotação selecionada será excluída definitivamente.',()=>{if(futureCommit(x=>{x.futureAdjustments=x.futureAdjustments.filter(t=>t.id!==id);if(x.futureDraft?.id===id)delete x.futureDraft;}))renderFuturePage();});}
 function futureDeleteCompleted(){const ficha=futureCurrent().meta.id;ruleConfirm('Excluir ajustes realizados','Todos os ajustes realizados da ficha atual serão excluídos definitivamente. Os ajustes pendentes serão preservados.',()=>{if(futureCommit(x=>{x.futureAdjustments=x.futureAdjustments.filter(t=>t.ficha!==ficha||!t.done);if(x.futureDraft?.id&&!x.futureAdjustments.some(t=>t.id===x.futureDraft.id))delete x.futureDraft;}))renderFuturePage();});}
-(function initFuture(){const page=document.getElementById('futurePage');document.getElementById('futureEditorText').addEventListener('input',()=>futureEditorUpdate());page.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;if(b.dataset.fday)futureGoDay(b.dataset.fday);else if(b.dataset.filter)futureSetFilter(b.dataset.filter);else if(b.dataset.add!==undefined){const g=futureGroups()[Number(b.dataset.add)];if(g)futureOpenEditor(g.t);}else if(b.dataset.noteEdit){const n=futurePageNotes().find(t=>t.id===b.dataset.noteEdit);if(n)futureOpenEditor(n,n);}else if(b.dataset.noteDelete)futureDeleteNote(b.dataset.noteDelete);});page.addEventListener('change',ev=>{const id=ev.target.dataset.noteCheck;if(!id)return;const checked=ev.target.checked;if(!futureCommit(x=>{const t=x.futureAdjustments.find(n=>n.id===id);if(t)t.done=checked;}))ev.target.checked=!checked;else renderFuturePage();});let start=null;page.addEventListener('touchstart',ev=>{if(ev.touches.length===1&&!ev.target.closest('button,input,textarea'))start=[ev.touches[0].clientX,ev.touches[0].clientY];else start=null;},{passive:true});page.addEventListener('touchend',ev=>{if(!start)return;const t=ev.changedTouches[0],dx=t.clientX-start[0],dy=t.clientY-start[1];start=null;if(Math.abs(dx)>65&&Math.abs(dx)>Math.abs(dy)*1.4){const i=days.indexOf(futureDay)+(dx<0?1:-1);if(days[i])futureGoDay(days[i]);}},{passive:true});futureRefreshMenu();})();
+(function initFuture(){const page=document.getElementById('futurePage');document.getElementById('futureEditor').addEventListener('keydown',e=>{if(e.key!=='Tab'||!futureEditor)return;const list=[...e.currentTarget.querySelectorAll('textarea,button:not([disabled])')].filter(el=>el.getClientRects().length);const i=list.indexOf(document.activeElement);if(list.length&&(i<0||e.shiftKey&&i===0||!e.shiftKey&&i===list.length-1)){e.preventDefault();list[e.shiftKey?list.length-1:0].focus({preventScroll:true});}});document.getElementById('futureEditorText').addEventListener('input',()=>futureEditorUpdate());page.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;if(b.dataset.fday)futureGoDay(b.dataset.fday);else if(b.dataset.filter)futureSetFilter(b.dataset.filter);else if(b.dataset.add!==undefined){const g=futureGroups()[Number(b.dataset.add)];if(g)futureOpenEditor(g.t);}else if(b.dataset.noteEdit){const n=futurePageNotes().find(t=>t.id===b.dataset.noteEdit);if(n)futureOpenEditor(n,n);}else if(b.dataset.noteDelete)futureDeleteNote(b.dataset.noteDelete);});page.addEventListener('change',ev=>{const id=ev.target.dataset.noteCheck;if(!id)return;const checked=ev.target.checked;if(!futureCommit(x=>{const t=x.futureAdjustments.find(n=>n.id===id);if(t)t.done=checked;}))ev.target.checked=!checked;else renderFuturePage();});let start=null;page.addEventListener('touchstart',ev=>{if(ev.touches.length===1&&!ev.target.closest('button,input,textarea'))start=[ev.touches[0].clientX,ev.touches[0].clientY];else start=null;},{passive:true});page.addEventListener('touchend',ev=>{if(!start)return;const t=ev.changedTouches[0],dx=t.clientX-start[0],dy=t.clientY-start[1];start=null;if(Math.abs(dx)>65&&Math.abs(dx)>Math.abs(dy)*1.4){const i=days.indexOf(futureDay)+(dx<0?1:-1);if(days[i])futureGoDay(days[i]);}},{passive:true});futureRefreshMenu();})();
 </script>
 
 <style id="approved-review-style">
@@ -13322,6 +13313,11 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
   #weeklyEvolutionPage .weekly131-overview .weekly-period-summary small{font-size:10px;line-height:13px}
   #weeklyEvolutionPage .weekly131-overview .weekly-period-summary strong.weekly137-insufficient{font-size:11px}
 }
+</style>
+<style id="audit-accessibility-138">
+/* Foco visível sem mudar dimensões, cores de estado ou layout aprovado. */
+:where(button,input,select,textarea,summary,a[href],[tabindex]):focus-visible{outline:2px solid var(--accent,#d7ff00)!important;outline-offset:2px!important}
+.header-menu-item:focus-visible{outline:2px solid var(--accent,#d7ff00)!important;outline-offset:-2px!important}
 </style>
 <div id="mtSessionGate"><section role="status" aria-live="polite"><h1 id="mtSessionTitle">MEU TREINO</h1><p id="mtSessionMessage">Verificando a proteção dos dados...</p><button type="button" id="mtSessionRetry" hidden>Tentar novamente</button></section></div>
 <script id="mt-session-bootstrap">
