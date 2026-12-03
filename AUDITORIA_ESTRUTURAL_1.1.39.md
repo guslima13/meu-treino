@@ -46,3 +46,10 @@ A extração inicial é organizacional, não modularização semântica. Regras 
 - Issue #11: retirada da exibição de Repetições em Ajustes Futuros, preservando dados legados e duração. Teste cobre a apresentação e não mutação dos objetos.
 - Minha Evolução: três indicadores centralizados, ícones decorativos de 21 px, altura mínima comum de 108 px e crescimento se necessário. Somente estes indicadores; métricas e cores de status preservadas. Teste de geometria em seis larguras com cinco cenários. Aprovação visual final ainda necessária.
 - Alterações na candidata; versão/cache final serão ajustados na etapa de homologação, antes de publicar.
+
+## Etapa 7 — limpeza conservadora
+- 47227616129: cinco suítes aprovadas, 42 testes de integridade e 30 cenários dos indicadores.
+- Removidas seis regras CSS integralmente idênticas que ocorriam antes de uma cópia posterior no mesmo contexto de nível superior; mantida ordem restante, prefixos de compatibilidade e propriedades distintas. Teste CSSOM compara a sequência antes/depois e exige exatamente seis remoções comprovadamente redundantes.
+- Arquivadas duas cópias PWA antigas de .github e três workflows históricos em docs/legacy, sem apagar o conteúdo do histórico. Teste do artefato público confirma lista explícita de arquivos, conteúdo e ícones.
+- Mantidos sw.js e manifest.webmanifest na raiz para compatibilidade. O sw.js histórico tem estratégia de limpeza abrangente; é necessário validar transição segura para a implementação atual com cache v49 antes de publicar. Não se afirma ausência de instalações antigas.
+- Não foram removidas funções ou campos de dados com base em heurísticas. Resultados pendentes.

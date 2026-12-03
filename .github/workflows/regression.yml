@@ -52,6 +52,11 @@ jobs:
         run: node -e "for (const n of ['playwright','playwright-core','axe-core']) console.log(n + '@' + require(n + '/package.json').version)"
       - run: npx playwright install --with-deps ${{ matrix.browsers }}
       - run: ${{ matrix.command }}
+      - name: Validar limpeza CSS e artefato público
+        if: matrix.suite == 'visual'
+        run: |
+          node tests/css-cleanup-139.cjs
+          node scripts/check-stage.cjs
       - uses: actions/upload-artifact@v4
         if: always() && matrix.suite == 'acessibilidade'
         with:

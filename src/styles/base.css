@@ -3241,7 +3241,7 @@ main{width:100%;min-width:0}
   min-width:34px;flex:0 0 34px!important;padding:0!important;
   border:0!important;background:transparent!important;color:#9da5a1!important;
 }
-.progress-overview-toggle span{display:none!important}
+
 .progress-overview-toggle svg{width:15px!important;height:15px!important}
 .progress-overview-toggle svg:nth-of-type(2){display:none}
 .progress-overview-toggle[aria-expanded="false"] svg{transform:rotate(180deg)}
@@ -3527,7 +3527,7 @@ main { overflow: visible !important; }
 }
 .sticky-workout-bar .greeting{color:var(--accent)!important}
 .sticky-workout-bar .header-menu-wrap{margin-right:10px!important}
-.sticky-workout-bar .header-menu-trigger{margin-right:0!important}
+
 .sticky-workout-bar .daynav{display:none!important}
 .daynav{
   position:relative!important;
@@ -3563,11 +3563,7 @@ main { overflow: visible !important; }
   min-width:0!important;
   box-sizing:border-box!important;
 }
-.catalog-page .catalog-entry>div:not(.catalog-list):not(.muscle-unit-field123)>button{
-  width:max-content!important;
-  min-width:0!important;
-  justify-self:start!important;
-}
+
 @media(max-width:600px){
   .catalog-page .catalog-entry>div:not(.catalog-list):not(.muscle-unit-field123){grid-template-columns:minmax(0,1fr) max-content max-content!important;column-gap:7px!important}
 }
@@ -3575,7 +3571,7 @@ main { overflow: visible !important; }
 #progressOverviewToggle svg{display:none!important}
 #progressOverviewToggle::before{content:"⌃";display:block!important;font:800 20px/1 Arial,sans-serif;color:currentColor}
 #progressOverviewToggle[aria-expanded="false"]::before{content:"⌄"}
-#progressOverviewToggle span{display:none!important}
+
 
 
 
@@ -4187,9 +4183,7 @@ main { overflow: visible !important; }
   padding-right: 5px;
   min-width: 0;
 }
-.exercise .sets-head > :last-child {
-  justify-self: center;
-}
+
 .exercise .set-row > .set-done-btn {
   justify-self: end;
   align-self: center;
@@ -4328,11 +4322,7 @@ main{padding-bottom:12px!important}
 
 /* CORREÇÃO DEFINITIVA: seta do Progresso controlada pelo mesmo SVG dinâmico
    usado em "Expandir/Recolher todos os exercícios". */
-#progressOverviewToggle::before,
-#progressOverviewToggle::after {
-  content: none !important;
-  display: none !important;
-}
+
 #progressOverviewToggle > svg {
   display: block !important;
   visibility: visible !important;
