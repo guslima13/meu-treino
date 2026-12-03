@@ -17,3 +17,7 @@ Endereço oficial: https://guslima13.github.io/meu-treino/
 Os dados são locais ao navegador/dispositivo. Não há login nem sincronização automática. Faça backup antes de atualizar e antes de limpar armazenamento. Instale pelo menu do navegador no Android/Chrome ou Compartilhar > Adicionar à Tela de Início no iPhone/Safari.
 
 Consulte AUDITORIA_1.1.38.md e AUDITORIA_ESTRUTURAL_1.1.39.md.
+
+## Diagnóstico estrutural
+- node scripts/structure.cjs gera inventário de fontes e referências textuais em reports/structure.json.
+- node tests/coverage-139.cjs mede cobertura de execução de cenários representativos em Chromium. Não representa cobertura de todos os testes nem de ramos.

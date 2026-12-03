@@ -30,3 +30,9 @@ A extração inicial é organizacional, não modularização semântica. Regras 
 - Lockfile v3 recuperado diretamente do log npm da execução aprovada, com versões e hashes de integridade; CI passa a usar npm ci --ignore-scripts.
 - Núcleo dividido em 21 unidades de fonte por responsabilidade. A composição mantém um único script clássico, sem alterar escopo, hoisting ou ordem. Núcleo recomposto idêntico ao original; verificação integral do HTML na CI. Nenhuma alteração de comportamento pretendida.
 - Limitação: separação física de fontes, não isolamento de módulos ES; ainda há dependências globais. Próximas etapas: análise de dependências, CSS, arquivos legados e cobertura.
+
+## Etapa 5 — diagnóstico e cobertura
+- Execução 47213762873: quatro suítes aprovadas após separação do núcleo e adoção de npm ci.
+- Inventário automatizado exige que todas as fontes CSS/JS apareçam exatamente uma vez no mapa; gera hashes, contagem de !important e referências textuais entre arquivos. Heurística não resolve escopo lexical nem prova código morto.
+- Suíte adicional de cobertura Chromium para cenários representativos, com correspondência exata do texto de cada script e mapeamento de intervalos para arquivos-fonte. Mede unidades de código executadas, não cobertura de linhas/ramos nem toda a regressão. Sem limiar arbitrário; exige captura do núcleo. Relatórios disponíveis como artefato da CI.
+- Arquivos de execução permanecem intactos; resultados pendentes. Nenhuma exclusão de código com base apenas no inventário.
