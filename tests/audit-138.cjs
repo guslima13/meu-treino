@@ -46,6 +46,42 @@ const server=http.createServer((req,res)=>{
     await p.close();await q.locator('#mtSessionRetry').click();await q.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
     assert.equal(await q.evaluate(()=>typeof state),'object');await q.close();
   });
+  await check('offline: reabre aplicação em cache e conserva ajuste salvo',async()=>{
+    const c=await browser.newContext({viewport:{width:390,height:844}});try{
+      const a=await c.newPage();await a.goto(url);await a.locator('#mtSessionGate').waitFor({state:'hidden'});
+      await a.evaluate(async()=>{await navigator.serviceWorker.ready;});
+      await a.waitForFunction(()=>!!navigator.serviceWorker.controller);
+      assert.equal(await a.evaluate(()=>futureCommit(x=>{x.futureAdjustments=[{id:'offline-note',ficha:x.trainingLibrary.current.id,exerciseId:null,day:'Segunda',text:'Ajuste offline',done:false}];})),true);
+      await a.close();await c.setOffline(true);
+      const b=await c.newPage();await b.goto(url);await b.locator('#mtSessionGate').waitFor({state:'hidden'});
+      assert.equal(await b.evaluate(()=>state.futureAdjustments.some(n=>n.id==='offline-note')),true);
+      assert.equal(await b.evaluate(()=>futureCommit(x=>{x.futureAdjustments[0].text='Salvo sem internet';})),true);
+      assert.equal(await b.evaluate(()=>JSON.parse(localStorage.getItem('smartWorkoutData')).futureAdjustments[0].text),'Salvo sem internet');
+    }finally{await c.close();}
+  });
+  await check('falha de quota mantém dados e cópia anterior',async()=>{
+    const c=await browser.newContext();try{
+      const a=await c.newPage();await a.goto(url);await a.locator('#mtSessionGate').waitFor({state:'hidden'});
+      assert.equal(await a.evaluate(()=>futureCommit(x=>{x.futureAdjustments=[{id:'quota-note',ficha:x.trainingLibrary.current.id,exerciseId:null,day:'Segunda',text:'Original',done:false}];})),true);
+      const outcome=await a.evaluate(()=>{const before=localStorage.getItem('smartWorkoutData'),old=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k==='smartWorkoutRecoveryV2')throw new DOMException('Quota simulada','QuotaExceededError');return old.call(this,k,v);};try{const saved=futureCommit(x=>{x.futureAdjustments[0].text='Alterado';},true);return !saved&&localStorage.getItem('smartWorkoutData')===before&&state.futureAdjustments[0].text==='Original';}finally{Storage.prototype.setItem=old;}});
+      assert.equal(outcome,true);
+    }finally{await c.close();}
+  });
+  await check('recuperação de importação interrompida após fechar sessão',async()=>{
+    const c=await browser.newContext();try{
+      const a=await c.newPage();await a.goto(url);await a.locator('#mtSessionGate').waitFor({state:'hidden'});
+      assert.equal(await a.evaluate(()=>futureCommit(x=>{x.futureAdjustments=[{id:'journal-note',ficha:x.trainingLibrary.current.id,exerciseId:null,day:'Segunda',text:'Antes da importação',done:false}];})),true);
+      const original=await a.evaluate(()=>{const raw=localStorage.getItem('smartWorkoutData');const next=JSON.parse(raw);next.futureAdjustments[0].text='Importação incompleta';localStorage.setItem('smartWorkoutImportJournalV2',JSON.stringify({smartWorkoutData:raw,smartWorkoutProfileV1:null}));localStorage.setItem('smartWorkoutData',JSON.stringify(next));return raw;});
+      const b=await c.newPage();await b.goto(url);await b.locator('#mtSessionRetry').waitFor({state:'visible'});assert.equal(await b.evaluate(()=>!!localStorage.getItem('smartWorkoutImportJournalV2')),true);
+      await a.close();await b.locator('#mtSessionRetry').click();await b.locator('#mtSessionGate').waitFor({state:'hidden'});
+      assert.equal(await b.evaluate(()=>localStorage.getItem('smartWorkoutImportJournalV2')),null);
+      assert.equal(await b.evaluate(()=>state.futureAdjustments[0].text),'Antes da importação');
+      assert.equal(JSON.parse(original).futureAdjustments[0].text,'Antes da importação');
+    }finally{await c.close();}
+  });
+  await check('layout móvel sem rolagem horizontal na tela inicial',async()=>{
+    const c=await browser.newContext({viewport:{width:320,height:640},isMobile:true,hasTouch:true});try{const a=await c.newPage();await a.goto(url);await a.locator('#mtSessionGate').waitFor({state:'hidden'});assert.equal(await a.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1),true);}finally{await c.close();}
+  });
  }finally{await browser.close();server.close();}
  console.log(JSON.stringify({passed,failed}));if(failed)process.exitCode=1;
 })().catch(e=>{console.error(e);server.close();process.exitCode=1;});
