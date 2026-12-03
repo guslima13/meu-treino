@@ -20,3 +20,4 @@ jobs:
       - run: npm install --no-save --no-package-lock playwright
       - run: npx playwright install --with-deps chromium
       - run: node tests/audit-138.cjs
+      - run: node tests/cards-129.cjs
