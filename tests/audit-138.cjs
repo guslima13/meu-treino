@@ -211,6 +211,64 @@ const server=http.createServer((req,res)=>{
       const b=await c.newPage();await b.goto(url);await b.locator('#mtSessionRetry').waitFor({state:'visible'});const box=await b.locator('#mtSessionRetry').boundingBox();assert.ok(box.width>=44&&box.height>=44);
     }finally{await c.close();}
   });
+  await check('treino: voltar e reiniciar substituem o registro e cancelar recupera a finalização',async()=>{
+    const c=await browser.newContext();try{
+      const a=await c.newPage();await a.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));await a.goto(url);await a.locator('#mtSessionGate').waitFor({state:'hidden'});
+      assert.equal(await seed138(a),true);
+      const id=await a.evaluate(()=>{startWorkout();toggleSet(0,0,true);finishWorkout();return state.completedWorkouts.at(-1).id;});
+      await a.evaluate(()=>{returnDay();confirmResetDay();});
+      assert.equal(await a.evaluate(()=>state.sessions.Segunda.status),'active');
+      assert.equal(await a.evaluate(()=>checksFor('Segunda',0)[0]),true);
+      await a.evaluate(()=>{toggleSet(0,1,true);finishWorkout();});
+      assert.deepEqual(await a.evaluate(()=>state.completedWorkouts.map(w=>w.id)),[id]);
+      await a.evaluate(()=>{resetDay();confirmResetDay();});
+      assert.equal(await a.evaluate(()=>state.sessions.Segunda.status),'active');
+      assert.ok((await a.evaluate(()=>checksFor('Segunda',0))).every(v=>!v));
+      await a.evaluate(()=>finishWorkout());
+      await a.locator('#ruleConfirmation').getByRole('button',{name:'Confirmar',exact:true}).click();
+      assert.equal(await a.evaluate(()=>state.sessions.Segunda.status),'finished');
+      assert.deepEqual(await a.evaluate(()=>state.completedWorkouts.map(w=>w.id)),[id]);
+      assert.deepEqual(await a.evaluate(()=>state.completedWorkouts[0].exercises[0].completedSets),[true,true]);
+      assert.equal(await a.evaluate(()=>state.sessions.Segunda.restartCount),1);
+    }finally{await c.close();}
+  });
+  await check('ficha: arquivar e reativar preserva ajustes e identidade; exclusão definitiva remove ajustes',async()=>{
+    const c=await browser.newContext();try{
+      const a=await c.newPage();await a.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));await a.goto(url);await a.locator('#mtSessionGate').waitFor({state:'hidden'});
+      assert.equal(await seed138(a),true);
+      const id=await a.evaluate(()=>state.trainingLibrary.current.id);
+      await a.evaluate(()=>{requestLibrary('new');confirmLibraryAction();state.workouts.Segunda=[structuredClone(state.exerciseCatalog[0])];if(!save())throw Error('Falha ao salvar construção');concludeBuild();});
+      assert.equal(await a.evaluate(id=>state.trainingLibrary.archived.some(t=>t.id===id),id),true);
+      assert.equal(await a.evaluate(()=>state.futureAdjustments.length),1);
+      const second=await a.evaluate(()=>state.trainingLibrary.current.id);
+      await a.evaluate(id=>{requestLibrary('activate',id);confirmLibraryAction();},id);
+      assert.equal(await a.evaluate(()=>state.trainingLibrary.current.id),id);
+      assert.deepEqual(await a.evaluate(()=>state.workouts.Segunda.map(e=>e.id)),['audit-a','audit-b']);
+      assert.equal(await a.evaluate(()=>state.futureAdjustments[0].id),'audit-note');
+      await a.evaluate(id=>{requestLibrary('activate',id);confirmLibraryAction();},second);
+      await a.evaluate(id=>{requestLibrary('delete',id);confirmLibraryAction();},id);
+      assert.equal(await a.evaluate(id=>state.trainingLibrary.archived.some(t=>t.id===id),id),false);
+      assert.equal(await a.evaluate(()=>state.futureAdjustments.length),0);
+    }finally{await c.close();}
+  });
+  await check('edição: cancelar mantém ajuste, salvar retirada exclui somente o vínculo retirado',async()=>{
+    const c=await browser.newContext();try{
+      const a=await c.newPage();await a.goto(url);await a.locator('#mtSessionGate').waitFor({state:'hidden'});
+      assert.equal(await seed138(a),true);
+      await a.evaluate(()=>{beginWorkoutEditing();state.workouts.Segunda.shift();if(!save())throw Error('Falha ao gravar edição');});
+      assert.equal(await a.evaluate(()=>state.futureAdjustments.length),1);
+      await a.evaluate(()=>cancelWorkoutEditing());await a.locator('#ruleConfirmation').getByRole('button',{name:'Confirmar',exact:true}).click();
+      assert.equal(await a.evaluate(()=>state.workouts.Segunda.length),2);
+      await a.evaluate(()=>{beginWorkoutEditing();state.workouts.Segunda.shift();if(!save())throw Error('Falha ao gravar edição');concludeWorkoutEditing();});
+      await a.locator('#ruleConfirmation').getByRole('button',{name:'Confirmar',exact:true}).click();
+      assert.deepEqual(await a.evaluate(()=>state.workouts.Segunda.map(e=>e.id)),['audit-b']);
+      assert.equal(await a.evaluate(()=>state.futureAdjustments.length),0);
+      assert.equal(await a.evaluate(()=>state.exerciseCatalog.length),2);
+    }finally{await c.close();}
+  });
+  await check('planejamento: recupera semanas sem acesso somente com ficha e ciclo contínuos',async()=>{
+    assert.deepEqual(await p.evaluate(()=>{const meta={id:1,planningCycle:1,periods:[{start:'01/11/2026',end:null}]};const item={trainingId:1,planningCycle:1,id:'gap',name:'Teste',muscle:'Peitoral',equipment:'Barra',execution:'Bilateral',grip:'Pronada',day:'Segunda',version:'v',sets:2,measureUnit123:'kg',finalized:false};const x={weeklyPlans:{'2026-11-01':[item]},completedWorkouts:[]};const ok=recoverWeeklyPlanGaps122(x,'2026-11-29',meta,[item]);const y={weeklyPlans:{'2026-11-01':[item]},completedWorkouts:[]};const blocked=recoverWeeklyPlanGaps122(y,'2026-11-29',{...meta,planningCycle:2},[item]);return [ok,Object.keys(x.weeklyPlans).sort(),blocked,Object.keys(y.weeklyPlans)];}),[true,['2026-11-01','2026-11-08','2026-11-15','2026-11-22'],false,['2026-11-01']]);
+  });
   await check('atualização v47 para v48 preserva dados e recusa outra aba',async()=>{
     const c=await browser.newContext();try{
       legacyFiles=Object.fromEntries(['index.html','service-worker.js'].map(f=>[f,execFileSync('git',['show',base+':'+f],{maxBuffer:4*1024*1024})]));

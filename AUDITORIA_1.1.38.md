@@ -40,3 +40,6 @@ Base: main 1.1.37, cc2dfed72c01c4b6a97be413d5b40d251b8b1625. Não publicar sem v
 - Nova bateria inclui cancelamento de construção, histórico de exercício não executado, estados de planejamento, contraste da paleta principal e acessibilidade do editor. Resultados ainda pendentes para o commit que os inclui.
 - Diretriz visual: destaque #d7ff00, concluído #45d68b, não realizado #cf7474, parcial #eac54c, neutro #a0aaa3, superfície #252b28. Preservar geometria e comportamento aprovados. Alterações específicas de foco e contraste devem ter evidência.
 - Pendências: ampliar testes de retomada/reinício de treino, reativação de ficha e troca de semanas; revisar contraste e alvos de toque em todas as telas, testar outros motores e PWA em aparelho físico. Não liberar antes das verificações necessárias.
+
+## Rodada seguinte
+- 47188869361: 28/28 e regressão visual aprovada. Foram adicionados quatro casos para retorno/reinício/cancelamento, arquivamento/reativação/exclusão, edição e recuperação de semanas; também uma verificação independente em Firefox e WebKit. Ainda não há evidência de aprovação dessa nova rodada. WebKit automatizado não equivale ao Safari instalado em iPhone. A homologação de PWA em aparelho físico permanece pendente.
