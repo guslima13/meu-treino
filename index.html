@@ -4901,7 +4901,7 @@ body.weekly-evolution-open{overflow:hidden}
       <a class="menu-connection" href="https://open.spotify.com/" onclick="openTrainingConnection(event,'spotify')" aria-label="Abrir Spotify"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#1DB954"/><path d="M6 9c4-1 8-.6 12 1.5M7 12.5c3.4-.8 6.6-.3 10 1.1M8 16c2.6-.5 5-.2 7.6.9" fill="none" stroke="#101010" stroke-width="1.7" stroke-linecap="round"/></svg><span>Spotify</span></a>
       <a class="menu-connection" href="https://www.youtube.com/" onclick="openTrainingConnection(event,'youtube')" aria-label="Abrir YouTube"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="4" width="22" height="16" rx="5" fill="#FF0033"/><path d="m10 8 6 4-6 4z" fill="#fff"/></svg><span>YouTube</span></a>
     </div>
-    <div class="menu-version">Versão 1.1.35</div>
+    <div class="menu-version">Versão 1.1.36</div>
     </nav>
   </div>
 </div>
@@ -10175,13 +10175,12 @@ function renderWeeklyEvolution(mode='all'){
       const sessionDetails=multiple?w.records.map((r,n)=>`<div class="weekly-session-detail"><small class="weekly-session-title">Sessão ${n+1}${r.day?' · '+esc(r.day):''} · ${esc(r.date.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'}))}${r.trainingName?' · '+esc(r.trainingName):''}</small><div class="weekly-series">${Array.from({length:weeklyRecordedSeriesCount135(r)},(_,j)=>seriesBlock(j,r.done[j]===true,r.loads[j],r.aerobic,false)).join('')}</div></div>`).join(''):'';
       const pendingDetails=multiple?w.pendingPlans.map(p=>{const name=futurePlans(state).find(t=>t.meta.id===(p.trainingId??weeklyCurrentFichaId()))?.meta.name;return `<div class="weekly-session-detail"><small class="weekly-session-title">Sessão pendente · ${esc(p.day)}${name?' · '+esc(name):''}</small><div class="weekly-series">${Array.from({length:Number(p.sets)||1},(_,j)=>seriesBlock(j,false,'',aerobic,true)).join('')}</div></div>`;}).join(''):'';
       const missedDetails=multiple?w.missedPlans.map(p=>{const name=p.trainingId===undefined?null:futurePlans(state).find(t=>t.meta.id===p.trainingId)?.meta.name;return `<div class="weekly-session-detail"><small class="weekly-session-title">Sessão não realizada · ${esc(p.day)}${name?' · '+esc(name):''}</small><div class="weekly-series">${Array.from({length:Number(p.sets)||1},(_,j)=>seriesBlock(j,false,'',aerobic,false)).join('')}</div></div>`;}).join(''):'';
-      const hasRecordedMissing=w.records.some(weeklyRecordIncomplete135);
-      const hasMissing=hasRecordedMissing||w.missedPlans.length>0||visible.some(j=>!latest.has(j));
+      // O resultado das séries já aparece nos próprios boxes; manter aviso apenas sem séries visíveis.
       const exerciseStatus=weeklyExerciseStatus(w);
-      const description=exerciseStatus==='not-planned'||exerciseStatus==='unknown';
-      const status=description?weeklyExerciseStatusLabel(exerciseStatus):exerciseStatus==='partial'?'Exercício parcialmente concluído.':pending&&(w.records.length||w.missedPlans.length)?(hasRecordedMissing||w.missedPlans.length?'Há séries não realizadas e séries pendentes.':'Há séries pendentes.'):exerciseStatus==='done'?(hasMissing?'Há séries não realizadas.':'Todas as séries registradas foram concluídas.'):!items.length?(exerciseStatus==='pending'?'Exercício pendente.':'Exercício não realizado.'):'';
+      const hasSeries=multiple?(w.records.some(r=>weeklyRecordedSeriesCount135(r)>0)||w.pendingPlans.length>0||w.missedPlans.length>0):items.length>0;
+      const status=hasSeries?'':exerciseStatus==='not-planned'||exerciseStatus==='unknown'?weeklyExerciseStatusLabel(exerciseStatus):exerciseStatus==='pending'?'Exercício pendente.':exerciseStatus==='not-done'?'Exercício não realizado.':'';
       const average=w.average===null?'':`<span class="weekly-average">Média: <b>${metricValue(w.average)}</b></span>`;
-      return `<article class="weekly-week-card${w.current?' weekly-current':''}"><div class="weekly-week-heading"><strong>${w.current?'Semana 1 (Atual)':'Semana '+(i+1)} · ${esc(w.label)}</strong>${average}</div>${multiple?sessionDetails+pendingDetails+missedDetails:items.length?`<div class="weekly-series">${items.join('')}</div>`:''}${status?`<p class="weekly-week-status">${exerciseStatus==='partial'?weekly133PartialIcon():''}${esc(status)}</p>`:''}</article>`;
+      return `<article class="weekly-week-card${w.current?' weekly-current':''}"><div class="weekly-week-heading"><strong>${w.current?'Semana 1 (Atual)':'Semana '+(i+1)} · ${esc(w.label)}</strong>${average}</div>${multiple?sessionDetails+pendingDetails+missedDetails:items.length?`<div class="weekly-series">${items.join('')}</div>`:''}${status?`<p class="weekly-week-status">${esc(status)}</p>`:''}</article>`;
     }).join('');
   }else{
     const chartWeeks=[...weeks].reverse(); // Da semana mais antiga à mais recente, para leitura temporal do gráfico.
@@ -13139,6 +13138,53 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
 #daynav .day-item .daybtn:focus-visible{outline:2px solid #d7ff00!important;outline-offset:2px}
 @media(max-width:350px){#daynav{gap:3px!important}#daynav .day134-name .day134-clock{width:9px;height:9px;flex-basis:9px}#daynav .day134-name{gap:1px}}
 @media(prefers-reduced-motion:reduce){#daynav .day-item .daybtn{transition:none!important}#daynav .day134-today{animation:none!important}}
+</style>
+<style id="weekly-evolution-finish-136">
+/* 1.1.36 — geometria e tipografia de Minha Evolução; somente apresentação. */
+#weeklyEvolutionPage .weekly-evolution-tabs{gap:8px!important;margin:12px 0 14px!important}
+#weeklyEvolutionPage .weekly-evolution-tabs .summary-tab{box-sizing:border-box;min-height:42px;line-height:18px}
+#weeklyEvolutionPage .weekly131-exercise{margin:0 0 14px;padding:0}
+#weeklyEvolutionPage .weekly131-overview{margin:0 0 16px}
+#weeklyEvolutionPage .weekly131-overview .weekly-period-summary{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;align-items:stretch}
+#weeklyEvolutionPage .weekly131-overview .weekly-period-summary>div{box-sizing:border-box;display:grid;grid-template-rows:minmax(28px,auto) 1fr;gap:5px;align-items:start;padding:10px 8px;border-radius:12px;min-width:0}
+#weeklyEvolutionPage .weekly131-overview .weekly-period-summary small{display:block;font-size:11px;line-height:14px;overflow-wrap:anywhere}
+#weeklyEvolutionPage .weekly131-overview .weekly-period-summary strong{display:block;align-self:start;font-size:clamp(13px,3.7vw,21px);line-height:1.25;overflow-wrap:anywhere}
+@media(min-width:421px){#weeklyEvolutionPage .weekly131-overview .weekly-period-summary>div{grid-template-rows:minmax(14px,auto) 1fr}}
+#weeklyEvolutionPage .weekly131-section-heading{margin:0 0 12px;min-height:20px;align-items:baseline}
+#weeklyEvolutionPage .weekly131-section-heading h3,#weeklyEvolutionPage .weekly131-legend h3{line-height:20px}
+#weeklyEvolutionPage .weekly-week-card{box-sizing:border-box;min-width:0;padding:13px;margin:0 0 10px;border-radius:14px}
+#weeklyEvolutionPage .weekly-week-card:last-child{margin-bottom:0}
+#weeklyEvolutionPage .weekly-week-card .weekly-week-heading{display:flex;flex-direction:row;flex-wrap:nowrap;align-items:baseline;justify-content:space-between;gap:6px 10px;margin:0 0 12px;padding:0;min-width:0}
+#weeklyEvolutionPage .weekly-week-heading>strong{display:block;flex:1 1 auto;min-width:0;margin:0;padding:0;font-size:13px;line-height:18px;overflow-wrap:anywhere}
+#weeklyEvolutionPage .weekly-week-heading>.weekly-average{display:block;flex:0 1 auto;min-width:0;max-width:48%;margin:0;padding:0;font-size:13px;line-height:18px;text-align:right;white-space:normal;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#weeklyEvolutionPage .weekly-week-heading>.weekly-average b{font-size:inherit;line-height:inherit;vertical-align:baseline}
+#weeklyEvolutionPage .weekly-series{grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:1fr;gap:7px!important;align-items:stretch!important;margin:0;padding:0}
+#weeklyEvolutionPage .weekly-series>.weekly-series-item{box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:5px;min-width:0;min-height:36px;padding:7px 5px;margin:0;line-height:18px;border-radius:8px;text-align:center}
+#weeklyEvolutionPage .weekly-series .weekly-series-label,#weeklyEvolutionPage .weekly-series .weekly-series-value{display:block;margin:0;padding:0;border:0;background:none;font-size:12px;line-height:18px;transform:none;align-self:center}
+#weeklyEvolutionPage .weekly-series .weekly-series-label{flex:0 0 auto;white-space:nowrap}
+#weeklyEvolutionPage .weekly-series .weekly-series-value{min-width:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#weeklyEvolutionPage .weekly-series .weekly-series-status{display:block;align-self:center;width:18px;height:18px;flex:0 0 18px;margin:0;padding:0;transform:none}
+#weeklyEvolutionPage .weekly-session-detail+.weekly-session-detail{margin-top:12px;padding-top:12px}
+#weeklyEvolutionPage .weekly-session-title{font-size:11px;line-height:15px;margin:0 0 7px}
+#weeklyEvolutionPage .weekly-week-card .weekly-week-status{margin:0;padding:0;font-size:12px;line-height:18px;overflow-wrap:anywhere}
+#weeklyEvolutionPage .weekly131-chart{box-sizing:border-box;padding:13px 10px;border-radius:14px;min-width:0}
+#weeklyEvolutionPage .weekly131-chart-note{line-height:16px}
+#weeklyEvolutionPage .weekly131-legend{padding:13px;margin-top:10px;border-radius:14px;min-width:0}
+#weeklyEvolutionPage .weekly131-legend-row{padding:9px 0;min-width:0}
+#weeklyEvolutionPage .weekly131-legend-row strong,#weeklyEvolutionPage .weekly131-legend-row small{line-height:16px}
+#weeklyEvolutionPage .weekly132-key{gap:8px 10px}
+#weeklyEvolutionPage .evolution-info{margin:16px 0 0}
+#weeklyEvolutionPage .evolution-info summary{min-height:44px;line-height:18px;padding:4px 0}
+#weeklyEvolutionPage .evolution-info .summary-page-footnote{line-height:18px;margin-bottom:10px}
+@media(max-width:360px){
+  #weeklyEvolutionPage .weekly131-overview .weekly-period-summary>div{padding:9px 6px}
+  #weeklyEvolutionPage .weekly131-overview .weekly-period-summary small{font-size:10px}
+  #weeklyEvolutionPage .weekly-week-card,#weeklyEvolutionPage .weekly131-legend{padding:10px}
+  #weeklyEvolutionPage .weekly-week-card .weekly-week-heading{gap:6px}
+  #weeklyEvolutionPage .weekly-week-heading>strong,#weeklyEvolutionPage .weekly-week-heading>.weekly-average{font-size:12px;line-height:17px}
+  #weeklyEvolutionPage .weekly-series>.weekly-series-item{gap:4px;padding:7px 4px}
+  #weeklyEvolutionPage .weekly-series .weekly-series-label,#weeklyEvolutionPage .weekly-series .weekly-series-value{font-size:11px}
+}
 </style>
 </body>
 </html>
