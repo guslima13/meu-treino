@@ -1,0 +1,47 @@
+// Regression suite: disposable browser data; never point at the published app.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const http = require('node:http');
+const path = require('node:path');
+const {chromium} = require('playwright');
+const root = process.cwd();
+const html=fs.readFileSync('index.html','utf8');
+for(const m of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi))new Function(m[1]);
+new Function(fs.readFileSync('service-worker.js','utf8'));
+const server=http.createServer((req,res)=>{
+ const pathname=new URL(req.url,'http://localhost').pathname;
+ const file=path.resolve(root,'.'+(pathname==='/'?'/index.html':pathname));
+ if(!file.startsWith(root+path.sep)){res.writeHead(403).end();return;}
+ const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.json':'application/json','.svg':'image/svg+xml','.png':'image/png'};
+ try{res.writeHead(200,{'Content-Type':mime[path.extname(file)]||'application/octet-stream'});res.end(fs.readFileSync(file));}catch{res.writeHead(404).end();}
+});
+(async()=>{
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ const url='http://127.0.0.1:'+server.address().port+'/';
+ const browser=await chromium.launch({headless:true});
+ const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+ let failed=0,passed=0;
+ async function check(name,fn){try{await fn();console.log('PASS '+name);passed++;}catch(e){console.error('FAIL '+name+' '+e.stack);failed++;}}
+ try{
+  const p=await context.newPage(),errors=[];p.on('pageerror',e=>errors.push(String(e)));
+  await p.goto(url);
+  await check('inicialização real sem exceções',async()=>{await p.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});assert.deepEqual(errors,[]);assert.equal(await p.evaluate(()=>typeof state),'object');});
+  await check('calendário e data impossível',async()=>assert.equal(await p.evaluate(()=>auditWeekKey138('2026-11-29')&&!auditWeekKey138('2026-11-30')&&!auditWeekKey138('2026-02-30')&&!auditWeekKey138('2026-99-99')),true));
+  await check('sessões duplicadas iguais e distintas',async()=>assert.equal(await p.evaluate(()=>{const a={id:'1',week:'2026-11-29',exercises:[]};const x={completedWorkouts:[a,{exercises:[],week:a.week,id:a.id},{...a,id:'2'}]};auditDeduplicate138(x);return x.completedWorkouts.length;}),2));
+  await check('sessões conflitantes rejeitadas',async()=>assert.equal(await p.evaluate(()=>{try{auditDeduplicate138({completedWorkouts:[{id:'1',a:1},{id:'1',a:2}]});return false;}catch{return true;}}),true));
+  await check('carga, tempo, Corpo e médias',async()=>assert.equal(await p.evaluate(()=>validUnitValue123('0','kg')&&validUnitValue123('12,5','kg')&&!validUnitValue123('-10','kg')&&!validUnitValue123('1:99','time')&&validUnitValue123('Corpo','mixed')&&weeklyMean120([{aerobic:false,loads:['Corpo','10','20'],done:[true,true,true]}],false)===15),true));
+  await check('vínculos inválidos e alias circular',async()=>assert.equal(await p.evaluate(()=>{const x=structuredClone(state);x.futureAdjustments=[{id:'a',ficha:9999,exerciseId:'missing',day:null,text:'teste',done:false}];x.exerciseIdentity.aliases={A:'B',B:'A'};x.weeklyChecks[weekKey()]={Segunda_999:[true]};const a=auditIntegrity138(x);return a.some(v=>v.includes('Ajuste sem vínculo'))&&a.some(v=>v.includes('Marcação sem exercício'))&&a.some(v=>v.includes('Identidade circular'));}),true));
+  await check('semana atual protegida',async()=>assert.equal(await p.evaluate(()=>weeklyDateKey(weeklyPeriods()[0])===weekKey()),true));
+  await check('segunda aba não grava, recupera após fechamento',async()=>{
+    const snapshot=()=>p.evaluate(()=>Object.fromEntries(Object.keys(localStorage).map(k=>[k,localStorage.getItem(k)])));
+    const before=await snapshot();const q=await context.newPage();await q.goto(url);
+    await q.locator('#mtSessionRetry').waitFor({state:'visible'});
+    assert.match(await q.locator('#mtSessionMessage').innerText(),/já está aberto/);
+    assert.equal(await q.evaluate(()=>typeof state),'undefined');
+    assert.deepEqual(await snapshot(),before);
+    await p.close();await q.locator('#mtSessionRetry').click();await q.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
+    assert.equal(await q.evaluate(()=>typeof state),'object');await q.close();
+  });
+ }finally{await browser.close();server.close();}
+ console.log(JSON.stringify({passed,failed}));if(failed)process.exitCode=1;
+})().catch(e=>{console.error(e);server.close();process.exitCode=1;});
