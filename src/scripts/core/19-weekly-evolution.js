@@ -45,6 +45,13 @@ function weeklyMetricTone(value){
   return Number.isFinite(value)&&rounded>0?'positive':Number.isFinite(value)&&rounded<0?'negative':'neutral';
 }
 function weeklyZeroLabel(value,aerobic){return '+'+value.toLocaleString('pt-BR',{maximumFractionDigits:2})+(aerobic?' min':' kg');}
+// Indicadores exclusivos de Minha Evolução: ícones decorativos, valores e semântica originais.
+function weeklyPeriodSummary139(metrics,aerobic){
+ const tone=metrics.fromZero!==null?'positive':weeklyMetricTone(metrics.evolution);
+ const metricValue=v=>v===null?'—':esc(weeklyFmtAvg(v,aerobic));
+ const icon=kind=>`<svg class="weekly139-metric-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${kind==='trend'?'<path d="m3 18 6-6 4 4 8-10M15 6h6v6"/>':'<rect x="3" y="14" width="4" height="7" rx="1"/><rect x="10" y="9" width="4" height="12" rx="1"/><rect x="17" y="3" width="4" height="18" rx="1"/>'}</svg>`;
+ return `<div class="weekly131-overview"><div class="weekly-period-summary"><div>${icon('bars')}<small>Primeira média válida</small><strong>${metricValue(metrics.first)}</strong></div><div>${icon('bars')}<small>Última média válida</small><strong>${metricValue(metrics.last)}</strong></div><div>${icon('trend')}<small>Evolução no período</small><strong class="${tone}${metrics.fromZero===null&&metrics.evolution===null?' weekly137-insufficient':''}">${esc(metrics.fromZero!==null?weeklyZeroLabel(metrics.fromZero,aerobic):weeklyPercentLabel(metrics.evolution))}</strong></div></div></div>`;
+}
 function weeklyRankingMetrics138(group,periods,sort){
  const weeks=periods.map(d=>weeklyRecords(group,d));
  return weeklyPeriodMetrics(sort==='gain'||sort==='loss'?weeks.map(w=>weeklyRecordsForUnit123(w,isAerobicExercise(group))):weeks);
@@ -386,9 +393,8 @@ function renderWeeklyEvolution(mode='all'){
   document.getElementById('weeklyNumbersTab').classList.toggle('active',weeklyView==='numbers');
   document.getElementById('weeklyChartTab').classList.toggle('active',weeklyView==='chart');
   const metrics=weeklyPeriodMetrics(weeks);
-  const tone=metrics.fromZero!==null?'positive':weeklyMetricTone(metrics.evolution);
   const metricValue=v=>v===null?'—':esc(weeklyFmtAvg(v,aerobic));
-   const periodSummary=`<div class="weekly131-overview"><div class="weekly-period-summary"><div><small>Primeira média válida</small><strong>${metricValue(metrics.first)}</strong></div><div><small>Última média válida</small><strong>${metricValue(metrics.last)}</strong></div><div><small>Evolução no período</small><strong class="${tone}${metrics.fromZero===null&&metrics.evolution===null?' weekly137-insufficient':''}">${esc(metrics.fromZero!==null?weeklyZeroLabel(metrics.fromZero,aerobic):weeklyPercentLabel(metrics.evolution))}</strong></div></div></div>`;
+   const periodSummary=weeklyPeriodSummary139(metrics,aerobic);
   if(weeklyView==='numbers'){
     return periodSummary+'<div class="weekly131-section-heading"><h3>Histórico semanal</h3></div>'+weeks.map((w,i)=>{
       const pending=w.pendingPlans.length>0;const missing=pending?'Pendente':'Não realizada';

@@ -40,3 +40,9 @@ A extração inicial é organizacional, não modularização semântica. Regras 
 ### Correção da medição
 - 47215611546: quatro suítes tradicionais aprovadas; inventário de 87 fontes, 546 nomes de funções e 2.973 ocorrências de !important. Falhou somente a ferramenta nova: usava text/ranges, formato da cobertura CSS, em vez de source/functions/ranges de JavaScript no Playwright. Não é evidência de defeito funcional do aplicativo.
 - Adaptado o coletor ao formato V8 documentado em https://playwright.dev/docs/api/class-coverage, incluindo intervalos não executados aninhados e teste sintético de cálculo. A correspondência de fonte continua exata; não foi relaxado o critério de captura do núcleo. Nova validação pendente.
+
+## Etapa 6 — ajustes pontuais autorizados
+- 47224518381: cinco suítes aprovadas; 42/42 fontes JS identificadas e 28,46% das unidades de código exercitadas nos cenários representativos de cobertura (não equivale à cobertura integral de testes).
+- Issue #11: retirada da exibição de Repetições em Ajustes Futuros, preservando dados legados e duração. Teste cobre a apresentação e não mutação dos objetos.
+- Minha Evolução: três indicadores centralizados, ícones decorativos de 21 px, altura mínima comum de 108 px e crescimento se necessário. Somente estes indicadores; métricas e cores de status preservadas. Teste de geometria em seis larguras com cinco cenários. Aprovação visual final ainda necessária.
+- Alterações na candidata; versão/cache final serão ajustados na etapa de homologação, antes de publicar.
