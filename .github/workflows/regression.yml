@@ -11,6 +11,23 @@ jobs:
   regression:
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suite: integridade
+            browsers: chromium
+            command: node tests/audit-138.cjs
+          - suite: visual
+            browsers: chromium
+            command: node tests/cards-129.cjs
+          - suite: navegadores
+            browsers: firefox webkit
+            command: node tests/browser-138.cjs
+          - suite: acessibilidade
+            browsers: chromium
+            command: node tests/accessibility-138.cjs
+    name: ${{ matrix.suite }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -18,9 +35,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install --no-save --no-package-lock playwright
-      - run: npx playwright install --with-deps chromium firefox webkit
-      - run: node tests/audit-138.cjs
-      - run: node tests/cards-129.cjs
-
-      - run: node tests/browser-138.cjs
+      - run: npm install --no-save --no-package-lock playwright axe-core
+      - run: npx playwright install --with-deps ${{ matrix.browsers }}
+      - run: ${{ matrix.command }}
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.suite == 'acessibilidade'
+        with:
+          name: relatorio-acessibilidade
+          path: accessibility-report.json

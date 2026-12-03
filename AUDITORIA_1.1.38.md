@@ -43,3 +43,6 @@ Base: main 1.1.37, cc2dfed72c01c4b6a97be413d5b40d251b8b1625. Não publicar sem v
 
 ## Rodada seguinte
 - 47188869361: 28/28 e regressão visual aprovada. Foram adicionados quatro casos para retorno/reinício/cancelamento, arquivamento/reativação/exclusão, edição e recuperação de semanas; também uma verificação independente em Firefox e WebKit. Ainda não há evidência de aprovação dessa nova rodada. WebKit automatizado não equivale ao Safari instalado em iPhone. A homologação de PWA em aparelho físico permanece pendente.
+
+## Rodada consolidada
+- 40 cenários funcionais e de integridade, mais regressão visual, Firefox/WebKit e análise axe-core de sete telas em três resoluções. A matriz executa quatro suítes em paralelo com fail-fast desativado. Falhas graves/críticas detectadas pela análise acessível bloqueiam a publicação; o relatório registra também demais violações e verificações inconclusivas. Não constitui certificação WCAG nem substitui avaliação humana, leitor de tela ou aparelho físico. Resultados pendentes.

@@ -269,6 +269,67 @@ const server=http.createServer((req,res)=>{
   await check('planejamento: recupera semanas sem acesso somente com ficha e ciclo contínuos',async()=>{
     assert.deepEqual(await p.evaluate(()=>{const meta={id:1,planningCycle:1,periods:[{start:'01/11/2026',end:null}]};const item={trainingId:1,planningCycle:1,id:'gap',name:'Teste',muscle:'Peitoral',equipment:'Barra',execution:'Bilateral',grip:'Pronada',day:'Segunda',version:'v',sets:2,measureUnit123:'kg',finalized:false};const x={weeklyPlans:{'2026-11-01':[item]},completedWorkouts:[]};const ok=recoverWeeklyPlanGaps122(x,'2026-11-29',meta,[item]);const y={weeklyPlans:{'2026-11-01':[item]},completedWorkouts:[]};const blocked=recoverWeeklyPlanGaps122(y,'2026-11-29',{...meta,planningCycle:2},[item]);return [ok,Object.keys(x.weeklyPlans).sort(),blocked,Object.keys(y.weeklyPlans)];}),[true,['2026-11-01','2026-11-08','2026-11-15','2026-11-22'],false,['2026-11-01']]);
   });
+  await check('calendário: domingo, virada do mês e do ano mantêm referência semanal',async()=>{
+    assert.deepEqual(await p.evaluate(()=>[new Date(2026,11,26,12),new Date(2026,11,27,12),new Date(2027,0,1,12),new Date(2027,0,3,12),new Date(2028,1,29,12)].map(d=>rawWeek110(+d))),['2026-12-20','2026-12-27','2026-12-27','2027-01-03','2028-02-27']);
+  });
+  await check('treino: fechamento automático impede novas marcações',async()=>{
+    const c=await browser.newContext({timezoneId:'UTC'});try{
+      const a=await c.newPage();await a.clock.setFixedTime(new Date('2026-12-03T23:58:30Z'));await a.goto(url);await a.locator('#mtSessionGate').waitFor({state:'hidden'});
+      assert.equal(await seed138(a),true);await a.evaluate(()=>{startWorkout();toggleSet(0,0,true);});
+      await a.clock.setFixedTime(new Date('2026-12-03T23:59:10Z'));await a.evaluate(()=>toggleSet(0,1,true));
+      assert.equal(await a.evaluate(()=>state.sessions.Segunda.status),'finished');
+      assert.deepEqual(await a.evaluate(()=>state.completedWorkouts.at(-1).exercises[0].completedSets),[true,false]);
+      assert.equal(await a.evaluate(()=>state.sessions.Segunda.returnExpiresAt),null);
+    }finally{await c.close();}
+  });
+  await check('treino: segunda sessão simultânea em outro dia não inicia',async()=>{
+    const c=await browser.newContext();try{
+      const a=await c.newPage();await a.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));await a.goto(url);await a.locator('#mtSessionGate').waitFor({state:'hidden'});
+      assert.equal(await seed138(a),true);
+      await a.evaluate(()=>{state.workouts['Terça']=[state.workouts.Segunda.pop()];save();startWorkout();toggleSet(0,0,true);day='Terça';startWorkout();});
+      assert.equal(await a.evaluate(()=>state.sessions.Segunda.status),'active');
+      assert.equal(await a.evaluate(()=>state.sessions['Terça'].status),'idle');
+      assert.equal(await a.evaluate(()=>checksFor('Terça',0).some(Boolean)),false);
+    }finally{await c.close();}
+  });
+  await check('ficha: mover exercício não transfere marcações entre dias',async()=>{
+    const c=await browser.newContext();try{
+      const a=await c.newPage();await a.goto(url);await a.locator('#mtSessionGate').waitFor({state:'hidden'});
+      assert.equal(await seed138(a),true);
+      await a.evaluate(()=>{state.weeklyChecks[weekKey()]={Segunda_0:[true,false],Segunda_1:[false,true]};save();beginWorkoutEditing();openMoveDayDialog(0);moveExerciseToDay('Terça');});
+      assert.deepEqual(await a.evaluate(()=>state.workouts['Terça'].map(e=>e.id)),['audit-a']);
+      assert.deepEqual(await a.evaluate(()=>checksFor('Segunda',0)),[false,true]);
+      assert.equal(await a.evaluate(()=>checksFor('Terça',0).some(Boolean)),false);
+      assert.equal(await a.evaluate(()=>state.futureAdjustments[0].exerciseId),'audit-a');
+    }finally{await c.close();}
+  });
+  await check('histórico: alteração de unidade não converte registros históricos',async()=>{
+    assert.deepEqual(await p.evaluate(()=>{const x=structuredClone(state),e={id:'unit',name:'Teste',muscle:'Peitoral',sets:2,loads:['0','12,5']};x.exerciseCatalog=[structuredClone(e)];x.workouts=Object.fromEntries(days.map(d=>[d,[]]));x.workouts.Segunda=[e];setCategoryUnit123(x,'Peitoral','kg');x.completedWorkouts=[{exercises:[{exerciseId:'unit',exerciseName:'Teste',muscle:'Peitoral',loads:['0','12,5'],completedSets:[true,true]}]}];changeMuscleUnit123(x,'Peitoral','time');return [exerciseUnit123(e,x),e.loads,x.completedWorkouts[0].exercises[0].measureUnit123,x.completedWorkouts[0].exercises[0].loads];}),['time',['',''],'kg',['0','12,5']]);
+  });
+  await check('evolução: retirar exercício não apaga histórico e religar recupera identidade',async()=>{
+    const c=await browser.newContext();try{
+      const a=await c.newPage();await a.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));await a.goto(url);await a.locator('#mtSessionGate').waitFor({state:'hidden'});
+      assert.equal(await seed138(a),true);
+      await a.evaluate(()=>{startWorkout();toggleSet(0,0,true);finishWorkout({automatic:true});});
+      const prior=await a.evaluate(()=>structuredClone(state.completedWorkouts));
+      await a.evaluate(()=>{state.workouts.Segunda.shift();save();});
+      assert.deepEqual(await a.evaluate(()=>weeklyGroups().map(g=>g.group.name)),['Supino B']);
+      assert.deepEqual(await a.evaluate(()=>state.completedWorkouts),prior);
+      await a.evaluate(()=>{state.workouts.Segunda.unshift(structuredClone(state.exerciseCatalog.find(e=>e.id==='audit-a')));save();});
+      assert.equal(await a.evaluate(()=>{const g=weeklyGroups().find(g=>g.group.name==='Supino A');return weeklyRecords(g.group,weeklyPeriods()[0]).records.length;}),1);
+    }finally{await c.close();}
+  });
+  await check('catálogo: identidade de exercício retirado é reutilizada sem colisão',async()=>{
+    assert.equal(await p.evaluate(()=>{const e={name:'Teste de identidade',muscle:'Peitoral',equipment:'Barra',execution:'Bilateral',grip:'Pronada'};const x={exerciseIdentity:{retired:{[exerciseVariationSignature(e)]:'identidade-anterior'},aliases:{}},exerciseCatalog:[]};const id=identityForNew(e,x);return id==='identidade-anterior'&&!Object.hasOwn(x.exerciseIdentity.retired,exerciseVariationSignature(e));}),true);
+  });
+  await check('relógio: alteração retroativa mantém semana protegida e bloqueia operação',async()=>{
+    const c=await browser.newContext({timezoneId:'UTC'});try{
+      const a=await c.newPage();await a.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));await a.goto(url);await a.locator('#mtSessionGate').waitFor({state:'hidden'});assert.equal(await seed138(a),true);
+      const before=await a.evaluate(()=>weekKey());await a.clock.setFixedTime(new Date('2026-11-25T15:00:00Z'));
+      assert.equal(await a.evaluate(()=>clockUnsafe110()),true);assert.equal(await a.evaluate(()=>weekKey()),before);
+      await a.evaluate(()=>startWorkout());assert.notEqual(await a.evaluate(()=>state.sessions.Segunda?.status),'active');
+    }finally{await c.close();}
+  });
   await check('atualização v47 para v48 preserva dados e recusa outra aba',async()=>{
     const c=await browser.newContext();try{
       legacyFiles=Object.fromEntries(['index.html','service-worker.js'].map(f=>[f,execFileSync('git',['show',base+':'+f],{maxBuffer:4*1024*1024})]));
