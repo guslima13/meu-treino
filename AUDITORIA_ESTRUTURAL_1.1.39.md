@@ -60,3 +60,8 @@ A extração inicial é organizacional, não modularização semântica. Regras 
 - Limpeza de cache restrita a nomes históricos conhecidos e recursos do escopo; não remove caches de outros aplicativos. A ativação continua condicionada à política existente; nenhuma mudança nos dados locais ou em regras de treino.
 - Testes de atualização direta v47/v48 para v49 e da URL antiga sw.js, com verificação de dados, exclusividade, offline e cache alheio. O cenário sw.js combina a implementação histórica do worker e a versão 1.1.38 do app configurada para essa URL; não representa todas as versões antigas reais. Validação pendente.
 - Nenhuma publicação até nova autorização. Proteção administrativa da main e validação em aparelho físico permanecem pendentes.
+
+## Etapas 9 e 10 — isolamento e redução conservadora do CSS
+- Execuções 47228986924 e 47229922383: cinco suítes aprovadas em cada; migração v47/v48 e URL legada para v49, inclusive subdiretório e caches mistos.
+- Retiradas 13 declarações idênticas de Minha Evolução no bloco 43, mantendo as mesmas declarações no bloco 44 posterior, incondicional, com mesmos seletores e prioridades. Nenhuma mudança de regras de negócio, dados, ícones, dimensões ou paleta pretendida. Mantidas regras responsivas e fallbacks. Teste verifica a transformação exata; regressão visual e de navegadores pendente.
+- Nenhuma publicação. Proteção administrativa da main, análise de dependências e homologação física permanecem pendentes.
