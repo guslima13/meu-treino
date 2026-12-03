@@ -124,6 +124,38 @@ const server=http.createServer((req,res)=>{
       assert.equal(await a.evaluate(()=>localStorage.getItem('smartWorkoutData')),before);
     }finally{await c.close();}
   });
+  await check('rascunho: digitação grava apenas registro leve e recupera última letra após fechamento',async()=>{
+    const c=await browser.newContext();try{
+      const a=await c.newPage();await a.goto(url);await a.locator('#mtSessionGate').waitFor({state:'hidden'});
+      await a.evaluate(()=>{if(!futureCommit(()=>{}))throw Error('Base indisponível');openFuturePage();futureOpenEditor({ficha:state.trainingLibrary.current.id,exerciseId:null,day:'Segunda'});});
+      const before=await a.evaluate(()=>({base:localStorage.getItem('smartWorkoutData'),recovery:localStorage.getItem('smartWorkoutRecoveryV2')}));
+      await a.locator('#futureEditorText').fill('Primeiro texto');await a.locator('#futureEditorText').fill('Último texto completo');
+      const after=await a.evaluate(()=>({base:localStorage.getItem('smartWorkoutData'),recovery:localStorage.getItem('smartWorkoutRecoveryV2'),draft:JSON.parse(localStorage.getItem('smartWorkoutFutureDraftV1')),error:document.getElementById('futureEditorError').textContent}));
+      assert.equal(after.base,before.base);assert.equal(after.recovery,before.recovery);assert.equal(after.draft.draft.text,'Último texto completo');assert.equal(after.error,'');
+      await a.close();const b=await c.newPage();await b.goto(url);await b.locator('#mtSessionGate').waitFor({state:'hidden'});await b.evaluate(()=>openFuturePage());
+      assert.equal(await b.locator('#futureEditorText').inputValue(),'Último texto completo');
+      await b.evaluate(()=>futureCloseEditor());await b.locator('#ruleConfirmation').getByRole('button',{name:'Confirmar',exact:true}).click();
+      assert.equal(await b.evaluate(()=>state.futureDraft),undefined);
+      await b.reload();await b.locator('#mtSessionGate').waitFor({state:'hidden'});assert.equal(await b.evaluate(()=>state.futureDraft),undefined);
+    }finally{await c.close();}
+  });
+  await check('rascunho: falha de quota preserva texto anterior e base',async()=>{
+    const c=await browser.newContext();try{
+      const a=await c.newPage();await a.goto(url);await a.locator('#mtSessionGate').waitFor({state:'hidden'});
+      assert.equal(await a.evaluate(()=>{if(!futureCommit(()=>{}))return false;const d={ficha:state.trainingLibrary.current.id,exerciseId:null,day:'Segunda',id:null,text:'Anterior'};if(!auditDraftWrite138(d))return false;const before=localStorage.getItem('smartWorkoutData'),draft=localStorage.getItem('smartWorkoutFutureDraftV1'),set=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k==='smartWorkoutFutureDraftV1')throw new DOMException('Quota simulada','QuotaExceededError');return set.call(this,k,v);};try{return !auditDraftWrite138({...d,text:'Novo'})&&state.futureDraft.text==='Anterior'&&localStorage.getItem('smartWorkoutData')===before&&localStorage.getItem('smartWorkoutFutureDraftV1')===draft;}finally{Storage.prototype.setItem=set;}}),true);
+    }finally{await c.close();}
+  });
+  await check('rascunho: importação invalida registro antigo mesmo se permanecer no armazenamento',async()=>{
+    const c=await browser.newContext();try{
+      const a=await c.newPage();await a.goto(url);await a.locator('#mtSessionGate').waitFor({state:'hidden'});
+      const data=await a.evaluate(()=>{if(!futureCommit(()=>{}))throw Error('Base indisponível');const x=structuredClone(state);delete x.futureDraft;const d={ficha:state.trainingLibrary.current.id,exerciseId:null,day:'Segunda',id:null,text:'Rascunho antigo'};if(!auditDraftWrite138(d))throw Error('Rascunho não protegido');return {backup:JSON.stringify(x),sidecar:localStorage.getItem('smartWorkoutFutureDraftV1')};});
+      await a.locator('#importFile').setInputFiles({name:'outro-backup.json',mimeType:'application/json',buffer:Buffer.from(data.backup)});
+      await a.locator('#importBackupConfirm').waitFor({state:'visible'});await a.locator('#confirmImportBackupBtn').click();await a.locator('#importBackupConfirm').waitFor({state:'hidden'});
+      assert.equal(await a.evaluate(()=>state.futureDraft),undefined);
+      await a.evaluate(raw=>localStorage.setItem('smartWorkoutFutureDraftV1',raw),data.sidecar);await a.reload();await a.locator('#mtSessionGate').waitFor({state:'hidden'});
+      assert.equal(await a.evaluate(()=>state.futureDraft),undefined);
+    }finally{await c.close();}
+  });
   await check('atualização v47 para v48 preserva dados e recusa outra aba',async()=>{
     const c=await browser.newContext();try{
       legacyFiles=Object.fromEntries(['index.html','service-worker.js'].map(f=>[f,execFileSync('git',['show',base+':'+f],{maxBuffer:4*1024*1024})]));
