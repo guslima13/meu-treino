@@ -79,6 +79,19 @@ const server=http.createServer((req,res)=>{
       assert.equal(JSON.parse(original).futureAdjustments[0].text,'Antes da importação');
     }finally{await c.close();}
   });
+  await check('diálogo: foco inicial, Tab circular e retorno ao acionador',async()=>{
+    const c=await browser.newContext();try{
+      const a=await c.newPage();await a.goto(url);await a.locator('#mtSessionGate').waitFor({state:'hidden'});
+      await a.evaluate(()=>{document.getElementById('headerMenuTrigger').focus();ruleConfirm('Teste acessível','Teste com dados descartáveis',()=>{});});
+      const dialog=a.locator('#ruleConfirmation');await dialog.waitFor({state:'visible'});
+      assert.equal(await a.evaluate(()=>document.activeElement.textContent),'Voltar');
+      assert.equal(await dialog.locator('[role=dialog]').getAttribute('aria-labelledby'),'ruleConfirmation-heading');
+      await a.keyboard.press('Shift+Tab');assert.equal(await a.evaluate(()=>document.activeElement.textContent),'Confirmar');
+      await a.keyboard.press('Tab');assert.equal(await a.evaluate(()=>document.activeElement.textContent),'Voltar');
+      await a.keyboard.press('Enter');await dialog.waitFor({state:'detached'});
+      assert.equal(await a.evaluate(()=>document.activeElement.id),'headerMenuTrigger');
+    }finally{await c.close();}
+  });
   await check('layout móvel sem rolagem horizontal na tela inicial',async()=>{
     const c=await browser.newContext({viewport:{width:320,height:640},isMobile:true,hasTouch:true});try{const a=await c.newPage();await a.goto(url);await a.locator('#mtSessionGate').waitFor({state:'hidden'});assert.equal(await a.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1),true);}finally{await c.close();}
   });
