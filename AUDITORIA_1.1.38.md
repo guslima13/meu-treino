@@ -30,3 +30,13 @@ Base: main 1.1.37, cc2dfed72c01c4b6a97be413d5b40d251b8b1625. Não publicar sem v
 - Verificar comportamento em outros navegadores e em PWA instalada; viewport móvel em Chromium não substitui testes físicos.
 - Otimização de rascunho além da eliminação de gravações idênticas, revisão CSS e acessibilidade ainda não concluídas.
 - Não declarar conclusão dos 20 pontos antes de verificar cada cenário; manter main e publicação intactos até aprovação dos testes.
+
+## Rodadas integradas
+- 47184562441 (tentativa 2): 23/23, inclusive armazenamento leve de rascunho e recuperação.
+- 47187843690: 23/23 e regressão visual histórica de cards, 20 janelas em quatro viewports, movimento normal/reduzido.
+- CSS: 59 para 45 blocos de estilo mediante união de blocos anônimos adjacentes e remoção de declaração redundante. A ordem da cascata e os IDs de estilos permanecem preservados. Não equivale à eliminação de todos os conflitos da cascata.
+- Acessibilidade: foco visível, identificação de campos inválidos, descrição do editor de ajustes, ciclo e retorno de foco.
+- O workflow de publicação da candidata exige sucesso do workflow reutilizável de regressão antes de preparar e publicar artefatos. A branch oficial não foi modificada. A proteção de branch no GitHub é uma camada adicional, não confirmada por este teste.
+- Nova bateria inclui cancelamento de construção, histórico de exercício não executado, estados de planejamento, contraste da paleta principal e acessibilidade do editor. Resultados ainda pendentes para o commit que os inclui.
+- Diretriz visual: destaque #d7ff00, concluído #45d68b, não realizado #cf7474, parcial #eac54c, neutro #a0aaa3, superfície #252b28. Preservar geometria e comportamento aprovados. Alterações específicas de foco e contraste devem ter evidência.
+- Pendências: ampliar testes de retomada/reinício de treino, reativação de ficha e troca de semanas; revisar contraste e alvos de toque em todas as telas, testar outros motores e PWA em aparelho físico. Não liberar antes das verificações necessárias.

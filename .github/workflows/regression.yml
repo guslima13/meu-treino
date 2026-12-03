@@ -1,5 +1,6 @@
 name: Regressão Meu Treino
 on:
+  workflow_call:
   push:
     branches: ['audit/**']
   pull_request:

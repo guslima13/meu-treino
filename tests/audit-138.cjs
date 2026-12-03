@@ -156,6 +156,61 @@ const server=http.createServer((req,res)=>{
       assert.equal(await a.evaluate(()=>state.futureDraft),undefined);
     }finally{await c.close();}
   });
+  // Casos de negócio usam perfis descartáveis, sem acesso a dados reais.
+  const seed138=async a=>a.evaluate(()=>{
+    day='Segunda';
+    return futureCommit(x=>{const e=(id,name)=>({id,name,muscle:'Peitoral',equipment:'Barra',execution:'Bilateral',grip:'Pronada',note:'',sets:2,loads:['20','25']});const first=e('audit-a','Supino A'),second=e('audit-b','Supino B');x.exerciseCatalog=[first,second];x.workouts=Object.fromEntries(days.map(d=>[d,[]]));x.workouts.Segunda=[structuredClone(first),structuredClone(second)];x.selectedDay=day;delete x.emptyNewLibrary;x.futureAdjustments=[{id:'audit-note',ficha:x.trainingLibrary.current.id,exerciseId:'audit-a',day:null,text:'Preservar ajuste',done:false}];});
+  });
+  await check('ficha: cancelar construção restaura exercícios, planejamento e ajustes',async()=>{
+    const c=await browser.newContext();try{
+      const a=await c.newPage();await a.goto(url);await a.locator('#mtSessionGate').waitFor({state:'hidden'});
+      assert.equal(await seed138(a),true);
+      const original=await a.evaluate(()=>{recordWeeklyPlan(state);save();return {id:state.trainingLibrary.current.id,workouts:structuredClone(state.workouts),notes:structuredClone(state.futureAdjustments)};});
+      await a.evaluate(()=>{requestLibrary('new');confirmLibraryAction();});
+      assert.equal(await a.evaluate(()=>state.buildMode),true);
+      assert.equal(await a.evaluate(()=>consultationWorkouts120().Segunda.length),2);
+      await a.evaluate(()=>cancelBuild());
+      const restored=await a.evaluate(()=>({id:state.trainingLibrary.current.id,workouts:state.workouts,notes:state.futureAdjustments}));
+      assert.deepEqual(restored,original);
+    }finally{await c.close();}
+  });
+  await check('treino: exercício inteiramente não realizado permanece no histórico sem cargas',async()=>{
+    const c=await browser.newContext();try{
+      const a=await c.newPage();await a.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));await a.goto(url);await a.locator('#mtSessionGate').waitFor({state:'hidden'});
+      assert.equal(await seed138(a),true);
+      await a.evaluate(()=>{startWorkout();});
+      assert.equal(await a.evaluate(()=>state.sessions.Segunda.status),'active');
+      const result=await a.evaluate(()=>{state.weeklyChecks[weekKey()]||={};state.weeklyChecks[weekKey()].Segunda_0=[true,false];state.weeklyChecks[weekKey()].Segunda_1=[false,false];if(!save())throw Error('Gravação falhou');finishWorkout();const w=state.completedWorkouts.at(-1);return {status:state.sessions.Segunda.status,records:w.exercises.map(e=>({id:e.exerciseId,done:e.completedSets,loads:e.loads,average:e.average})),cycle:w.planningCycle};});
+      assert.equal(result.status,'finished');assert.equal(result.records.length,2);assert.deepEqual(result.records[0].done,[true,false]);assert.deepEqual(result.records[1].done,[false,false]);assert.deepEqual(result.records[1].loads,['','']);assert.equal(result.records[1].average,null);assert.ok(Number.isInteger(result.cycle));
+    }finally{await c.close();}
+  });
+  await check('evolução: diferencia pendente, não realizado, parcial e sem planejamento',async()=>{
+    const c=await browser.newContext();try{
+      const a=await c.newPage();await a.goto(url);await a.locator('#mtSessionGate').waitFor({state:'hidden'});
+      assert.deepEqual(await a.evaluate(()=>{const p={sets:2},base={records:[],planned:[],pendingPlans:[],missedPlans:[],known:true};return [weeklyExerciseStatus({...base,planned:[p],pendingPlans:[p]}),weeklyExerciseStatus({...base,planned:[p],missedPlans:[p]}),weeklyExerciseStatus({...base,planned:[p],records:[{done:[true,false],loads:['20',''],plannedSets:2}]}),weeklyExerciseStatus(base),weeklyExerciseStatus({...base,known:false})];}),['pending','not-done','partial','not-planned','unknown']);
+    }finally{await c.close();}
+  });
+  await check('acessibilidade: erro de carga anunciado e foco circular do editor de ajustes',async()=>{
+    const c=await browser.newContext({viewport:{width:390,height:844}});try{
+      const a=await c.newPage();await a.goto(url);await a.locator('#mtSessionGate').waitFor({state:'hidden'});
+      assert.deepEqual(await a.evaluate(()=>{const i=document.createElement('input');i.value='-1';const error=auditLoadMessage(i);const invalid=i.getAttribute('aria-invalid');i.value='20';auditLoadMessage(i);return [!!error,invalid,i.getAttribute('aria-invalid')];}),[true,'true','false']);
+      await a.evaluate(()=>{openFuturePage();futureOpenEditor({ficha:state.trainingLibrary.current.id,exerciseId:null,day:'Segunda'});});
+      const editor=a.locator('#futureEditorText');assert.equal(await editor.getAttribute('aria-describedby'),'futureEditorContext futureEditorError');
+      assert.equal(await a.evaluate(()=>document.activeElement.id),'futureEditorText');
+      await editor.fill('Teste de foco');await a.keyboard.press('Shift+Tab');assert.equal(await a.evaluate(()=>document.activeElement.id),'futureEditorSave');
+      await a.keyboard.press('Tab');assert.equal(await a.evaluate(()=>document.activeElement.id),'futureEditorText');
+      await a.evaluate(()=>futureCloseEditor());await a.locator('#ruleConfirmation').getByRole('button',{name:'Confirmar',exact:true}).click();
+      await a.locator('#futureEditor').waitFor({state:'hidden'});
+    }finally{await c.close();}
+  });
+  await check('acessibilidade: contraste da paleta principal e tamanho mínimo do comando de recuperação',async()=>{
+    const c=await browser.newContext({viewport:{width:320,height:640}});try{
+      const a=await c.newPage();await a.goto(url);await a.locator('#mtSessionGate').waitFor({state:'hidden'});
+      const contrast=await a.evaluate(()=>{const css=getComputedStyle(document.documentElement);const rgb=v=>{const s=v.trim().replace('#','');if(!/^[0-9a-f]{6}$/i.test(s))throw Error('Cor inválida '+v);return [0,2,4].map(i=>parseInt(s.slice(i,i+2),16)/255);};const lum=c=>rgb(c).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((v,x,i)=>v+x*[.2126,.7152,.0722][i],0);const ratio=(a,b)=>{const x=lum(a),y=lum(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);};return ['--text','--muted','--accent'].map(k=>ratio(css.getPropertyValue(k),css.getPropertyValue('--panel')));});
+      assert.ok(contrast.every(x=>x>=4.5),'Contraste da paleta: '+contrast.join(', '));
+      const b=await c.newPage();await b.goto(url);await b.locator('#mtSessionRetry').waitFor({state:'visible'});const box=await b.locator('#mtSessionRetry').boundingBox();assert.ok(box.width>=44&&box.height>=44);
+    }finally{await c.close();}
+  });
   await check('atualização v47 para v48 preserva dados e recusa outra aba',async()=>{
     const c=await browser.newContext();try{
       legacyFiles=Object.fromEntries(['index.html','service-worker.js'].map(f=>[f,execFileSync('git',['show',base+':'+f],{maxBuffer:4*1024*1024})]));
