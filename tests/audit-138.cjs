@@ -26,7 +26,7 @@ const server=http.createServer((req,res)=>{
  let failed=0,passed=0;
  async function check(name,fn){try{await fn();console.log('PASS '+name);passed++;}catch(e){console.error('FAIL '+name+' '+e.stack);failed++;}}
  try{
-  const p=await context.newPage(),errors=[];p.on('pageerror',e=>errors.push(String(e)));
+  let p=await context.newPage();const errors=[];p.on('pageerror',e=>errors.push(String(e)));
   await p.goto(url);
   await check('inicialização real sem exceções',async()=>{await p.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});assert.deepEqual(errors,[]);assert.equal(await p.evaluate(()=>typeof state),'object');});
   await check('calendário e data impossível',async()=>assert.equal(await p.evaluate(()=>auditWeekKey138('2026-11-29')&&!auditWeekKey138('2026-11-30')&&!auditWeekKey138('2026-02-30')&&!auditWeekKey138('2026-99-99')),true));
@@ -47,7 +47,7 @@ const server=http.createServer((req,res)=>{
     assert.equal(await q.evaluate(()=>typeof state),'undefined');
     assert.deepEqual(await snapshot(),before);
     await p.close();await q.locator('#mtSessionRetry').click();await q.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
-    assert.equal(await q.evaluate(()=>typeof state),'object');await q.close();
+    assert.equal(await q.evaluate(()=>typeof state),'object');p=q;
   });
   await check('offline: reabre aplicação em cache e conserva ajuste salvo',async()=>{
     const c=await browser.newContext({viewport:{width:390,height:844}});try{
