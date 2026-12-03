@@ -4901,7 +4901,7 @@ body.weekly-evolution-open{overflow:hidden}
       <a class="menu-connection" href="https://open.spotify.com/" onclick="openTrainingConnection(event,'spotify')" aria-label="Abrir Spotify"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#1DB954"/><path d="M6 9c4-1 8-.6 12 1.5M7 12.5c3.4-.8 6.6-.3 10 1.1M8 16c2.6-.5 5-.2 7.6.9" fill="none" stroke="#101010" stroke-width="1.7" stroke-linecap="round"/></svg><span>Spotify</span></a>
       <a class="menu-connection" href="https://www.youtube.com/" onclick="openTrainingConnection(event,'youtube')" aria-label="Abrir YouTube"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="4" width="22" height="16" rx="5" fill="#FF0033"/><path d="m10 8 6 4-6 4z" fill="#fff"/></svg><span>YouTube</span></a>
     </div>
-    <div class="menu-version">Versão 1.1.36</div>
+    <div class="menu-version">Versão 1.1.37</div>
     </nav>
   </div>
 </div>
@@ -10161,7 +10161,7 @@ function renderWeeklyEvolution(mode='all'){
   const metrics=weeklyPeriodMetrics(weeks);
   const tone=metrics.fromZero!==null?'positive':weeklyMetricTone(metrics.evolution);
   const metricValue=v=>v===null?'—':esc(weeklyFmtAvg(v,aerobic));
-   const periodSummary=`<div class="weekly131-overview"><div class="weekly-period-summary"><div><small>Primeira média válida</small><strong>${metricValue(metrics.first)}</strong></div><div><small>Última média válida</small><strong>${metricValue(metrics.last)}</strong></div><div><small>Evolução no período</small><strong class="${tone}">${esc(metrics.fromZero!==null?weeklyZeroLabel(metrics.fromZero,aerobic):weeklyPercentLabel(metrics.evolution))}</strong></div></div></div>`;
+   const periodSummary=`<div class="weekly131-overview"><div class="weekly-period-summary"><div><small>Primeira média válida</small><strong>${metricValue(metrics.first)}</strong></div><div><small>Última média válida</small><strong>${metricValue(metrics.last)}</strong></div><div><small>Evolução no período</small><strong class="${tone}${metrics.fromZero===null&&metrics.evolution===null?' weekly137-insufficient':''}">${esc(metrics.fromZero!==null?weeklyZeroLabel(metrics.fromZero,aerobic):weeklyPercentLabel(metrics.evolution))}</strong></div></div></div>`;
   if(weeklyView==='numbers'){
     return periodSummary+'<div class="weekly131-section-heading"><h3>Histórico semanal</h3></div>'+weeks.map((w,i)=>{
       const pending=w.pendingPlans.length>0;const missing=pending?'Pendente':'Não realizada';
@@ -13184,6 +13184,30 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
   #weeklyEvolutionPage .weekly-week-heading>strong,#weeklyEvolutionPage .weekly-week-heading>.weekly-average{font-size:12px;line-height:17px}
   #weeklyEvolutionPage .weekly-series>.weekly-series-item{gap:4px;padding:7px 4px}
   #weeklyEvolutionPage .weekly-series .weekly-series-label,#weeklyEvolutionPage .weekly-series .weekly-series-value{font-size:11px}
+}
+</style>
+<style id="weekly-evolution-alignment-137">
+/* 1.1.37 — eixo fixo nas séries, indicadores compactos e título neutro. */
+#weeklyEvolutionPage .weekly-series>.weekly-series-item{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:6px;align-items:center;justify-items:start}
+#weeklyEvolutionPage .weekly-series .weekly-series-label{justify-self:end;text-align:right;font-variant-numeric:tabular-nums}
+#weeklyEvolutionPage .weekly-series .weekly-series-value{justify-self:start;max-width:100%;text-align:left;overflow-wrap:anywhere}
+#weeklyEvolutionPage .weekly-series .weekly-series-status{justify-self:start}
+#weeklyEvolutionPage .weekly-week-card.weekly-current .weekly-week-heading>strong{color:var(--text,#f5f7f5)}
+#weeklyEvolutionPage .weekly131-legend-current strong{color:var(--text,#f5f7f5)}
+#weeklyEvolutionPage .weekly131-overview .weekly-period-summary{gap:6px;align-items:stretch}
+#weeklyEvolutionPage .weekly131-overview .weekly-period-summary>div{display:grid;grid-template-rows:auto 1fr;gap:4px;padding:8px 7px;justify-content:stretch;align-items:start;min-height:0}
+#weeklyEvolutionPage .weekly131-overview .weekly-period-summary small{font-size:11px;line-height:14px;align-self:start}
+#weeklyEvolutionPage .weekly131-overview .weekly-period-summary strong{font-size:clamp(13px,3.7vw,16px);line-height:1.2;align-self:center}
+#weeklyEvolutionPage .weekly131-overview .weekly-period-summary strong.weekly137-insufficient{font-size:12px;line-height:1.2}
+@supports(grid-template-rows:subgrid){
+  #weeklyEvolutionPage .weekly131-overview .weekly-period-summary{grid-template-rows:auto auto;row-gap:4px}
+  #weeklyEvolutionPage .weekly131-overview .weekly-period-summary>div{grid-row:span 2;grid-template-rows:subgrid;row-gap:4px}
+}
+@media(max-width:360px){
+  #weeklyEvolutionPage .weekly-series>.weekly-series-item{column-gap:4px}
+  #weeklyEvolutionPage .weekly131-overview .weekly-period-summary>div{padding:7px 6px}
+  #weeklyEvolutionPage .weekly131-overview .weekly-period-summary small{font-size:10px;line-height:13px}
+  #weeklyEvolutionPage .weekly131-overview .weekly-period-summary strong.weekly137-insufficient{font-size:11px}
 }
 </style>
 </body>
