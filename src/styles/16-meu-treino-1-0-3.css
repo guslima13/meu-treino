@@ -1,0 +1,16 @@
+
+/* Centralização óptica dos pares de comandos: mantém a geometria externa. */
+.bottom-dashboard .finish-control.paired-mode > :is(#buildCancelBtn,#buildFinishBtn,#editWorkoutCancelBtn,#editWorkoutFinishBtn):not([hidden]),
+#trainingLibrary .library-mode-actions > .library-build-new {
+  display:flex!important;flex-direction:row!important;
+  justify-content:center!important;align-items:center!important;
+  gap:6px!important;padding:5px 6px!important;box-sizing:border-box!important;
+}
+.bottom-dashboard .finish-control.paired-mode > :is(#buildCancelBtn,#buildFinishBtn,#editWorkoutCancelBtn,#editWorkoutFinishBtn) > :is(svg,.workout-label),
+#trainingLibrary .library-mode-actions > .library-build-new > :is(svg,.workout-label) {
+  align-self:center!important;margin:0!important;position:static!important;
+  transform:translateX(-1px)!important;
+}
+.bottom-dashboard .finish-control.paired-mode > :is(#buildCancelBtn,#editWorkoutCancelBtn) > svg.mode-cancel-icon {
+  width:16px!important;height:16px!important;flex:0 0 16px!important;
+}

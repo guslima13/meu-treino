@@ -1,0 +1,34 @@
+
+.header-menu .menu-connections{display:flex;gap:8px;padding:5px 3px 8px}
+.header-menu .menu-connection{display:flex;flex:1;min-width:0;align-items:center;justify-content:center;gap:6px;padding:9px 5px;border:1px solid #414b43;border-radius:9px;color:var(--text);font-size:12px;font-weight:700;text-decoration:none}
+.header-menu .menu-connection svg{width:20px;height:20px;flex:0 0 20px}
+.header-menu .menu-connection:hover,.header-menu .menu-connection:focus-visible{background:#303d31;outline:1px solid var(--accent)}
+#weeklyEvolutionPage #weeklyEvolutionTabs[hidden]{display:none!important}
+#weeklyEvolutionPage h1{margin-bottom:19px!important}
+.weekly-week-heading{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:4px 10px}
+.weekly-average{color:var(--accent);font-size:12px;white-space:nowrap;margin-left:auto}
+.weekly-period-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:12px 8px;background:var(--panel);border:1px solid var(--line);border-radius:12px;margin-top:12px;text-align:center}
+.weekly-period-summary>div{display:flex;flex-direction:column;gap:5px;min-width:0;justify-content:center}
+.weekly-period-summary>div+div{border-left:1px solid var(--line);padding-left:5px}
+.weekly-period-summary small{font-size:10px;color:var(--muted);line-height:1.25}
+.weekly-period-summary strong{font-size:clamp(11px,3vw,16px);overflow-wrap:anywhere;line-height:1.25}
+.weekly-ranked-option{display:flex!important;align-items:center;justify-content:space-between;gap:8px;white-space:normal!important;text-align:left}
+.weekly-ranked-name{flex:1;min-width:0;overflow-wrap:anywhere}
+.weekly-ranked-result{flex:0 0 auto;max-width:42%;font-size:11px;font-weight:700;text-align:right;white-space:normal}
+.weekly-ranked-result.positive,.weekly-period-summary .positive{color:var(--accent)}
+.weekly-ranked-result.negative,.weekly-period-summary .negative{color:var(--danger)}
+.weekly-ranked-result.neutral,.weekly-period-summary .neutral{color:var(--muted)}
+
+.weekly-chart-wrap text.weekly-point-label{font-size:14px;font-weight:700}
+#weeklyEvolutionPage .weekly-picker-row{display:flex;align-items:center;gap:10px;position:relative}
+#weeklyEvolutionPage .weekly-picker-row>.styled-select,#weeklyEvolutionPage .weekly-picker-row>select{flex:1;min-width:0}
+#weeklyEvolutionPage .weekly-filter{position:relative;flex:0 0 40px}
+#weeklyEvolutionPage .weekly-filter[hidden]{display:none!important}
+.weekly-filter summary{list-style:none;cursor:pointer;display:grid;place-items:center;width:40px;height:42px;border:1px solid #414b43;border-radius:9px;color:var(--muted);background:var(--panel)}
+.weekly-filter summary::-webkit-details-marker{display:none}
+.weekly-filter summary svg{width:20px;height:20px}
+.weekly-filter.is-active summary,.weekly-filter[open] summary{color:var(--accent);border-color:var(--accent)}
+.weekly-filter-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:50;width:min(265px,calc(100vw - 42px));padding:10px;border:1px solid #414b43;border-radius:12px;background:#222923;box-shadow:0 10px 28px #0009}
+.weekly-filter-menu strong,.weekly-filter-menu small{display:block;padding:6px 8px;color:var(--muted);font-size:11px;line-height:1.4}
+.weekly-filter-menu button{display:block;width:100%;padding:10px 8px;border:0;background:transparent;color:var(--text);text-align:left;font:inherit;font-size:13px;border-radius:7px;cursor:pointer}
+.weekly-filter-menu button:hover,.weekly-filter-menu button:focus-visible,.weekly-filter-menu button[aria-pressed=true]{background:#303d31;color:var(--accent)}

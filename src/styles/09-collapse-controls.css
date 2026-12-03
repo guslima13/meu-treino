@@ -1,0 +1,117 @@
+
+/* official-collapse-controls-layout */
+
+#exerciseList .exercise .exercise-collapse-row{
+  transform:translateY(-6px)!important;
+  margin-top:8px!important;
+  margin-bottom:12px!important;
+  padding-right:0!important;
+  position:relative;
+  z-index:7;
+}
+#exerciseList .exercise.is-collapsed .exercise-collapse-row{margin-bottom:0!important}
+
+/* official-add-card-spacing */
+
+/* Um único intervalo de 12px, sem somar margens dos elementos vizinhos. */
+#exerciseList:has(> .build-add-card){display:flex;flex-direction:column;gap:12px!important;margin:0!important;padding:0!important;}
+#exerciseList:has(> .build-add-card) > .exercise{margin:0!important;}
+#exerciseList > .build-add-card{display:block;flex:none;margin:0!important;}
+.top-dashboard:has(+ #exerciseList > .build-add-card){margin-bottom:12px!important;}
+main:has(#exerciseList > .build-add-card) .bottom-dashboard{margin-top:12px!important;}
+
+/* Base visual */
+
+/* Padronizacao dos subtitulos superiores em todas as paginas. */
+.summary-page-topline .eyebrow,
+.catalog-page-topline .eyebrow,
+.exercise-page-shell .catalog-page-topline .eyebrow {
+  font-size:10px!important;
+  font-weight:800!important;
+  letter-spacing:1px!important;
+  color:#d7ff00!important;
+  text-transform:uppercase!important;
+}
+
+/* button-family-typography */
+
+/* Padronização por família: preserva dimensões, cores e estados. */
+button{font-family:inherit;}
+.top-dashboard .workout-btn,.bottom-dashboard .workout-btn,
+.top-dashboard .workout-label,.bottom-dashboard .workout-label{font-family:inherit!important;font-size:15px!important;font-weight:900!important;letter-spacing:.025em!important;line-height:1.2!important;text-align:center!important;}
+.header-menu-item{font-family:inherit!important;font-size:13px!important;font-weight:700!important;letter-spacing:0!important;line-height:1.2!important;gap:11px!important;align-items:center!important;}
+.header-menu-item .menu-item-icon svg{width:16px!important;height:16px!important;}
+.bottom-dashboard .toolbar .icon-action-label{font-family:inherit!important;font-size:14px!important;font-weight:750!important;letter-spacing:0!important;line-height:1.15!important;text-align:center!important;}
+.workout-quick-action span{font-family:inherit!important;font-size:11px!important;font-weight:650!important;letter-spacing:0!important;line-height:1.2!important;text-align:center!important;}
+.summary-back-btn,.catalog-page-topline .btn,.exercise-page-shell .catalog-page-topline .btn{font-family:inherit!important;font-size:13px!important;font-weight:750!important;letter-spacing:0!important;line-height:1.2!important;}
+.summary-tab,.library-tabs .btn{font-family:inherit!important;font-size:12px!important;font-weight:700!important;letter-spacing:0!important;line-height:1.2!important;text-align:center!important;}
+.catalog-page .catalog-entry>div:not(.catalog-list):not(.muscle-unit-field123)>.btn,.catalog-list-item .btn,.library-card .btn,.library-backups .btn{font-family:inherit!important;font-size:12px!important;font-weight:700!important;letter-spacing:0!important;line-height:1.2!important;text-align:center!important;}
+.confirm-actions .btn,.modalactions .btn,.profile-save{font-family:inherit!important;font-size:13px!important;font-weight:700!important;letter-spacing:0!important;line-height:1.2!important;text-align:center!important;}
+.exercise .iconbtn{font-size:19px!important;line-height:1!important;}
+.exercise .iconbtn svg{width:19px!important;height:19px!important;stroke-width:1.8!important;}
+@media(max-width:600px){.bottom-dashboard .toolbar .icon-action-label{font-size:clamp(11px,3.25vw,13px)!important;}}
+@media(max-width:360px){.bottom-dashboard #buildFinishBtn .workout-label{font-size:13px!important;}}
+
+/* Base visual */
+
+/* Menu flutuante por categorias e halo do aviso de hoje. */
+.hero .header-menu{top:calc(100% + 8px)!important;border:1px solid #48564b!important;border-radius:18.36px!important;background:#222923!important;padding:12.96px!important;width:max-content;min-width:241.92px;max-width:calc(100vw - 28px);max-height:calc(100dvh - 100px);overflow-y:auto;box-shadow:0 14px 36px #0009!important;box-sizing:border-box}
+.hero .header-menu:before{display:none!important}
+.hero .header-menu-trigger.menu-open{border-radius:10px!important;border-bottom-color:#46564b!important;box-shadow:none!important}
+.menu-panel-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 3px 8px;color:#f1f1f1;font-size:16px}
+.menu-panel-close{display:grid;place-items:center;width:30px;height:30px;border:0;background:transparent;color:#eee;cursor:pointer;border-radius:7px;padding:5px}
+.menu-panel-close svg,.header-menu .menu-item-icon svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.menu-panel-close svg{width:20px;height:20px}
+.menu-category{border-top:1px solid #414b43;padding:9.72px 3.24px 3.24px;margin-top:3.24px;color:#96a399;font-size:10.8px;font-weight:700;letter-spacing:1.08px}
+.header-menu .header-menu-item{min-height:43.2px;padding:5.4px 3.24px;gap:11.88px!important;font-size:14.04px!important;border-radius:9.72px;white-space:normal}
+.header-menu .menu-item-icon{width:32.4px;height:32.4px;flex:0 0 32.4px;background:#303d31;border-radius:8.64px;color:#d7ff00}
+.header-menu .header-menu-item .menu-item-icon svg{width:19.44px!important;height:19.44px!important;stroke-width:1.8!important}
+.header-menu .header-menu-item>span:last-child{flex:1 1 auto}
+.daynav .daybtn.today-notice{box-shadow:0 0 0 1px #d7ff0033,0 0 4px #d7ff0022!important;animation:todayNoticeHalo 2.6s ease-in-out infinite!important;position:relative;z-index:1}
+/* Animate a separate halo because existing button shadows use !important. */
+.daynav .daybtn.today-notice::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;animation:todayNoticeHalo 2.6s ease-in-out infinite}
+@keyframes todayNoticeHalo{0%,100%{box-shadow:0 0 0 1px #d7ff0033,0 0 4px #d7ff0022}50%{box-shadow:0 0 0 3px #d7ff0066,0 0 13px #d7ff0077}}
+@media(prefers-reduced-motion:reduce){.daynav .daybtn.today-notice,.daynav .daybtn.today-notice::after{animation:none!important}.daynav .daybtn.today-notice::after{box-shadow:0 0 0 2px #d7ff0066}}
+
+/* build-family-refinement */
+
+.summary-overview-card{height:42px!important;min-height:42px!important}
+.summary-overview-card strong{font-size:clamp(12px,3.6vw,20px)}
+.summary-overview-card span{font-size:clamp(7px,2.15vw,12px)}
+@media(max-width:360px){.summary-overview-card span{font-size:7px}}
+#buildControls:not([hidden]),#buildFinishBtn:not([hidden]),.library-build-status,.library-build-new{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:center!important;gap:8px!important;text-align:center!important}
+#buildControls .workout-label,#buildFinishBtn .workout-label,.library-build-status .workout-label,.library-build-new .workout-label{flex:0 1 auto!important;margin:0!important;font-family:inherit!important;font-size:15px!important;font-weight:900!important;letter-spacing:.025em!important;line-height:1.2!important;text-align:center!important}
+.build-hammer{width:19px!important;height:19px!important;flex:0 0 19px!important;display:block!important;color:inherit;fill:none!important;stroke:currentColor!important}
+.build-status .build-hammer{animation:buildHammerPulse 2.6s ease-in-out infinite;color:var(--accent)}
+@keyframes buildHammerPulse{0%,100%{opacity:1}50%{opacity:.55}}
+.library-build-new,.library-build-status{width:100%;height:55px!important;min-height:0!important;border-radius:11px!important;padding:7px 14px!important}
+.library-build-new:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:600px){.library-build-new,.library-build-status{height:51px!important}}
+@media(max-width:360px){#buildControls .workout-label,#buildFinishBtn .workout-label,.library-build-status .workout-label,.library-build-new .workout-label{font-size:13px!important}}
+@media(prefers-reduced-motion:reduce){.build-status .build-hammer{animation:none!important}}
+
+/* Base visual */
+
+.hero .header-menu{top:100%!important;border-top-right-radius:0!important;background:#222923!important}
+.hero .header-menu-trigger.menu-open{background:#222923!important;border:1px solid #48564b!important;border-bottom-color:transparent!important;border-radius:10px 10px 0 0!important;position:relative;z-index:1001}
+.hero .header-menu-trigger.menu-open::after{content:"";position:absolute;bottom:-2px;left:0;right:0;height:3px;background:#222923;pointer-events:none}
+.header-menu .menu-category:first-child{border-top:0;margin-top:0;padding-top:2.16px}
+.bottom-dashboard .catalog-action-icon{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.iconbtn:disabled,#exerciseForm input:disabled{opacity:.35;cursor:not-allowed}
+.library-period-row b:empty{display:none}
+.daynav .daybtn.today-notice{overflow:visible!important;animation:none!important}
+.daynav .daybtn.today-notice::after{animation:todayMobilePulse 2.6s ease-in-out infinite!important;box-shadow:0 0 0 3px #d7ff0080,0 0 10px #d7ff0080!important;will-change:opacity;opacity:.2}
+@keyframes todayMobilePulse{0%,100%{opacity:.15}50%{opacity:1}}
+.build-status .build-hammer{animation:hammerMobilePulse 2.6s ease-in-out infinite!important;will-change:opacity;transform:translateZ(0)}
+@keyframes hammerMobilePulse{0%,100%{opacity:1}50%{opacity:.25}}
+
+/* Base visual */
+
+.sticky-workout-bar .header-menu-wrap{transform:translate(15px,-3px)}
+.library-card .library-activate{width:100%;height:55px!important;min-height:0!important;padding:7px 14px!important;gap:8px!important;border-radius:11px!important;font-size:15px!important;font-weight:900!important;letter-spacing:.025em!important;line-height:1.2!important;align-items:center;justify-content:center;white-space:normal;text-align:center}
+.library-card .library-activate .library-icon{width:19px;height:19px;flex:0 0 19px}
+@media(max-width:600px){.library-card .library-activate{height:51px!important}}
+@media(max-width:360px){.library-card .library-activate{font-size:13px!important}}
+#exerciseList .exercise-collapse-row:empty{display:none!important}
+#exerciseList .exercise[data-reorder="true"]{touch-action:manipulation!important}
+

@@ -1,0 +1,26 @@
+
+/* Base visual */
+
+/* Somente a área de respiro abaixo de Adicionar/Cadastro. */
+main { padding-bottom: 4px !important; }
+@media (max-width: 600px) { main { padding-bottom: 2px !important; } }
+
+/* Base visual */
+
+#myProfilePage .profile-shell{max-width:520px;margin:auto}
+#myProfilePage .profile-panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;display:grid;gap:12px}
+#myProfilePage .field{margin:0}
+#myProfilePage .profile-age{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--panel2);padding:12px;border-radius:10px;font-size:12px;color:var(--muted)}
+#myProfilePage .profile-age strong{color:var(--accent);font-size:18px;white-space:nowrap}
+#myProfilePage .profile-imc{display:grid;gap:5px;text-align:center;background:#202923;border:1px solid #40564a;border-radius:12px;padding:16px}
+#myProfilePage .profile-imc strong{font-size:32px;color:var(--accent)}
+#myProfilePage small{color:var(--muted);font-size:11px}
+#profileReference{background:#202923;border:1px solid #40564a;border-radius:10px;padding:12px}
+#profileReference summary{cursor:pointer;font-weight:700;font-size:13px}
+#profileReference table{width:100%;border-collapse:collapse;margin:10px 0;font-size:12px;text-align:left}
+#profileReference td,#profileReference th{padding:7px 4px;border-bottom:1px solid #40564a}
+#profileReference tr.profile-current{background:#35432a;color:var(--accent)}
+#myProfilePage .profile-save{width:100%;min-height:48px;margin-top:16px}
+#myProfilePage .profile-save:disabled{background:var(--panel2);border-color:var(--line);color:var(--muted);cursor:not-allowed}
+#myProfilePage .profile-error{color:var(--danger);font-size:13px}
+

@@ -1,0 +1,26 @@
+
+/* Base visual */
+
+#modal:not(.existing-exercise) .edit-section-label{display:block;color:#d7ff00;font-size:11px;font-weight:800;letter-spacing:.05em;border-top:1px solid #354139;padding-top:12px;margin:10px 0 4px}
+#modal:not(.existing-exercise) .edit-organization>.field:has(#fDay){display:block!important}
+#modal:not(.existing-exercise) .edit-organization{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}
+#modal:not(.existing-exercise) .edit-organization>.field{width:100%;min-width:0}
+#addLocation:not([hidden]){display:grid;grid-template-columns:1fr auto;gap:4px 10px;background:#222d1c;border:1px solid #405332;border-radius:10px;padding:12px;margin:8px 0}
+#addLocation small{grid-column:1;color:#a4afa9}#addLocation strong{grid-column:1;color:#d7ff00;font-size:14px}#addLocationChange{grid-column:2;grid-row:1/3;color:#d7ff00}#addLocationChange[hidden]{display:none!important}
+.existing-exercise .add-attributes{display:none!important}.add-picker-heading{border-top:1px solid #354139;margin-top:5px}
+
+/* Base visual */
+#modal.modal.open{z-index:10010!important}.edit-day-card input{position:absolute;opacity:0;width:1px;height:1px}.edit-day-card label{cursor:pointer}.edit-day-card:has(input:checked){background:#252e19}.edit-day-card:has(input:checked) label{color:#d7ff00}#modal .add-attributes{display:block!important}
+/* Base visual */
+
+#modal .edit-section-label{display:none!important}
+#modal .edit-section-label:not(.add-attributes){display:block!important;height:1px!important;font-size:0!important;line-height:0!important;padding:0!important;margin:12px 0!important;border:0!important;background:#354139!important;overflow:hidden}
+#modal .edit-organization{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important}
+#modal .edit-organization>.field:has(#fDay){display:block!important}
+#modal .edit-organization .styled-select:has(#fDay){display:block!important}
+#modal #editDayOverviewBtn,#modal #addLocation{display:none!important}
+#modal .sets-count-control{min-width:0}
+#duplicateExerciseDialog .duplicate-variation-dialog{max-height:calc(100dvh - 12px);padding-bottom:36px}
+.day-hold-preview{white-space:pre-line;font-size:12px;line-height:1.55;color:#c4cec7;background:#101614;border:1px solid #405332;border-radius:7px;padding:8px;margin:3px 5px;pointer-events:none}
+#modal .styled-select-option{touch-action:pan-y;user-select:none;-webkit-touch-callout:none}
+

@@ -1,0 +1,20 @@
+
+#weeklyEvolutionPage .weekly131-legend-value{display:flex;align-items:center;justify-content:flex-end;gap:7px;flex-wrap:wrap}
+#weeklyEvolutionPage .weekly132-statuses{display:inline-flex;align-items:center;gap:4px}
+#weeklyEvolutionPage .weekly132-status{display:inline-flex;align-items:center;justify-content:center}
+#weeklyEvolutionPage .weekly132-key{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;padding-top:12px;margin-top:4px;border-top:1px solid var(--line);font-size:11px;line-height:1.35;color:var(--muted)}
+#weeklyEvolutionPage .weekly132-key>span{display:flex;align-items:center;gap:6px}
+#weeklyEvolutionPage .weekly132-key .weekly-series-status,#weeklyEvolutionPage .weekly132-status .weekly-series-status{width:18px;height:18px;flex:0 0 18px;color:#a0aaa3;vertical-align:middle}
+#weeklyEvolutionPage .weekly132-key .not-done,#weeklyEvolutionPage .weekly132-status .not-done{color:#cf7474}
+#weeklyEvolutionPage .weekly132-key .weekly132-done,#weeklyEvolutionPage .weekly132-status .weekly132-done{color:var(--accent)}
+@media(max-width:350px){#weeklyEvolutionPage .weekly132-key{grid-template-columns:1fr}}
+#weeklyEvolutionPage .weekly133-partial{color:#eac54c!important}
+#weeklyEvolutionPage .weekly133-info-key{display:grid;gap:10px;margin:8px 0 12px;color:var(--muted);font-size:12px;line-height:1.5}
+#weeklyEvolutionPage .weekly133-info-key>div{display:flex;align-items:flex-start;gap:9px}
+#weeklyEvolutionPage .weekly133-info-key .weekly-series-status{width:19px;height:19px;flex:0 0 19px}
+#weeklyEvolutionPage .weekly133-info-key .weekly132-done{color:var(--accent)}
+/* A legenda, as médias e a seção explicativa compartilham a mesma paleta. */
+#weeklyEvolutionPage .weekly133-info-key .weekly-series-status:not(.not-done):not(.weekly132-done):not(.weekly133-partial){color:#a0aaa3}
+#weeklyEvolutionPage .weekly133-info-key .weekly-series-status.not-done{color:#cf7474}
+#weeklyEvolutionPage .weekly-week-status .weekly133-partial{width:15px;height:15px;vertical-align:middle;margin-right:6px}
+

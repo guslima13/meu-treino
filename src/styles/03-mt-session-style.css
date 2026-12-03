@@ -1,0 +1,9 @@
+
+html.mt-session-pending body>:not(#mtSessionGate){display:none!important}
+#ruleConfirmation button:focus-visible,[role="dialog"][aria-labelledby$="-heading"] button:focus-visible,#mtSessionRetry:focus-visible{outline:2px solid var(--accent,#d7ff00)!important;outline-offset:2px}
+#mtSessionGate{position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;padding:20px;background:var(--bg,#101010);overflow:auto}
+#mtSessionGate[hidden]{display:none!important}
+#mtSessionGate section{width:min(100%,360px);padding:22px 18px;border:1px solid var(--line,#303535);border-radius:16px;background:var(--panel,#171919);text-align:center}
+#mtSessionGate h1{font-size:17px;margin:0 0 12px;color:var(--text,#fff)}
+#mtSessionGate p{color:var(--muted,#9da5a1);line-height:1.5}
+#mtSessionRetry{width:100%;min-height:44px;background:var(--accent,#d7ff00);color:#141414;border:0;border-radius:10px;font-weight:700;font-size:14px}

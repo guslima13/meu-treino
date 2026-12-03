@@ -1,0 +1,20 @@
+
+/* O aviso de hoje ilumina somente as letras; a seleção continua na linha inferior. */
+.daynav .day-item .daybtn.today-notice,.daynav .day-item .daybtn.today-notice.active {
+ background:transparent!important;border:0!important;border-bottom:3px solid #303a33!important;border-radius:0!important;box-shadow:none!important;animation:none!important;color:#d7ff00!important;-webkit-text-fill-color:#d7ff00!important;
+}
+.daynav .day-item .daybtn.today-notice.active{border-bottom-color:#d7ff00!important;}
+.daynav .day-item .daybtn.today-notice::after{content:none!important;display:none!important;animation:none!important;box-shadow:none!important;}
+.daynav .day-item .daybtn.today-notice .daybtn-label{color:#d7ff00!important;-webkit-text-fill-color:#d7ff00!important;text-shadow:0 0 5px #d7ff0077;animation:todayTextPulse111 2.6s ease-in-out infinite!important;}
+.daynav .day-item .daybtn.completed.active:not(.today-notice) .daybtn-label{color:#d7ff00!important;-webkit-text-fill-color:#d7ff00!important;}
+@keyframes todayTextPulse111{0%,100%{text-shadow:0 0 3px #d7ff0055;opacity:.8}50%{text-shadow:0 0 8px #d7ff00aa,0 0 12px #d7ff0055;opacity:1}}
+/* Override static shadow so the animation can control the halo. */
+.daynav .day-item .daybtn.today-notice .daybtn-label{filter:drop-shadow(0 0 2px #d7ff0060);}
+@media(prefers-reduced-motion:reduce){.daynav .day-item .daybtn.today-notice .daybtn-label{animation:none!important;}}
+#libraryRestoreDetails[hidden],#libraryRestoreAfter[hidden]{display:none!important;}
+#libraryRestoreDetails{min-height:0;max-height:min(32vh,240px);overflow-y:auto;overscroll-behavior:contain;background:#222b25;border:1px solid #39483e;border-radius:10px;padding:12px;margin:12px 0;overflow-wrap:anywhere;}
+#libraryRestoreDetails .restore-heading{font-size:10px;font-weight:800;color:#a0aaa3;margin-bottom:10px;}
+#libraryRestoreDetails .restore-group{display:grid;gap:5px;font-size:12px;line-height:1.35;color:var(--text);}
+#libraryRestoreDetails .restore-group strong{color:#d7ff00;font-size:12px;}
+#libraryRestoreDetails .restore-group+.restore-group{border-top:1px solid #39483e;padding-top:10px;margin-top:10px;}
+#libraryConfirm .confirm-dialog{max-height:calc(100dvh - 24px);overflow-y:auto;}

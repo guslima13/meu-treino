@@ -1,0 +1,7 @@
+
+.ficha-minimum-hint{font-size:12px;line-height:1.3;color:#d7ff00;text-align:center;margin:0;padding:2px 0;font-weight:500;}
+.ficha-minimum-hint[hidden]{display:none!important;}
+#emptyBuildHint{grid-column:1/-1;order:-1;}
+#buildCancelBtn,#editWorkoutCancelBtn{order:0;}
+#buildFinishBtn,#editWorkoutFinishBtn{order:1;}
+.bottom-dashboard .finish-control.paired-mode>.workout-btn:disabled{opacity:.42!important;cursor:not-allowed!important;}

@@ -1,0 +1,4 @@
+
+.bottom-dashboard .toolbar.normal-shortcuts .icon-action:disabled{opacity:.42!important;cursor:not-allowed;}
+.bottom-dashboard .finish-control.paired-mode>.workout-btn .workout-label{font-size:clamp(12px,3.2vw,15px)!important;white-space:nowrap!important;}
+#ruleConfirmation .confirm-dialog p{white-space:pre-line;}

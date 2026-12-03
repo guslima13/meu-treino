@@ -1,0 +1,33 @@
+
+#weeklyEvolutionPage.weekly-popup-locked{overflow:hidden!important;overscroll-behavior:none}
+.weekly-popup-layer{position:fixed;inset:0;z-index:200000;background:transparent;overscroll-behavior:none;touch-action:pan-y}
+.weekly-popup-layer .weekly-popup-panel{position:fixed!important;box-sizing:border-box;overflow:auto!important;overscroll-behavior:contain;touch-action:pan-y;z-index:1!important;margin:0!important;outline:none;scrollbar-width:thin}
+.weekly-popup-layer .weekly-filter-menu{display:block}
+.weekly-popup-layer .weekly-ranked-heading{border-top:1px solid #414b43;margin-top:5px;color:var(--muted);font-weight:700}
+.weekly-popup-layer .weekly-ranked-heading:first-child{border-top:0;margin-top:0}
+#weeklyEvolutionPage .weekly-filter.is-disabled>summary,#weeklyEvolutionPage .summary-tab:disabled,#weeklyEvolutionPage .styled-select-trigger:disabled{opacity:.38!important;cursor:not-allowed!important}
+#weeklyEvolutionPage .summary-tab:disabled{color:var(--muted)!important;border-bottom-color:transparent!important}
+#weeklyEvolutionPage .weekly-filter>summary{height:48px}
+
+/* 1.1.21 — mesma geometria nas séries da consulta individual e coletiva. */
+#weeklyEvolutionPage .weekly-series{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px!important;align-items:stretch!important;width:100%;box-sizing:border-box}
+#weeklyEvolutionPage .weekly-series>.weekly-series-item{grid-column:span 2;width:100%;min-width:0;min-height:36px;margin:0;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:5px;padding:6px 5px;text-align:center}
+#weeklyEvolutionPage .weekly-series>.weekly-series-item:last-child:nth-child(odd){grid-column:2/span 2}
+#weeklyEvolutionPage .weekly-series .weekly-series-label{flex:0 0 auto;white-space:nowrap}
+#weeklyEvolutionPage .weekly-series .weekly-series-value{min-width:0;overflow-wrap:anywhere}
+#weeklyEvolutionPage .weekly-series .weekly-series-status{width:20px;height:20px;flex:0 0 20px}
+.weekly-all-option121{color:var(--accent)!important;font-weight:700!important;display:flex!important;align-items:center;gap:8px;border-top:1px solid var(--line)!important;margin-top:5px}
+.weekly-all-option121 svg,.weekly-all-toggle121 svg{width:16px;height:16px;flex:none}
+#weeklyEvolutionPage .weekly-all-toolbar121{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 12px;color:var(--muted);font-size:12px}
+#weeklyEvolutionPage .weekly-all-toggle121{display:flex;align-items:center;justify-content:center;gap:5px;color:var(--accent);background:#202619;border:1px solid #53602f;border-radius:8px;font-size:11px;min-height:34px;padding:6px 9px;white-space:nowrap}
+#weeklyEvolutionPage .weekly-all-toggle121 svg,#weeklyEvolutionPage .weekly-all-card121 summary svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#weeklyEvolutionPage .weekly-all-day121{margin:14px 0 6px;color:var(--accent);font-size:11px;letter-spacing:.04em;text-transform:uppercase;font-weight:800}
+#weeklyEvolutionPage .weekly-all-card121{background:#141817;border:1px solid var(--line);border-radius:12px;margin:0 0 8px;min-width:0;overflow:hidden}
+#weeklyEvolutionPage .weekly-all-card121>summary{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:46px;padding:10px 12px;list-style:none;cursor:pointer;font-weight:700;font-size:13px;box-sizing:border-box}
+#weeklyEvolutionPage .weekly-all-card121>summary::-webkit-details-marker{display:none}
+#weeklyEvolutionPage .weekly-all-card121>summary>span{min-width:0;overflow-wrap:anywhere}
+#weeklyEvolutionPage .weekly-all-card121>summary svg{width:16px;height:16px;flex:none;color:var(--accent)}
+#weeklyEvolutionPage .weekly-all-card121[open]>summary svg{transform:rotate(180deg)}
+#weeklyEvolutionPage .weekly-all-body121{padding:0 8px 8px;min-width:0}
+#weeklyEvolutionPage .weekly-all-body121 .weekly-period-summary{margin-top:8px}
+@media(max-width:360px){#weeklyEvolutionPage .weekly-series>.weekly-series-item{gap:3px;padding:5px 3px}#weeklyEvolutionPage .weekly-series .weekly-series-label,#weeklyEvolutionPage .weekly-series .weekly-series-value{font-size:11px}}

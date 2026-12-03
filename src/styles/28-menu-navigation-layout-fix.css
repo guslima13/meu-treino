@@ -1,0 +1,12 @@
+
+/* O aviso pode ocupar uma ou mais linhas: a caixa deve acompanhar sua altura. */
+.bottom-dashboard .finish-control.paired-mode{height:auto!important;min-height:0!important;max-height:none!important;aspect-ratio:auto!important;grid-template-rows:none!important;grid-auto-rows:auto!important;align-content:start!important;flex:0 0 auto!important;}
+.bottom-dashboard .finish-control.paired-mode>#emptyBuildHint:not([hidden]){grid-column:1/-1;grid-row:1;align-self:center;justify-self:stretch;width:100%;}
+.bottom-dashboard .finish-control.paired-mode>:is(#buildCancelBtn,#editWorkoutCancelBtn):not([hidden]){grid-column:1;}
+.bottom-dashboard .finish-control.paired-mode>:is(#buildFinishBtn,#editWorkoutFinishBtn):not([hidden]){grid-column:2;}
+.bottom-dashboard .finish-control.paired-mode>.workout-btn:not([hidden]){max-height:none!important;transform:none!important;}
+/* Trava apenas a rolagem do viewport. O body não pode virar um contêiner
+   de rolagem, pois isso desloca o cabeçalho sticky quando o menu abre. */
+html.header-menu-scroll-locked{overflow:hidden!important;overscroll-behavior:none;}
+html.header-menu-scroll-locked body{overflow-x:clip!important;overflow-y:visible!important;overscroll-behavior:none;}
+#headerMenu{overscroll-behavior:contain;touch-action:pan-y;}

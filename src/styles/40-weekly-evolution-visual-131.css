@@ -1,0 +1,37 @@
+
+#weeklyEvolutionPage .weekly131-exercise{margin:0 0 14px;padding:0 2px}
+#weeklyEvolutionPage .weekly131-exercise h2{font-size:21px;line-height:1.25;margin:0 0 4px;overflow-wrap:anywhere}
+#weeklyEvolutionPage .weekly131-exercise p{font-size:12px;line-height:1.4;color:var(--muted);margin:0;overflow-wrap:anywhere}
+#weeklyEvolutionPage .weekly131-overview{margin:0 0 16px;min-width:0}
+#weeklyEvolutionPage .weekly131-overview .weekly-period-summary{padding:0;margin:0;gap:6px;border:0;background:none;text-align:left}
+#weeklyEvolutionPage .weekly131-overview .weekly-period-summary>div{min-width:0;padding:11px 8px;gap:8px;border:1px solid var(--line);border-radius:11px;background:#1b201b;justify-content:space-between}
+#weeklyEvolutionPage .weekly131-overview .weekly-period-summary small{font-size:11px}
+#weeklyEvolutionPage .weekly131-overview .weekly-period-summary strong{font-size:clamp(13px,3.7vw,21px);font-variant-numeric:tabular-nums}
+#weeklyEvolutionPage .weekly131-overview .weekly-period-summary>div:nth-child(2) strong{color:var(--accent)}
+#weeklyEvolutionPage .weekly131-section-heading{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:5px;margin:0 0 10px}
+#weeklyEvolutionPage .weekly131-section-heading h3,#weeklyEvolutionPage .weekly131-legend h3{font-size:15px;margin:0}
+#weeklyEvolutionPage .weekly131-section-heading span{color:var(--muted);font-size:11px}
+#weeklyEvolutionPage .weekly-week-card{border-radius:14px;padding:13px;margin-bottom:9px}
+#weeklyEvolutionPage .weekly-week-card .weekly-week-heading{align-items:flex-start;flex-wrap:wrap}
+#weeklyEvolutionPage .weekly-week-heading>.weekly-average{font-size:12px;white-space:normal;overflow-wrap:anywhere}
+#weeklyEvolutionPage .weekly-week-heading>.weekly-average b{font-size:14px}
+#weeklyEvolutionPage .weekly-week-card .weekly-week-status{font-size:11px;line-height:1.5}
+#weeklyEvolutionPage .weekly131-chart{padding:12px 10px}
+#weeklyEvolutionPage .weekly131-chart .gridline{stroke:#465048;stroke-opacity:.6;stroke-dasharray:3 4}
+#weeklyEvolutionPage .weekly131-chart .trend{stroke-width:2.5}
+#weeklyEvolutionPage .weekly131-chart .dot:not(.current-dot):not(.weekly131-latest-dot){fill:#91a951}
+#weeklyEvolutionPage .weekly131-chart .weekly131-latest-dot:not(.current-dot){fill:var(--accent);stroke:#171919;stroke-width:1}
+#weeklyEvolutionPage .weekly131-chart .weekly131-latest-dot.current-dot{stroke-width:2.4}
+#weeklyEvolutionPage .weekly131-chart-note{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:11px;line-height:1.4;margin:0}
+#weeklyEvolutionPage .weekly131-chart-note i{width:8px;height:8px;flex:none;border:1px solid var(--accent);border-radius:50%;background:var(--accent)}
+#weeklyEvolutionPage .weekly131-legend{display:grid;gap:0;padding:12px;background:#171b18;border:1px solid var(--line);border-radius:13px;margin:12px 0 0}
+#weeklyEvolutionPage .weekly131-legend h3{color:var(--text);margin:0 0 8px}
+#weeklyEvolutionPage .weekly131-legend-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+#weeklyEvolutionPage .weekly131-legend-row>span:first-child{display:grid;gap:3px;min-width:0}
+#weeklyEvolutionPage .weekly131-legend-row strong{color:var(--text);font-size:12px}
+#weeklyEvolutionPage .weekly131-legend-row small{color:var(--muted);font-size:11px}
+#weeklyEvolutionPage .weekly131-legend-current strong{color:var(--accent)}
+#weeklyEvolutionPage .weekly131-legend-value{font-size:12px;font-weight:700;text-align:right;max-width:55%;overflow-wrap:anywhere}
+#weeklyEvolutionPage .weekly131-empty{display:grid;gap:6px;text-align:center;border:0;background:none}
+#weeklyEvolutionPage .weekly131-empty strong{color:var(--text)}
+@media(max-width:360px){#weeklyEvolutionPage .weekly131-overview .weekly-period-summary>div{padding:9px 6px}#weeklyEvolutionPage .weekly131-overview .weekly-period-summary small{font-size:10px}#weeklyEvolutionPage .weekly-week-card{padding:10px}}

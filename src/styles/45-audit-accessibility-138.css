@@ -1,0 +1,4 @@
+
+/* Foco visível sem mudar dimensões, cores de estado ou layout aprovado. */
+:where(button,input,select,textarea,summary,a[href],[tabindex]):focus-visible{outline:2px solid var(--accent,#d7ff00)!important;outline-offset:2px!important}
+.header-menu-item:focus-visible{outline:2px solid var(--accent,#d7ff00)!important;outline-offset:-2px!important}

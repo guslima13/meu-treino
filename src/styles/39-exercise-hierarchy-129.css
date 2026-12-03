@@ -1,0 +1,54 @@
+
+/* Refinamento visual: não altera dimensões, grid, posição ou regras de interação. */
+#exerciseList .exercise:not(.exercise-drag-source){
+  background:linear-gradient(145deg,#202420,#171c19);
+  border-color:#3e4941;
+}
+#exerciseList .exercise .exnum{
+  color:#d7ff00!important;font-size:11px!important;font-weight:750!important;letter-spacing:.025em;
+}
+#exerciseList .exercise h3{
+  color:#f5f7f5!important;font-size:19px!important;font-weight:800!important;
+}
+#exerciseList .exercise .exercise-meta{color:#e0e6e0!important;font-size:11.5px!important;}
+#exerciseList .exercise .exercise-meta b{color:#b5c0b6!important;font-weight:550!important;}
+#exerciseList .exercise .sets-table{border-top-color:#414b42!important;}
+#exerciseList .exercise .set-number{
+  color:#b5c0b6!important;font-size:11px!important;font-weight:600!important;
+  font-variant-numeric:tabular-nums;
+}
+#exerciseList .exercise .saved-load-value{
+  background:#121714!important;border-color:#394940!important;color:#f5f7f5!important;
+  font-weight:800!important;font-variant-numeric:tabular-nums;gap:3px;
+}
+#exerciseList .exercise .load-unit-129{
+  color:#b5c0b6;font-size:.78em;font-weight:550;flex:none;
+}
+#exerciseList .exercise .actions .iconbtn:not(:disabled){
+  background:#252c27!important;border-color:#414b43!important;color:#bfc9bf!important;box-shadow:none!important;
+}
+#exerciseList .exercise .actions .iconbtn[aria-label="Excluir exercício"]:not(:disabled){color:#ef7777!important;}
+@media(hover:hover){
+  #exerciseList .exercise .actions .iconbtn:not(:disabled):hover{background:#37433a!important;border-color:#718076!important;}
+}
+#exerciseList .exercise .set-row.completed .saved-load-value{opacity:1!important;color:#b5c0b6!important;}
+#exerciseList .exercise .set-row.completed .load-unit-129{color:#a9b5ab;}
+#exerciseList .exercise.exercise-finished-active:not(.exercise-drag-source){border-color:#45634b;}
+#exerciseList .exercise.exercise-finished-active .exhead>div:first-child,
+#exerciseList .exercise.exercise-week-closed .exhead>div:first-child,
+#exerciseList .exercise.exercise-finished-active .set-row,
+#exerciseList .exercise.exercise-week-closed .set-row{opacity:.88!important;}
+#exerciseList .exercise.exercise-week-closed:not(.exercise-drag-source){border-color:#414b43;}
+/* O esmaecimento não deve continuar animado com movimento reduzido. */
+@media(prefers-reduced-motion:reduce){
+  #exerciseList .exercise :is(.exhead>div:first-child,.exercise-head-controls,.sets-head,.set-row,.saved-load-value,.actions .iconbtn){
+    transition:none!important;
+    animation:none!important;
+  }
+}
+
+@media(max-width:350px){
+  #exerciseList .exercise h3{font-size:17px!important;}
+  #exerciseList .exercise .exercise-meta{font-size:11px!important;}
+  #exerciseList .exercise .saved-load-value{gap:2px;}
+}

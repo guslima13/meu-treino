@@ -3,7 +3,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 const root=path.resolve(__dirname,'..');
 const read=name=>fs.readFileSync(path.join(root,name),'utf8');
 let html=read('src/index.template.html');
-for(const [marker,source] of [['__MT_SOURCE_BASE_CSS__','src/styles/base.css'],['__MT_SOURCE_CORE_JS__','src/scripts/core.js']]){
+for(const [marker,source] of Object.entries(JSON.parse(read('src/sources.json')))){
   assert.equal(html.split(marker).length,2,'Marcador ausente ou duplicado: '+marker);
   html=html.replace(marker,()=>read(source));
 }

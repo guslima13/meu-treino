@@ -19,3 +19,8 @@ A extração inicial é organizacional, não modularização semântica. Regras 
 - Concorrência: novo push cancela execução substituída somente na mesma branch audit/**. Validações da main e de PRs não entram nesse grupo.
 - Fixadas as versões Playwright 1.65.2 e axe-core 4.14.1, confirmadas nos logs da execução aprovada. Ainda falta gerar e versionar lockfile com integridades reais das dependências; não inventar hashes.
 - Nenhuma alteração no HTML, nos dados, nas regras ou no cache.
+
+## Etapa 3 — extração completa de blocos
+- Execução 47210878067: quatro suítes aprovadas com versões fixadas.
+- Todos os 45 blocos CSS e 22 blocos JS têm fonte própria, com mapa de composição explícito. A estrutura HTML e a ordem dos blocos são preservadas. A recomposição foi comparada integralmente ao HTML estável, sem diferenças. O core ainda é monolítico e não houve redução de regras CSS.
+- package.json registra dependências de teste; a CI gera lockfile de revisão a partir do registro npm para posterior adoção de npm ci. Lockfile ainda não aprovado/commitado nesta etapa.

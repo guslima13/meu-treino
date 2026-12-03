@@ -1,0 +1,43 @@
+
+/* Ajustes pontuais: aviso de hoje e pulsação do ícone de edição. */
+.daynav .day-item .daybtn.today-notice .daybtn-label{font-size:clamp(10px,3.2vw,14px)!important;white-space:nowrap;}
+/* Pulsação exclusiva do indicador de edição ativa. No celular, animação
+   de opacidade sem transformação SVG, inclusive com movimento reduzido. */
+#editWorkoutControls:not([hidden]) > .build-hammer,
+#trainingLibrary .library-build-status.editing-status > .build-hammer{
+  -webkit-animation:editIconPulse113 2.6s ease-in-out infinite!important;
+  animation:editIconPulse113 2.6s ease-in-out infinite!important;
+  transform-origin:center;
+  will-change:auto;
+}
+@-webkit-keyframes editIconPulse113{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.88)}}
+@keyframes editIconPulse113{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.88)}}
+@media(max-width:600px),(pointer:coarse),(prefers-reduced-motion:reduce){
+  #editWorkoutControls:not([hidden]) > .build-hammer,
+  #trainingLibrary .library-build-status.editing-status > .build-hammer{
+    -webkit-animation:editIconMobilePulse113 2.6s ease-in-out infinite!important;
+    animation:editIconMobilePulse113 2.6s ease-in-out infinite!important;
+    -webkit-transform:none!important;
+    transform:none!important;
+  }
+}
+@-webkit-keyframes editIconMobilePulse113{0%,100%{opacity:1}50%{opacity:.25}}
+@keyframes editIconMobilePulse113{0%,100%{opacity:1}50%{opacity:.25}}
+
+
+/* Pulsação suave somente da luz ao redor das letras do aviso de hoje. */
+.daynav .day-item .daybtn.today-notice .daybtn-label{
+  opacity:1!important;
+  filter:none!important;
+  -webkit-animation:todayLetterHaloPulse 2.6s ease-in-out infinite!important;
+  animation:todayLetterHaloPulse 2.6s ease-in-out infinite!important;
+}
+@-webkit-keyframes todayLetterHaloPulse{
+  0%,100%{text-shadow:0 0 2px rgba(215,255,0,.30),0 0 4px rgba(215,255,0,.18);}
+  50%{text-shadow:0 0 5px rgba(215,255,0,.85),0 0 11px rgba(215,255,0,.65);}
+}
+@keyframes todayLetterHaloPulse{
+  0%,100%{text-shadow:0 0 2px rgba(215,255,0,.30),0 0 4px rgba(215,255,0,.18);}
+  50%{text-shadow:0 0 5px rgba(215,255,0,.85),0 0 11px rgba(215,255,0,.65);}
+}
+

@@ -1,0 +1,28 @@
+
+/* Base visual */
+
+#exerciseList .exercise .exercise-head-controls,#exerciseList .exercise .exercise-collapse-row,#exerciseList .exercise .actions{transition:none!important}
+
+/* workout-button-visual-unification */
+
+/* Shared frame only: preserve state-specific border colors, backgrounds and text. */
+.workout-btn, .library-card .library-activate {
+  border-width:1px!important;
+  border-style:solid!important;
+  border-radius:11px!important;
+  box-shadow:inset 0 1px 0 #ffffff0d,0 2px 5px #0003!important;
+}
+
+/* library-main-button-type */
+
+.top-dashboard .workout-btn,.bottom-dashboard .workout-btn,#trainingLibrary .library-build-new,#trainingLibrary .library-build-status,#trainingLibrary .library-card .library-activate,
+.top-dashboard .workout-btn .workout-label,.bottom-dashboard .workout-btn .workout-label,#trainingLibrary .library-build-new .workout-label,#trainingLibrary .library-build-status .workout-label,#trainingLibrary .library-card .library-activate .workout-label{font-family:inherit!important;font-size:15px!important;font-weight:900!important;letter-spacing:.025em!important;line-height:1.2!important;text-transform:uppercase!important;text-align:center!important;}
+@media(max-width:360px){.top-dashboard .workout-btn .workout-label,.bottom-dashboard .workout-btn .workout-label,#trainingLibrary .library-build-new .workout-label,#trainingLibrary .library-build-status .workout-label,#trainingLibrary .library-card .library-activate .workout-label{font-size:13px!important;}}
+
+/* Base visual */
+
+#exerciseList .exercise:not(.is-collapsed) .actions{display:grid!important;grid-template-columns:30px!important;grid-template-rows:repeat(3,30px)!important;grid-auto-rows:30px!important;gap:5px!important;width:30px!important;align-content:start!important;justify-self:end!important;min-height:100px!important}
+#exerciseList .exercise .actions .iconbtn{width:30px!important;height:30px!important;min-width:30px!important}
+.edit-section-label{display:none}.existing-exercise .edit-section-label{display:block;color:#d7ff00;font-size:11px;font-weight:800;letter-spacing:.05em;border-top:1px solid #354139;padding-top:12px;margin:10px 0 4px}.existing-exercise #fDay+.styled-select,.existing-exercise .styled-select:has(#fDay){display:none!important}.existing-exercise #editDayOverviewBtn{width:100%;text-align:left;min-height:42px;color:#d7ff00}.existing-exercise #editDayOverviewBtn:disabled{color:var(--muted)}
+#editDayOverview{z-index:10020!important;overflow:auto;background:#0c0d0d}#editDayOverview .summary-page-shell{padding-bottom:24px}.edit-day-card{background:#181c1a;border:1px solid #36433b;border-radius:12px;padding:12px;margin:8px 0}.edit-day-card:has(input:checked){border-color:#d7ff00}.edit-day-card summary{cursor:pointer;color:#d7ff00;font-size:12px;margin-top:8px}.edit-day-card label{display:flex;align-items:center;gap:9px;color:inherit}.edit-day-card input{accent-color:#d7ff00;width:18px;height:18px}.edit-day-card small{display:block;color:var(--muted);margin:5px 0}.edit-day-card li{font-size:13px;margin:5px 0}.edit-day-footer{display:flex;justify-content:space-between;gap:10px;margin-top:15px}
+
