@@ -346,14 +346,14 @@ const server=http.createServer((req,res)=>{
   });
   await check('ajustes futuros: não exibe repetições legadas, preserva duração e dados',async()=>{
     const result=await p.evaluate(()=>{
-      const cardio={name:'CORRIDA',muscle:'Aeróbico',sets:1,reps:['1h'],loads:['01:00:00']};
+      const cardio={name:'CORRIDA',muscle:'Aeróbico',measureUnit123:'time',sets:1,reps:['1h'],loads:['1h']};
       const strength={name:'Supino',muscle:'Peitoral',sets:1,reps:'12',loads:['20']};
       const before=JSON.stringify([cardio,strength]);
       const a=futureAttrs(cardio),b=futureAttrs(strength);
       return {a,b,preserved:before===JSON.stringify([cardio,strength])};
     });
     assert.ok(!result.a.includes('Repetições')&&!result.b.includes('Repetições'));
-    assert.ok(result.a.includes('Duração'));assert.ok(!result.b.includes('Duração'));assert.equal(result.preserved,true);
+    assert.match(result.a,/Duração:<\/b> 60 min/);assert.ok(!result.b.includes('Duração'));assert.equal(result.preserved,true);
   });
   await check('atualização v47 para v48 preserva dados e recusa outra aba',async()=>{
     const c=await browser.newContext();try{
