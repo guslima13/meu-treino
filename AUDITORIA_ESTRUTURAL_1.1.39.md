@@ -36,3 +36,7 @@ A extração inicial é organizacional, não modularização semântica. Regras 
 - Inventário automatizado exige que todas as fontes CSS/JS apareçam exatamente uma vez no mapa; gera hashes, contagem de !important e referências textuais entre arquivos. Heurística não resolve escopo lexical nem prova código morto.
 - Suíte adicional de cobertura Chromium para cenários representativos, com correspondência exata do texto de cada script e mapeamento de intervalos para arquivos-fonte. Mede unidades de código executadas, não cobertura de linhas/ramos nem toda a regressão. Sem limiar arbitrário; exige captura do núcleo. Relatórios disponíveis como artefato da CI.
 - Arquivos de execução permanecem intactos; resultados pendentes. Nenhuma exclusão de código com base apenas no inventário.
+
+### Correção da medição
+- 47215611546: quatro suítes tradicionais aprovadas; inventário de 87 fontes, 546 nomes de funções e 2.973 ocorrências de !important. Falhou somente a ferramenta nova: usava text/ranges, formato da cobertura CSS, em vez de source/functions/ranges de JavaScript no Playwright. Não é evidência de defeito funcional do aplicativo.
+- Adaptado o coletor ao formato V8 documentado em https://playwright.dev/docs/api/class-coverage, incluindo intervalos não executados aninhados e teste sintético de cálculo. A correspondência de fonte continua exata; não foi relaxado o critério de captura do núcleo. Nova validação pendente.
