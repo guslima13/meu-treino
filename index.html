@@ -9900,6 +9900,10 @@ function weeklyMetricTone(value){
   return Number.isFinite(value)&&rounded>0?'positive':Number.isFinite(value)&&rounded<0?'negative':'neutral';
 }
 function weeklyZeroLabel(value,aerobic){return '+'+value.toLocaleString('pt-BR',{maximumFractionDigits:2})+(aerobic?' min':' kg');}
+function weeklyRankingMetrics138(group,periods,sort){
+ const weeks=periods.map(d=>weeklyRecords(group,d));
+ return weeklyPeriodMetrics(sort==='gain'||sort==='loss'?weeks.map(w=>weeklyRecordsForUnit123(w,isAerobicExercise(group))):weeks);
+}
 function weeklyRankBucket(m,sort){
   if(sort==='most'||sort==='least')return m.sets===0?1:0;
   return m.evolution!==null?0:m.fromZero!==null?1:2;
@@ -10203,7 +10207,7 @@ function renderWeeklyEvolution(mode='all'){
   select.disabled=false;
   if(!groups.some(entry=>entry.key===weeklySelectedExercise))resetWeeklyFichaSelection();
   const periods=weeklyPeriods();
-  const metrics=new Map(weeklyEvolutionSort==='default'||mode==='content'?[]:groups.map(entry=>[entry.key,weeklyPeriodMetrics(periods.map(d=>weeklyRecords(entry.group,d)))]));
+  const metrics=new Map(weeklyEvolutionSort==='default'||mode==='content'?[]:groups.map(entry=>[entry.key,weeklyRankingMetrics138(entry.group,periods,weeklyEvolutionSort)]));
   const sorted=weeklyEvolutionSort==='default'||!metrics.size?groups:sortWeeklyEntries(groups,metrics);
   if(mode!=='content'){
     const optionMarkup=entry=>{
