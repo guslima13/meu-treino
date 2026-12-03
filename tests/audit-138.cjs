@@ -337,6 +337,13 @@ const server=http.createServer((req,res)=>{
       await a.evaluate(()=>startWorkout());assert.notEqual(await a.evaluate(()=>state.sessions.Segunda?.status),'active');
     }finally{await c.close();}
   });
+  await check('confirmações distintas e consecutivas não são confundidas com clique duplo',async()=>{
+    const c=await browser.newContext();try{
+      const a=await c.newPage();await a.goto(url);await a.locator('#mtSessionGate').waitFor({state:'hidden'});
+      const result=await a.evaluate(()=>{let first=0,second=0;ruleConfirm('Primeira ação','Teste',()=>{first++;ruleConfirm('Segunda ação','Teste',()=>second++);});const one=document.querySelector('#ruleConfirmation .primary');one.click();const two=document.querySelector('#ruleConfirmation .primary');two?.click();return {first,second,dialog:!!document.getElementById('ruleConfirmation')};});
+      assert.deepEqual(result,{first:1,second:1,dialog:false});
+    }finally{await c.close();}
+  });
   await check('atualização v47 para v48 preserva dados e recusa outra aba',async()=>{
     const c=await browser.newContext();try{
       legacyFiles=Object.fromEntries(['index.html','service-worker.js'].map(f=>[f,execFileSync('git',['show',base+':'+f],{maxBuffer:4*1024*1024})]));
