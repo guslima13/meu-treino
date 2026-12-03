@@ -12,7 +12,9 @@ const html=fs.readFileSync('index.html','utf8');
 for(const m of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi))new Function(m[1]);
 new Function(fs.readFileSync('service-worker.js','utf8'));
 const server=http.createServer((req,res)=>{
- const pathname=new URL(req.url,'http://localhost').pathname;
+ const requestPath=new URL(req.url,'http://localhost').pathname;
+ // Reproduz o escopo de um projeto publicado em subdiretório no GitHub Pages.
+ const pathname=requestPath.startsWith('/meu-treino/')?requestPath.slice('/meu-treino'.length):requestPath;
  const file=path.resolve(root,'.'+(pathname==='/'?'/index.html':pathname));
  if(!file.startsWith(root+path.sep)){res.writeHead(403).end();return;}
  const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.json':'application/json','.svg':'image/svg+xml','.png':'image/png'};
@@ -408,6 +410,52 @@ const server=http.createServer((req,res)=>{
       const second=await c.newPage();await second.goto(url);await second.locator('#mtSessionRetry').waitFor({state:'visible'});assert.equal(await second.evaluate(()=>typeof state),'undefined');await second.close();
       await a.close();await c.setOffline(true);
       const offline=await c.newPage();await offline.goto(url);await offline.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});assert.equal(await offline.evaluate(()=>state.futureAdjustments[0].text),'Preservar na atualização');
+    }finally{legacyFiles=null;await c.close();}
+  });
+  await check('migração em subdiretório preserva recursos externos em caches mistos',async()=>{
+    const c=await browser.newContext();try{
+      const stable='9549014e3995a783f6d035ce549b382cfa9a4e43';
+      legacyFiles=Object.fromEntries(['index.html','service-worker.js'].map(f=>[f,execFileSync('git',['show',stable+':'+f],{maxBuffer:4*1024*1024})]));
+      const a=await c.newPage();const scopedUrl=new URL('meu-treino/',url).href;await a.goto(scopedUrl);
+      await a.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
+      await a.evaluate(async()=>{await navigator.serviceWorker.ready;});
+      await a.waitForFunction(()=>!!navigator.serviceWorker.controller);
+      assert.match(await a.locator('.menu-version').textContent(),/1\.1\.38/);
+      assert.equal(await a.evaluate(()=>navigator.serviceWorker.controller.scriptURL.endsWith('/meu-treino/service-worker.js')),true);
+      await a.evaluate(async()=>{
+        const owned=new URL('legacy-resource',location.href).href;
+        const outside=new URL('/outro-app/resource',location.href).href;
+        for(const [name,entries] of [
+          ['meu-treino-cache-v46',[[owned,'interno'],[outside,'externo']]],
+          ['meu-treino-pwa-v45',[[outside,'somente externo']]],
+          ['meu-treino-v44',[[owned,'somente interno']]],
+          ['meu-treino-v43-outro',[[owned,'nome desconhecido']]],
+          ['outro-app-cache',[[outside,'outro app']]]
+        ]){
+          const cache=await caches.open(name);
+          for(const [key,value] of entries)await cache.put(key,new Response(value));
+        }
+      });
+      legacyFiles=null;
+      await a.evaluate(async()=>{const r=await navigator.serviceWorker.ready;await r.update();});
+      await a.waitForFunction(async()=>!!(await navigator.serviceWorker.getRegistration()).waiting,{},{timeout:20000});
+      await a.locator('#safeUpdateDialog').waitFor({state:'visible',timeout:20000});
+      await a.locator('#safeUpdateDialog').getByRole('button',{name:'Atualizar',exact:true}).click();
+      await a.waitForFunction(()=>document.querySelector('.menu-version')?.textContent.includes('1.1.39')&&typeof state==='object',{},{timeout:20000});
+      const result=await a.evaluate(async()=>{
+        const owned=new URL('legacy-resource',location.href).href;
+        const outside=new URL('/outro-app/resource',location.href).href;
+        const keys=await caches.keys();
+        const read=async(name,key)=>keys.includes(name)?(await (await caches.open(name)).match(key))?.text():undefined;
+        return {current:keys.includes('meu-treino-v49'),old:keys.includes('meu-treino-v48'),
+          mixedInside:await read('meu-treino-cache-v46',owned),mixedOutside:await read('meu-treino-cache-v46',outside),
+          outsideOnly:await read('meu-treino-pwa-v45',outside),ownedOnly:keys.includes('meu-treino-v44'),
+          unknown:await read('meu-treino-v43-outro',owned),otherApp:await read('outro-app-cache',outside)};
+      });
+      assert.deepEqual(result,{current:true,old:false,mixedInside:undefined,mixedOutside:'externo',outsideOnly:'somente externo',ownedOnly:false,unknown:'nome desconhecido',otherApp:'outro app'});
+      await a.close();await c.setOffline(true);
+      const offline=await c.newPage();await offline.goto(scopedUrl);await offline.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
+      assert.match(await offline.locator('.menu-version').textContent(),/1\.1\.39/);
     }finally{legacyFiles=null;await c.close();}
   });
  }finally{await browser.close();server.close();}
