@@ -255,14 +255,21 @@ const server=http.createServer((req,res)=>{
     const c=await browser.newContext();try{
       const a=await c.newPage();await a.goto(url);await a.locator('#mtSessionGate').waitFor({state:'hidden'});
       assert.equal(await seed138(a),true);
-      await a.evaluate(()=>{beginWorkoutEditing();state.workouts.Segunda.shift();if(!save())throw Error('Falha ao gravar edição');});
+      await a.evaluate(()=>{beginWorkoutEditing();deleteExercise(0);confirmDeleteExercise();if(unsaved110||!editingWorkout)throw Error('Falha ao gravar edição');});
       assert.equal(await a.evaluate(()=>state.futureAdjustments.length),1);
       await a.evaluate(()=>cancelWorkoutEditing());await a.locator('#ruleConfirmation').getByRole('button',{name:'Confirmar',exact:true}).click();
       assert.equal(await a.evaluate(()=>state.workouts.Segunda.length),2);
-      await a.evaluate(()=>{beginWorkoutEditing();state.workouts.Segunda.shift();if(!save())throw Error('Falha ao gravar edição');concludeWorkoutEditing();});
+      await a.evaluate(()=>{beginWorkoutEditing();deleteExercise(0);confirmDeleteExercise();if(unsaved110||!editingWorkout)throw Error('Falha ao gravar edição');concludeWorkoutEditing();});
+      assert.equal(await a.locator('#ruleConfirmation h2').textContent(),'Excluir ajustes futuros');
       await a.locator('#ruleConfirmation').getByRole('button',{name:'Confirmar',exact:true}).click();
-      assert.deepEqual(await a.evaluate(()=>state.workouts.Segunda.map(e=>e.id)),['audit-b']);
-      assert.equal(await a.evaluate(()=>state.futureAdjustments.length),0);
+      await a.locator('#ruleConfirmation').waitFor({state:'detached'});
+      const result=await a.evaluate(()=>({editing:editingWorkout,rollback:!!state.editRollback,unsaved:!!unsaved110,blocked:workoutStorageReadBlocked,conflict:tabConflict,ids:state.workouts.Segunda.map(e=>e.id),notes:state.futureAdjustments,storedNotes:JSON.parse(localStorage.getItem('smartWorkoutData')).futureAdjustments,issues:auditIntegrity138(state),pendingIssues:unsaved110?auditIntegrity138(unsaved110):[]}));
+      assert.deepEqual(result.ids,['audit-b']);
+      assert.equal(result.editing,false,JSON.stringify(result));
+      assert.equal(result.rollback,false,JSON.stringify(result));
+      assert.equal(result.unsaved,false,JSON.stringify(result));
+      assert.deepEqual(result.notes,[],JSON.stringify(result));
+      assert.deepEqual(result.storedNotes,[],JSON.stringify(result));
       assert.equal(await a.evaluate(()=>state.exerciseCatalog.length),2);
     }finally{await c.close();}
   });
