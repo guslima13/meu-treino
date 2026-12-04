@@ -42,19 +42,19 @@ return session;
 
 }
 
-function getNextOpenWorkoutMidnight(fromDate=new Date()){
+function getNextOpenWorkoutMidnight(fromDate=new Date(),source=state){
   // Procura a próxima data de treino ainda em aberto (segunda a sábado).
   const weekdayNames={1:'Segunda',2:'Terça',3:'Quarta',4:'Quinta',5:'Sexta',6:'Sábado'};
   for(let offset=1;offset<=21;offset++){
     const candidate=new Date(fromDate.getFullYear(),fromDate.getMonth(),fromDate.getDate()+offset,0,0,0,0);
     const workoutDay=weekdayNames[candidate.getDay()];
     if(!workoutDay) continue;
-    if(!(state.workouts[workoutDay]||[]).length) continue;
+    if(!(source.workouts[workoutDay]||[]).length) continue;
     const candidateWeekStart=new Date(candidate.getFullYear(),candidate.getMonth(),candidate.getDate());
     candidateWeekStart.setDate(candidateWeekStart.getDate()-candidateWeekStart.getDay());
     const candidateWeekKey=candidateWeekStart.getFullYear()+'-'+String(candidateWeekStart.getMonth()+1).padStart(2,'0')+'-'+String(candidateWeekStart.getDate()).padStart(2,'0');
-    const status=candidateWeekKey===weekKey()?getWorkoutStatusForDay(workoutDay):'idle';
-    if(status==='idle' && !isDayWorkoutCompleted(workoutDay)) return candidate.getTime();
+    const status=candidateWeekKey===weekKey()?getWorkoutStatusForDay(workoutDay,source):'idle';
+    if(status==='idle' && !isDayWorkoutCompleted(workoutDay,source)) return candidate.getTime();
   }
   // Fallback seguro: próxima meia-noite, caso não haja treino aberto na janela.
   return new Date(fromDate.getFullYear(),fromDate.getMonth(),fromDate.getDate()+1,0,0,0,0).getTime();
@@ -105,7 +105,19 @@ if(state.buildMode||editingWorkout)return;
     return;
   }
 
-  const weeklyProgress=weekData();
+  prepareStartedWorkout(state,day);
+  save();
+  render();
+}
+
+// Shared domain mutation: start without publishing a state or writing storage.
+function prepareStartedWorkout(state,day){
+  if(!days.includes(day)||state.buildMode||state.editRollback||days.some(d=>actionDeadline(state.sessions?.[d])>Date.now()))throw Error('Treino indisponível');
+  const cutoff=new Date();cutoff.setHours(23,59,0,0);
+  if(Date.now()>=+cutoff||clockUnsafe110()||!(state.workouts[day]||[]).length||duplicateLinks(state.workouts).length||(state.workouts[day]||[]).some(e=>libraryMissing(e,state).length))throw Error('Treino indisponível');
+  if(getWorkoutStatusForDay(day,state)!=='idle'||days.some(d=>d!==day&&isWorkoutOpenStatus(getWorkoutStatusForDay(d,state))))throw Error('Já existe treino em andamento ou concluído');
+  const session=state.sessions[day];
+  const weeklyProgress=(state.weeklyChecks||={})[weekKey()]||={};
   const dayProgressSnapshot={};
   Object.keys(weeklyProgress).filter(key=>key.startsWith(day+'_')).forEach(key=>{
     dayProgressSnapshot[key]=structuredClone(weeklyProgress[key]);
@@ -126,9 +138,8 @@ if(state.buildMode||editingWorkout)return;
   const todayName={1:'Segunda',2:'Terça',3:'Quarta',4:'Quinta',5:'Sexta',6:'Sábado'}[new Date().getDay()];
   // Iniciar o treino de hoje mantém o aviso durante toda a sessão.
   // Iniciar outro dia adia o próximo aviso até a meia-noite do próximo treino em aberto.
-  if(day!==todayName) state.todayNoticeResumeAt=getNextOpenWorkoutMidnight(new Date());
-  save();
-  render();
+  if(day!==todayName) state.todayNoticeResumeAt=getNextOpenWorkoutMidnight(new Date(),state);
+  return state;
 }
 
 const ACTION_DIALOG_MAX_MS=60000;
@@ -257,13 +268,13 @@ function isDayWorkoutCompleted(targetDay, source=state){
   });
 }
 
-function getWorkoutStatusForDay(targetDay){
-state.sessions=state.sessions||{};
+function getWorkoutStatusForDay(targetDay,source=state){
+source.sessions=source.sessions||{};
 const currentWeek=weekKey();
-let session=state.sessions[targetDay];
+let session=source.sessions[targetDay];
 if(!session || (session.week!==currentWeek && !isWorkoutOpenStatus(session.status))){
 session={status:'idle',startedAt:null,finishedAt:null,resetExpiresAt:null,restartCount:0,week:currentWeek,cancelOpportunityConsumed:false,cancelAvailableUntil:null,preStartSnapshot:null};
-state.sessions[targetDay]=session;
+source.sessions[targetDay]=session;
 }
 return session.status;
 }
