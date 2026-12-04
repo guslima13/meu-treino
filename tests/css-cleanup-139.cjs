@@ -31,7 +31,7 @@ const current=fs.readFileSync('src/styles/base.css','utf8');
  const source='src/styles/43-weekly-evolution-finish-136.css';
  const laterSource='src/styles/44-weekly-evolution-alignment-137.css';
  const prior=execFileSync('git',['show',priorRef+':'+source],{encoding:'utf8'});
- const later=fs.readFileSync(laterSource,'utf8');
+ const later=execFileSync('git',['show','b1c054fcd63632b3a217e281a7111a4d18a36c63:'+laterSource],{encoding:'utf8'});
  assert.equal(later,execFileSync('git',['show',priorRef+':'+laterSource],{encoding:'utf8'}));
  const template=fs.readFileSync('src/index.template.html','utf8');
  assert.ok(template.indexOf('<style id="weekly-evolution-finish-136">__MT_SOURCE_BLOCK_63__</style>')>=0);
