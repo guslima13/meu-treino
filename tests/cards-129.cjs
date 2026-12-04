@@ -32,6 +32,45 @@ const path = require('node:path');
     }
     await overlay.evaluate(e=>e.hidden=true);
    }
+   // Verifica as exceções aprovadas de alinhamento, ordem e geometria.
+   const specs=[
+    ['libraryConfirm',['Voltar','Confirmar'],true,2],
+    ['storageReadErrorDialog',['Importar backup','Tentar novamente','Voltar'],true,3],
+    ['historyReviewPrompt',['Exportar backup','Agora não','Manter históricos','Apagar históricos antigos'],false,4],
+    ['importBackupConfirm',['Voltar','Confirmar','Exportar backup atual'],false,3],
+   ];
+   const verifyLayout=async(id,labels,center,layout)=>{
+    const panel=page.locator('#'+id+' > .confirm-dialog');
+    const buttons=panel.locator('.confirm-actions > .btn');
+    assert.deepEqual(await buttons.allTextContents(),labels,id+' labels');
+    const geom=await buttons.evaluateAll(es=>es.map(e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,sw:e.scrollWidth,cw:e.clientWidth};}));
+    assert.ok(geom.every(b=>b.h>=40&&b.sw<=b.cw+1),id+' button clipping '+JSON.stringify(geom));
+    if(center)assert.equal(await panel.locator(':scope > p').first().evaluate(e=>getComputedStyle(e).textAlign),'center',id+' text');
+    if(layout>=2){
+     assert.ok(Math.abs(geom[0].y-geom[1].y)<=1,id+' first row '+JSON.stringify(geom));
+     const cx=await panel.locator('.confirm-actions').evaluate(e=>{const r=e.getBoundingClientRect();return r.x+r.width/2;});
+     assert.ok(Math.abs((geom[0].x+geom[1].x+geom[1].w)/2-cx)<=2,id+' center first row');
+     if(layout===3)assert.ok(geom[2].y>geom[0].y&&Math.abs(geom[2].x+geom[2].w/2-cx)<=2,id+' center lower row');
+     if(layout===4)assert.ok(geom[2].y>geom[0].y&&Math.abs(geom[2].y-geom[3].y)<=1,id+' second row');
+    }
+   };
+   for(const [id,labels,center,layout] of specs){
+    await page.evaluate(id=>{const el=document.getElementById(id);el.hidden=false;if(id==='libraryConfirm'){el.dataset.restore='false';el.querySelector('h2').textContent='Novo treino';el.querySelector('p').textContent='Ao salvar um novo treino, a ficha atual será arquivada e poderá ser reativada posteriormente.';}},id);
+    await verifyLayout(id,labels,center,layout);
+    await page.locator('#'+id).evaluate(e=>e.hidden=true);
+   }
+   for(const [id,title,labels,center,layout] of [
+    ['auditResume','Edição não concluída',['Cancelar','Continuar'],true,2],
+    ['auditBackupReminder','Backup de segurança',['Exportar backup','Agora não'],false,2],
+    ['auditSaveFailure','Falha ao salvar',['Exportar backup','Tentar novamente','Descartar alterações'],true,3],
+    ['tabConflictDialog','Sessão simultânea',['Atualizar sessão'],true,1],
+    ['tabConflictDialog','Sessão simultânea',['Exportar backup','Atualizar sessão'],true,2],
+   ]){
+    await page.evaluate(({id,title,labels})=>auditDialog(id,title,'Mensagem de teste',labels.map((label,i)=>[label,()=>{},label==='Descartar alterações'?'danger':i===labels.length-1?'primary':''])),{id,title,labels});
+    await verifyLayout(id,labels,center,layout);
+    await page.locator('#'+id).evaluate(e=>e.remove());
+   }
+   console.log(JSON.stringify({viewport,adjustedDialogLayouts:'passed',cases:9}));
    await page.evaluate(()=>{window.__dialogTest=0;ruleConfirm('Excluir ajuste','Teste',()=>window.__dialogTest++,()=>{});});
    await page.locator('#ruleConfirmation .confirm-actions button').first().click();
    assert.equal(await page.evaluate(()=>window.__dialogTest),0);
