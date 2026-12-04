@@ -124,6 +124,19 @@ function normalizeTimeInput(input){
   if(minutes!==null)input.value=formatDurationLabel(minutes);
 }
 
+// Limite compartilhado pela digitação e pelos botões; a origem do teto é
+// definida pelo chamador para manter a compatibilidade com séries legadas.
+function boundedExerciseSetCount139(value,reference){
+  return Math.max(1,Math.min(Math.max(5,Number(reference)||1),Math.trunc(Number(value)||1)));
+}
+function applyExerciseSetFields139(loads,count,writeValue=true){
+  if(writeValue) fSets.value=count;
+  // Mantém as cargas existentes; novas séries recebem campos vazios.
+  renderLoadFields(loads,count);
+  document.getElementById('decreaseSetsBtn').disabled=count<=1;
+  document.getElementById('increaseSetsBtn').disabled=count>=5;
+}
+
 function renderLoadFields(loads,sets,aerobic=isAerobicExercise({muscle:fMuscle.value})){
   const container=document.getElementById('loadsBySet');
   if(!container) return;

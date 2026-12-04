@@ -69,3 +69,8 @@ A extração inicial é organizacional, não modularização semântica. Regras 
 ## Ajuste pontual autorizado — abertura silenciosa
 - O gate de proteção de sessão mostrava o título MEU TREINO e a mensagem de verificação durante a aquisição normal da trava. Ocultada apenas a seção visual enquanto não há bloqueio real; fundo escuro uniforme durante a espera. O gate continua ativo e o app permanece oculto até a aquisição. Alertas de sessão ocupada, navegador incompatível e falha de inicialização continuam disponíveis. Sem alteração da política de locks ou dos manifestos/ícones PWA.
 - Teste retém a solicitação real da trava até liberação explícita, verifica ausência do flash, abertura após a concessão e aviso de sessão ocupada. Validação pendente; splash nativo do sistema não é controlado por este ajuste e requer conferência em dispositivo físico.
+
+## Etapa 11 — dependências internas: edição de séries
+- Execução 47231884725: cinco suítes aprovadas, incluindo limpeza CSS e abertura silenciosa.
+- Centralizados o cálculo do limite de séries (função pura com valor e referência explícitos) e a sincronização dos campos de carga/controles no arquivo de edição de exercícios. Eventos de entrada e botões delegam a lógica comum, preservando seus limites históricos distintos, tratamento de campo vazio, validação e bloqueios anteriores. Nenhuma alteração na persistência.
+- Teste de equivalência do cálculo para 154 combinações, além de crescimento/redução, campo vazio, quantidade legada acima de cinco e ausência de mutação no armazenamento. Validação pendente. A divisão de fontes continua usando scripts clássicos e globais; não se declara isolamento semântico completo.

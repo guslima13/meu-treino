@@ -63,6 +63,30 @@ const server=http.createServer((req,res)=>{
       assert.equal(await b.evaluate(()=>typeof state),'undefined');
     }finally{await c.close();}
   });
+  await check('quantidade de séries: limites compartilhados e preservação de campos',async()=>{
+    const c=await browser.newContext();try{
+      const a=await c.newPage();await a.goto(url);
+      await a.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
+      const result=await a.evaluate(()=>{
+        const reference=[undefined,null,'',0,1,4,5,6,9,'7',-1];
+        const values=[undefined,null,'',0,1,2,4.9,5,6,8,100,'3','abc',-2];
+        const equivalent=reference.every(r=>values.every(v=>boundedExerciseSetCount139(v,r)===Math.max(1,Math.min(Math.max(5,Number(r)||1),Math.trunc(Number(v)||1)))));
+        const before=localStorage.getItem('smartWorkoutData');
+        const fieldValues=()=>[...document.querySelectorAll('#loadsBySet .edit-load-input')].map(i=>i.value);
+        const flags=()=>[document.getElementById('decreaseSetsBtn').disabled,document.getElementById('increaseSetsBtn').disabled];
+        applyExerciseSetFields139(['12','15'],3);
+        const grow={value:fSets.value,loads:fieldValues(),flags:flags()};
+        applyExerciseSetFields139(readLoadFields(),1);
+        const shrink={value:fSets.value,loads:fieldValues(),flags:flags()};
+        fSets.value='';applyExerciseSetFields139(readLoadFields(),1,false);
+        const blank={value:fSets.value,loads:fieldValues(),flags:flags()};
+        applyExerciseSetFields139(['12'],7);
+        const legacy={value:fSets.value,count:fieldValues().length,flags:flags()};
+        return {equivalent,grow,shrink,blank,legacy,unchanged:before===localStorage.getItem('smartWorkoutData')};
+      });
+      assert.deepEqual(result,{equivalent:true,grow:{value:'3',loads:['12','15',''],flags:[false,false]},shrink:{value:'1',loads:['12'],flags:[true,false]},blank:{value:'',loads:['12'],flags:[true,false]},legacy:{value:'7',count:7,flags:[false,true]},unchanged:true});
+    }finally{await c.close();}
+  });
   await check('calendário e data impossível',async()=>assert.equal(await p.evaluate(()=>auditWeekKey138('2026-11-29')&&!auditWeekKey138('2026-11-30')&&!auditWeekKey138('2026-02-30')&&!auditWeekKey138('2026-99-99')),true));
   await check('sessões duplicadas iguais e distintas',async()=>assert.equal(await p.evaluate(()=>{const a={id:'1',week:'2026-11-29',exercises:[]};const x={completedWorkouts:[a,{exercises:[],week:a.week,id:a.id},{...a,id:'2'}]};auditDeduplicate138(x);return x.completedWorkouts.length;}),2));
   await check('sessões conflitantes rejeitadas',async()=>assert.equal(await p.evaluate(()=>{try{auditDeduplicate138({completedWorkouts:[{id:'1',a:1},{id:'1',a:2}]});return false;}catch{return true;}}),true));

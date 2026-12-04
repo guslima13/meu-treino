@@ -129,23 +129,15 @@ function updateSetCount(nextValue){
   if(!validateDurationFields(false))return;
   if(workoutEditProtected()&&findExerciseWorkoutDay(formOriginal())!=='-'){ruleBusy();return;}
   const currentLoads=readLoadFields();
-  const next=Math.max(1,Math.min(Math.max(5,Number(fSets.value)||1),Math.trunc(Number(nextValue)||1)));
-  fSets.value=next;
-  // Mantém as cargas das séries que continuam existindo.
-  // As novas séries recebem campos vazios.
-  renderLoadFields(currentLoads,next);
-  document.getElementById('decreaseSetsBtn').disabled=next<=1;
-  document.getElementById('increaseSetsBtn').disabled=next>=5;
+  const next=boundedExerciseSetCount139(nextValue,fSets.value);
+  applyExerciseSetFields139(currentLoads,next);
 }
 
 fSets.addEventListener('input',()=>{
   if(workoutEditProtected()&&findExerciseWorkoutDay(formOriginal())!=='-'){fSets.value=formOriginal().sets;return;}
   const current=readLoadFields();
-  const next=Math.max(1,Math.min(Math.max(5,Number(formOriginal()?.sets)||1),Math.trunc(Number(fSets.value)||1)));
-  if(fSets.value!=='') fSets.value=next;
-  renderLoadFields(current,next);
-  document.getElementById('decreaseSetsBtn').disabled=next<=1;
-  document.getElementById('increaseSetsBtn').disabled=next>=5;
+  const next=boundedExerciseSetCount139(fSets.value,formOriginal()?.sets);
+  applyExerciseSetFields139(current,next,fSets.value!=='');
 });
 
 document.getElementById('decreaseSetsBtn').onclick=()=>{
