@@ -48,10 +48,11 @@ const path = require('node:path');
     if(center)assert.equal(await panel.locator(':scope > p').first().evaluate(e=>getComputedStyle(e).textAlign),'center',id+' text');
     if(layout>=2){
      assert.ok(Math.abs(geom[0].y-geom[1].y)<=1,id+' first row '+JSON.stringify(geom));
-     const cx=await panel.locator('.confirm-actions').evaluate(e=>{const r=e.getBoundingClientRect();return r.x+r.width/2;});
+     const rowBox=await panel.locator('.confirm-actions').boundingBox();const cx=rowBox.x+rowBox.width/2;
+     assert.ok(Math.abs(geom[0].w-geom[1].w)<=1&&Math.abs(geom[0].x-rowBox.x)<=2&&Math.abs(geom[1].x+geom[1].w-rowBox.x-rowBox.width)<=2,id+' equal widths, full row '+JSON.stringify(geom));
      assert.ok(Math.abs((geom[0].x+geom[1].x+geom[1].w)/2-cx)<=2,id+' center first row');
      if(layout===3)assert.ok(geom[2].y>geom[0].y&&Math.abs(geom[2].x+geom[2].w/2-cx)<=2,id+' center lower row');
-     if(layout===4)assert.ok(geom[2].y>geom[0].y&&Math.abs(geom[2].y-geom[3].y)<=1,id+' second row');
+     if(layout===4)assert.ok(geom[2].y>geom[0].y&&Math.abs(geom[2].y-geom[3].y)<=1&&Math.abs(geom[2].w-geom[3].w)<=1&&Math.abs(geom[2].x-rowBox.x)<=2&&Math.abs(geom[3].x+geom[3].w-rowBox.x-rowBox.width)<=2,id+' second row');
     }
    };
    for(const [id,labels,center,layout] of specs){
@@ -61,7 +62,7 @@ const path = require('node:path');
    }
    for(const [id,title,labels,center,layout] of [
     ['auditResume','Edição não concluída',['Cancelar','Continuar'],true,2],
-    ['auditBackupReminder','Backup de segurança',['Exportar backup','Agora não'],false,2],
+    ['auditBackupReminder','Backup de segurança',['Agora não','Exportar backup'],false,2],
     ['auditSaveFailure','Falha ao salvar',['Exportar backup','Tentar novamente','Descartar alterações'],true,3],
     ['tabConflictDialog','Sessão simultânea',['Atualizar sessão'],true,1],
     ['tabConflictDialog','Sessão simultânea',['Exportar backup','Atualizar sessão'],true,2],
