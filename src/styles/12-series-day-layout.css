@@ -305,10 +305,23 @@
 .day-completed-check{font-size:11px;line-height:1;color:#d7ff00;}
 .daynav .daybtn.today-notice{background:#d7ff00!important;color:#10120a!important;border-radius:7px!important;}
 .daynav .daybtn.today-notice .daybtn-label{color:#10120a!important;-webkit-text-fill-color:#10120a!important;font-size:clamp(9px,2.8vw,12px)!important;letter-spacing:-.4px!important;}
-#progressOverview > .progress-summary{min-height:46px!important;height:46px!important;padding:4px 8px!important;}
-#progressOverview > .progress-summary > .stat{min-height:0!important;padding:0 2px!important;}
-#progressOverview > .progress-summary .summary-stat-icon{width:12px!important;height:12px!important;flex:0 0 12px!important;}
-#progressOverview > .progress-summary > .progress-summary-divider{height:22px!important;min-height:22px!important;}
+#progressOverview > .progress-summary{min-height:52px!important;height:auto!important;padding:5px 8px!important;}
+#progressOverview > .progress-summary > .stat{height:auto!important;min-height:0!important;padding:0 2px!important;}
+#progressOverview > .progress-summary .summary-stat-icon{width:14px!important;height:14px!important;flex:0 0 14px!important;}
+#progressOverview > .progress-summary > .progress-summary-divider{height:24px!important;min-height:24px!important;}
+#progressOverview > .progress-summary > .stat b{font-size:clamp(14px,2.1vw,18px)!important;}
+#progressOverview > .progress-summary > .stat small{font-size:clamp(11px,1.35vw,13px)!important;white-space:normal!important;}
+#progressOverview > .progress-summary > #progressOverviewToggle{flex:0 0 30px!important;width:30px!important;min-width:30px!important;height:30px!important;min-height:30px!important;}
+#progressOverview > .progress-summary > #progressOverviewToggle svg{width:18px!important;height:18px!important;flex:0 0 18px!important;}
+@media(max-width:390px){
+ #progressOverview > .progress-summary > .stat b{font-size:13px!important;}
+ #progressOverview > .progress-summary > .stat small{font-size:10px!important;}
+}
+@media(max-width:360px){
+ #progressOverview > .progress-summary{padding-inline:6px!important;gap:3px!important;}
+ #progressOverview > .progress-summary > .stat{padding-inline:0!important;}
+ #progressOverview > .progress-summary > .progress-summary-divider{margin-inline:1px!important;}
+}
 #infoCatalogModal .catalog-entry>div:not(.catalog-list):not(.muscle-unit-field123)>.catalog-list-toggle{padding-right:10px!important;}
 .styled-select-menu[data-portal="true"]{right:auto;box-sizing:border-box;}
 

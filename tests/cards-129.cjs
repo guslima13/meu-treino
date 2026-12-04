@@ -16,7 +16,7 @@ const path = require('node:path');
    const errors=[];page.on('pageerror',e=>errors.push(String(e)));
    await page.goto('http://127.0.0.1:'+server.address().port+'/');
    await page.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
-   assert.match(await page.locator('.menu-version').textContent(),/1\.1\.39/);
+   assert.match(await page.locator('.menu-version').textContent(),/1\.1\.40/);
    const ids=await page.locator('.confirm-backdrop[id]').evaluateAll(ns=>ns.map(n=>n.id));
    for(const id of ids){
     const overlay=page.locator('#'+id);
@@ -109,15 +109,24 @@ const path = require('node:path');
    const page=await browser.newPage({viewport:{width,height:844},serviceWorkers:'block',reducedMotion:'reduce'});
    await page.goto('http://127.0.0.1:'+server.address().port+'/');
    await page.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
+   const bar=page.locator('#progressOverview > .progress-summary');
+   const inspectBar=()=>bar.evaluate(e=>{const r=e.getBoundingClientRect(),cs=[...e.querySelectorAll('.stat, .stat b, .stat small, .summary-stat-icon, #progressOverviewToggle, #progressOverviewToggle svg, .progress-summary-divider')];return {height:r.height,scroll:e.scrollWidth,client:e.clientWidth,inside:cs.every(c=>{const b=c.getBoundingClientRect();return b.left>=r.left-1&&b.right<=r.right+1&&b.top>=r.top-1&&b.bottom<=r.bottom+1}),fit:cs.filter(c=>c.matches('.stat b,.stat small,.stat')).every(c=>c.scrollWidth<=c.clientWidth+1),icon:getComputedStyle(e.querySelector('.summary-stat-icon')).width,number:getComputedStyle(e.querySelector('.stat b')).fontSize,label:getComputedStyle(e.querySelector('.stat small')).fontSize,arrow:getComputedStyle(e.querySelector('#progressOverviewToggle svg')).width};});
+   const collapsed=await inspectBar();assert.ok(collapsed.height>=52&&collapsed.height<=64&&collapsed.inside&&collapsed.fit&&collapsed.scroll<=collapsed.client+1&&collapsed.icon==='14px'&&collapsed.arrow==='18px',JSON.stringify({width,collapsed}));
+   if(width<=390){assert.equal(collapsed.number,'13px');assert.equal(collapsed.label,'10px');}
+   await page.locator('#progressOverviewToggle').click();assert.equal(await page.locator('#progressOverviewToggle').getAttribute('aria-expanded'),'true');
+   const expanded=await inspectBar();assert.deepEqual(expanded,collapsed,'Barra mantém geometria quando expandida');
+   await page.locator('#progressOverviewToggle').click();assert.equal(await page.locator('#progressOverviewToggle').getAttribute('aria-expanded'),'false');
    await page.evaluate(()=>openWeeklyEvolution());
-   for(const scenario of [{first:null,last:null,fromZero:null,evolution:null},{first:12.5,last:25,fromZero:null,evolution:100},{first:30,last:10,fromZero:null,evolution:-66.67},{first:0,last:1234.56,fromZero:1234.56,evolution:null},{first:12,last:123.5,fromZero:null,evolution:929.17,aerobic:true}]){
+   for(const scenario of [{first:null,last:null,fromZero:null,evolution:null},{first:14.17,last:14.63,fromZero:null,evolution:3.24},{first:12.5,last:25,fromZero:null,evolution:100},{first:30,last:10,fromZero:null,evolution:-66.67},{first:0,last:1234.56,fromZero:1234.56,evolution:null},{first:12,last:123.5,fromZero:null,evolution:929.17,aerobic:true}]){
     await page.evaluate(m=>{document.getElementById('weeklyEvolutionContent').innerHTML=weeklyPeriodSummary139(m,!!m.aerobic);},scenario);
-    const boxes=await page.locator('.weekly131-overview .weekly-period-summary>div').evaluateAll(es=>es.map(e=>{const r=e.getBoundingClientRect(),children=[...e.children];return {width:r.width,height:r.height,scroll:e.scrollWidth,client:e.clientWidth,children:children.map(ch=>{const b=ch.getBoundingClientRect();return {center:Math.abs((b.left+b.right-r.left-r.right)/2),inside:b.top>=r.top-1&&b.bottom<=r.bottom+1,fit:ch.scrollWidth<=ch.clientWidth+1}})}}));
-    assert.equal(boxes.length,3);assert.ok(boxes.every(b=>b.height>=108&&Math.abs(b.height-boxes[0].height)<=1&&Math.abs(b.width-boxes[0].width)<=1&&b.scroll<=b.client+1&&b.children.every(c=>c.center<=2&&c.inside&&c.fit)),JSON.stringify({width,scenario,boxes}));
+    const boxes=await page.locator('.weekly131-overview .weekly-period-summary>div').evaluateAll(es=>es.map(e=>{const r=e.getBoundingClientRect(),children=[...e.children];return {width:r.width,height:r.height,scroll:e.scrollWidth,client:e.clientWidth,children:children.map(ch=>{const b=ch.getBoundingClientRect();return {center:Math.abs((b.left+b.right-r.left-r.right)/2),inside:b.top>=r.top-1&&b.bottom<=r.bottom+1,fit:ch.scrollWidth<=ch.clientWidth+1&&ch.scrollHeight<=ch.clientHeight+1}})}}));
+    assert.equal(boxes.length,3);assert.ok(boxes.every(b=>b.height>=96&&b.height<=116&&Math.abs(b.height-boxes[0].height)<=1&&Math.abs(b.width-boxes[0].width)<=1&&b.scroll<=b.client+1&&b.children.every(c=>c.center<=2&&c.inside&&c.fit)),JSON.stringify({width,scenario,boxes}));
     assert.equal(await page.locator('.weekly139-metric-icon[aria-hidden="true"]').count(),3);
+    if(width>=390&&scenario.evolution===3.24)assert.ok(boxes.every(b=>Math.abs(b.height-96)<=1),'96px para valores usuais '+JSON.stringify(boxes));
+    if(scenario.first===null)assert.equal(await page.locator('.weekly137-insufficient').textContent(),'Sem dados suficientes');
    }
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
-   console.log(JSON.stringify({width,weeklyMetricCards:'passed',scenarios:5}));await page.close();
+   console.log(JSON.stringify({width,weeklyMetricCards:'passed',progressBar:'passed',scenarios:6}));await page.close();
   }
  }finally{await browser.close();server.close()}
 })().catch(e=>{console.error(e);process.exit(1)});
