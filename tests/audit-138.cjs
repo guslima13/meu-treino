@@ -475,7 +475,11 @@ const server=http.createServer((req,res)=>{
       const prior=f=>execFileSync('git',['show',stable+':'+f],{maxBuffer:4*1024*1024});
       const priorHtml=prior('index.html').toString('utf8');
       legacyFiles={'index.html':legacyAlias?priorHtml.replace("register('./service-worker.js'","register('./sw.js'"):priorHtml,'service-worker.js':prior('service-worker.js'),'sw.js':prior('sw.js')};
-      const a=await c.newPage();await a.goto(upgradeUrl);
+      const a=await c.newPage();
+      // Capture the exact source at document entry, after the previous version's
+      // pagehide/visibilitychange saves but before the candidate runs any code.
+      await a.addInitScript(()=>{window.upgradeEntrySource=Object.fromEntries(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)]));});
+      await a.goto(upgradeUrl);
       await a.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
       assert.ok((await a.locator('.menu-version').textContent()).includes(oldVersion));
       await a.evaluate(async()=>{await navigator.serviceWorker.ready;});
@@ -492,7 +496,23 @@ const server=http.createServer((req,res)=>{
       await a.locator('#safeUpdateDialog').getByRole('button',{name:'Atualizar',exact:true}).click();
       await a.waitForFunction(()=>document.querySelector('.menu-version')?.textContent.includes('1.1.41')&&typeof state==='object'&&globalThis.MeuTreinoWorkoutUI?.active&&document.getElementById('mtSessionGate').hidden,{},{timeout:20000});
       assert.equal(await a.evaluate(()=>state.futureAdjustments.some(n=>n.id==='upgrade139'&&n.text==='Preservar na atualização')),true);
-      const previous=JSON.parse(raw);assert.deepEqual(await a.evaluate(()=>state.futureAdjustments),previous.futureAdjustments);assert.equal(await a.evaluate(()=>localStorage.getItem('smartWorkoutData')),raw);
+      const previous=JSON.parse(raw);
+      assert.deepEqual(await a.evaluate(()=>state.futureAdjustments),previous.futureAdjustments);
+      const migration=await a.evaluate(async()=>{
+        const repo=await MeuTreinoIndexedDB.open();try{return {entry:window.upgradeEntrySource,after:Object.fromEntries(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)])),db:await repo.read()};}finally{repo.close();}
+      });
+      // No legacy writes after entering the candidate, and the exact final
+      // source is what was copied into IndexedDB, including all internal fields.
+      assert.deepEqual(migration.after,migration.entry);
+      assert.equal(migration.db.values.smartWorkoutData,migration.entry.smartWorkoutData);
+      assert.ok(migration.db.values.meuTreinoMigrationSourceFingerprintV1);
+      // The old runtime saves the calendar selection and may refresh the draft
+      // generation on pagehide. Compare all other fields without exception.
+      const finalLegacy=JSON.parse(migration.entry.smartWorkoutData);
+      assert.ok(['Segunda','Terça','Quarta','Quinta','Sexta','Sábado'].includes(finalLegacy.selectedDay));
+      assert.equal(typeof finalLegacy.auditDraftGeneration138,'string');
+      assert.ok(finalLegacy.auditDraftGeneration138.length);
+      assert.deepEqual(finalLegacy,{...previous,selectedDay:finalLegacy.selectedDay,auditDraftGeneration138:finalLegacy.auditDraftGeneration138});
       assert.equal(await a.evaluate(async oldCache=>{const keys=await caches.keys();return keys.includes('meu-treino-v52')&&keys.includes('outro-app-cache')&&!keys.includes(oldCache)&&!keys.includes('meu-treino-v48')&&!keys.includes('meu-treino-cache-v6');},oldCache),true);
       assert.equal(await a.evaluate(()=>navigator.serviceWorker.controller.scriptURL.endsWith('/sw.js')),legacyAlias);
       const second=await c.newPage();await second.goto(upgradeUrl);await second.locator('#mtSessionRetry').waitFor({state:'visible'});assert.equal(await second.evaluate(()=>typeof state),'undefined');await second.close();
