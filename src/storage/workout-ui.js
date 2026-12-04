@@ -4,15 +4,29 @@
 (function(root){
  'use strict';
  let connected=null,inFlight=null;
- const allowed=new Set(['start','mark','markExercise','changeLoad','finish','reopen']);
+ const allowed=new Set(['start','mark','markExercise','changeLoad','finish','reopen','libraryAction']);
  function publish(session){
   const next=session.confirmed();
   const reopened=Object.entries(next.sessions||{}).some(([d,s])=>s?.status==='active'&&s.actionRecovery&&state.sessions?.[d]?.status==='finished');
+  const currentChanged=state.trainingLibrary?.current?.id!==next.trainingLibrary?.current?.id;
+  const archivedChanged=JSON.stringify((state.trainingLibrary?.archived||[]).map(t=>t.id))!==JSON.stringify((next.trainingLibrary?.archived||[]).map(t=>t.id));
   state=next;editingWorkout=!!state.editRollback;
-  if(reopened)hideUndo();
+  if(reopened||currentChanged||archivedChanged)hideUndo();
+  if(currentChanged||archivedChanged){
+   day=days.includes(next.selectedDay)?next.selectedDay:days[0];
+   exerciseCollapseOverrides.clear();
+   if(currentChanged)resetWeeklyFichaSelection();
+  }
   durableState=JSON.stringify(next);
   if(typeof futureRefreshMenu==='function')futureRefreshMenu();
   auditRenderNavigation();
+  if(currentChanged||archivedChanged){
+   if(currentChanged){
+    setLibraryTab('current');
+    document.getElementById('backupMenuConfirm').scrollTop=0;
+    if(next.buildMode)closeBackupMenu();
+   }else renderTrainingLibrary();
+  }
   if(Object.values(state.sessions||{}).every(s=>!isWorkoutOpenStatus(s?.status)))document.getElementById('forgottenWorkoutConfirm').hidden=true;
  }
  function failed(session){

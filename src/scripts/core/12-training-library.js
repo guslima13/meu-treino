@@ -183,7 +183,7 @@ function prepareLibraryAction(source,p,selectedDay){
  if(p.action==='new'||p.action==='activate')for(const d of days)if(!next.sessions?.[d])getWorkoutStatusForDay(d,next);
  return next;
 }
-function confirmLibraryAction(){if(protectedWorkoutDay())return;const p=libraryPending;closeLibraryConfirm();if(!p)return;if(hasWorkoutInProgress()){ruleBusy();return;}if(libraryLocked())return;let next;try{next=prepareLibraryAction(state,p,day);}catch(e){return;}if(commitLibrary(next)&&p.action!=='delete'){setLibraryTab('current');document.getElementById('backupMenuConfirm').scrollTop=0;if(p.action==='new'){closeBackupMenu();persistUiState();}}}
+function confirmLibraryAction(){if(protectedWorkoutDay())return;const p=libraryPending;closeLibraryConfirm();if(!p)return;if(hasWorkoutInProgress()){ruleBusy();return;}if(libraryLocked())return;if(globalThis.MeuTreinoWorkoutUI?.route('libraryAction',{action:p.action,id:p.id??null,confirmed:true,selectedDay:day}))return;let next;try{next=prepareLibraryAction(state,p,day);}catch(e){return;}if(commitLibrary(next)&&p.action!=='delete'){setLibraryTab('current');document.getElementById('backupMenuConfirm').scrollTop=0;if(p.action==='new'){closeBackupMenu();persistUiState();}}}
 
 let libraryRenameId=null,libraryViewId=null;
 function renameLibrary(id){if(protectedWorkoutDay())return;if(workoutStorageReadBlocked)return;const l=state.trainingLibrary,t=[l.current,...l.archived].find(x=>x.id===id);if(!t)return;libraryRenameId=id;const input=document.getElementById('libraryRenameInput');input.value=t.name;document.getElementById('libraryRename').hidden=false;input.focus();input.select();auditRememberForm('libraryRenameForm');}
