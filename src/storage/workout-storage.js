@@ -48,7 +48,8 @@
   }
   async commitRestore(candidate,metadata={}){
    this.guard();
-   const next=clone(candidate);delete next.futureDraft;
+   const next=clone(candidate);
+   if(next.futureDraft!=null&&this.validateDraft(clone(next),clone(next.futureDraft))!==true)throw Error('Rascunho inconsistente');
    const generation=this.newGeneration();
    if(typeof generation!=='string'||!generation||generation===next.auditDraftGeneration138)throw Error('Geração inválida');
    next.auditDraftGeneration138=generation;this.checkWorkout(next);
