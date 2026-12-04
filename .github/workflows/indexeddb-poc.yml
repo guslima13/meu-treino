@@ -15,6 +15,7 @@ on:
       - 'tests/indexeddb-library.cjs'
       - 'tests/indexeddb-ficha-modes.cjs'
       - 'tests/indexeddb-ficha-structure.cjs'
+      - 'tests/indexeddb-catalog-attributes.cjs'
       - 'src/scripts/core/09-exercise-replace.js'
       - 'src/scripts/core/10-exercise-move-delete.js'
       - 'src/scripts/core/11-catalog.js'
@@ -58,6 +59,7 @@ jobs:
       - run: node tests/indexeddb-library.cjs ${{ matrix.browser }}
       - run: node tests/indexeddb-ficha-modes.cjs ${{ matrix.browser }}
       - run: node tests/indexeddb-ficha-structure.cjs ${{ matrix.browser }}
+      - run: node tests/indexeddb-catalog-attributes.cjs ${{ matrix.browser }}
       - run: node tests/indexeddb-poc.cjs ${{ matrix.browser }}
       - uses: actions/upload-artifact@v4
         if: always()
