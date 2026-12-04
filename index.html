@@ -8621,6 +8621,7 @@ function markNewExerciseForPicker(exercise){
 function clearNewExercisePickerMark(exercise){
   const signature=exerciseVariationSignature(exercise);
   if(!signature) return;
+  if(newExercisePickerSignatures.has(signature)&&globalThis.MeuTreinoWorkoutUI?.route('clearCatalogMarker',{signature,selectedDay:day},()=>renderExerciseCatalogList()))return;
   if(newExercisePickerSignatures.delete(signature)) persistNewExercisePickerSignatures();
 }
 function getAllExerciseVariants(){
@@ -8879,6 +8880,7 @@ function saveExerciseVariation(){
     const conflict=registrationConflictIn(existing,variation,original);
     if(conflict==='muscle'){requestDistinctExerciseName(variation,original,name=>{pendingExerciseRename.newName=name;pendingExerciseVariationName=name;saveExerciseVariation();});return;}
     if(conflict){variationCollision(conflict);return;}
+    if(globalThis.MeuTreinoWorkoutUI?.route('renameCatalogExercise',{signature:pendingExerciseRename.signature,newName:pendingExerciseRename.newName,variation,confirmed:true,selectedDay:day},()=>{pendingExerciseRename=null;closeExerciseVariation();auditRefreshCatalog();document.getElementById('catalogFeedback').textContent=`Exercício renomeado para "${variation.name}" com atributos atualizados.`;}))return;
     hideUndo();
     prepareCatalogExerciseRename(state,pendingExerciseRename.signature,pendingExerciseRename.newName,variation);
     pendingExerciseRename=null;closeExerciseVariation();save();renderAllCatalogLists();refreshAllStyledSelects();render();
@@ -8887,6 +8889,8 @@ function saveExerciseVariation(){
   const conflict=registrationConflictIn(registrationCandidates(),variation);
   if(conflict==='muscle'){requestDistinctExerciseName(variation,null,name=>{pendingExerciseVariationName=name;saveExerciseVariation();});return;}
   if(conflict){variationCollision(conflict);return;}
+  const registeredName=pendingExerciseVariationName;
+  if(globalThis.MeuTreinoWorkoutUI?.route('registerExercise',{exercise:variation,selectedDay:day},()=>{const search=document.getElementById('exerciseCatalogSearch');if(search)search.value='';auditRefreshCatalog();document.getElementById('newExercise').value='';document.getElementById('catalogFeedback').textContent=existing.length?`Variação de "${registeredName}" cadastrada com sucesso.`:`Exercício "${registeredName}" cadastrado com sucesso.`;closeExerciseVariation();}))return;
   hideUndo();
   state.newExercisePickerSignatures=[...newExercisePickerSignatures];
   const registered=prepareCatalogRegistration(state,variation);
@@ -8900,6 +8904,7 @@ function saveExerciseVariation(){
   closeExerciseVariation();
 }
 
+function auditRefreshCatalog(){renderAllCatalogLists();refreshAllStyledSelects();auditRenderNavigation();}
 function renderAllCatalogLists(){
   Object.keys(catalogLabels).forEach(renderCatalogList);
   renderExerciseCatalogList();
@@ -9158,6 +9163,7 @@ function saveExerciseCatalogRename(){
     [['variationMuscle','muscle'],['variationEquipment','equipment'],['variationExecution','execution'],['variationGrip','grip']].forEach(([id,key])=>{const el=document.getElementById(id);if([...el.options].some(o=>comparisonKey(o.value)===comparisonKey(values[key])))el.value=[...el.options].find(o=>comparisonKey(o.value)===comparisonKey(values[key])).value;});
     refreshAllStyledSelects();return true;
   }
+  if(globalThis.MeuTreinoWorkoutUI?.route('renameCatalogExercise',{signature:pendingExerciseRename.signature,newName,confirmed:true,selectedDay:day},()=>{closeCatalogEdit();pendingExerciseRename=null;auditRefreshCatalog();document.getElementById('catalogFeedback').textContent=`Exercício renomeado para "${newName}".`;}))return true;
   hideUndo();
   prepareCatalogExerciseRename(state,pendingExerciseRename.signature,newName);
   closeCatalogEdit();pendingExerciseRename=null;if(!save())return;renderAllCatalogLists();refreshAllStyledSelects();render();
@@ -9190,6 +9196,7 @@ function performDeleteExerciseFromGlobalCatalog(signature,label){
   if(!signature || ruleLinkedNotice(signature)) return;
   const master=state.exerciseCatalog.find(e=>exerciseVariationSignature(e)===signature);if(master&&Object.values(state.workouts).flat().some(e=>e.id===master.id)){showCatalogNotice('Excluir exercício','Este exercício está vinculado à ficha atual. Retire-o da ficha antes de excluí-lo do cadastro.');return;}
   if(protectedRollbackExercises110().some(e=>exerciseVariationSignature(e)===signature||master&&e.id===master.id)){showCatalogNotice("Excluir exercício","Este exercício está vinculado à ficha que poderá ser restaurada. Conclua ou cancele o modo em andamento antes de excluí-lo.");return;}
+  if(globalThis.MeuTreinoWorkoutUI?.route('deleteCatalogExercise',{signature,confirmed:true,selectedDay:day},()=>{auditRefreshCatalog();document.getElementById('catalogFeedback').textContent=`Exercício "${label||'variação'}" excluído com sucesso.`;},'Exercício excluído do cadastro geral'))return;
   recordUndo('Exercício excluído do cadastro geral');
   state.newExercisePickerSignatures=[...newExercisePickerSignatures];
   prepareCatalogDelete(state,signature);
@@ -14114,12 +14121,14 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
    }
    return state;
   }
-  async mutate(selectedDay,apply){
+  async mutate(selectedDay,apply,catalogSource=null){
    this.storage.guard();
    if(this.rules.clockUnsafe())throw Error('Relógio inconsistente');
    const candidate=this.confirmed(),now=this.rules.now();
+   const previous=catalogSource?structuredClone(candidate):null;
    const changed=apply(candidate);
    if(changed===false)return this.confirmed();
+   if(previous&&this.rules.syncCatalogDraft)this.rules.syncCatalogDraft(candidate,previous,catalogSource);
    this.rules.prepare(candidate,selectedDay??candidate.selectedDay);
    await this.storage.commitWorkout(candidate,{clock:now});
    return this.confirmed();
@@ -14144,7 +14153,11 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
   }
   async registerExercise({exercise,selectedDay}){
    if(!exercise||typeof exercise!=='object')throw Error('Exercício inválido');
-   return this.mutate(selectedDay,x=>{this.rules.registerExercise(x,exercise);});
+   return this.mutate(selectedDay,x=>{this.rules.registerExercise(x,exercise);},'ordinary');
+  }
+  async clearCatalogMarker({signature,selectedDay}){
+   if(typeof signature!=='string')throw Error('Marcador inválido');
+   return this.mutate(selectedDay,x=>{const markers=x.newExercisePickerSignatures||[];if(!markers.includes(signature))return false;x.newExercisePickerSignatures=markers.filter(s=>s!==signature);});
   }
   async libraryAction({action,id=null,confirmed=false,selectedDay}){
    if(confirmed!==true)throw Error('Confirmação da ficha obrigatória');
@@ -14188,7 +14201,7 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
   }
   async deleteCatalogExercise({signature,confirmed=false,selectedDay}){
    if(confirmed!==true||typeof signature!=='string')throw Error('Confirmação de exclusão obrigatória');
-   return this.mutate(selectedDay,x=>this.rules.deleteCatalogExercise(x,signature));
+   return this.mutate(selectedDay,x=>this.rules.deleteCatalogExercise(x,signature),'ordinary');
   }
   async catalogAttribute({action,category,value,newValue,unit=null,preposition=null,replacements={},confirmed=false,selectedDay}){
    if(confirmed!==true)throw Error('Confirmação obrigatória');
@@ -14201,7 +14214,7 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
   }
   async renameCatalogExercise({signature,newName,variation=null,confirmed=false,selectedDay}){
    if(confirmed!==true)throw Error('Confirmação obrigatória');
-   return this.mutate(selectedDay,x=>this.rules.renameExercise(x,signature,newName,variation));
+   return this.mutate(selectedDay,x=>this.rules.renameExercise(x,signature,newName,variation),'ordinary');
   }
   async futureAction(operation){
    this.storage.guard();
@@ -14416,6 +14429,7 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
    fresh:()=>freshWorkoutState(),normalize:x=>normalizeState(x),isOpen:isWorkoutOpenStatus,
    start:prepareStartedWorkout,mark:prepareSetMark,markExercise:prepareExerciseMarks,changeLoad:prepareLoadChange,finish:prepareFinishedWorkout,
    cancel:prepareCancelledWorkout,reopen:prepareReopenedWorkout,
+   syncCatalogDraft:(x,previous,source)=>{if(!x.editRollback&&!x.buildRollback)return;syncCommittedConsultations120(x,previous,source);const conflict=registrationChangeConflict(effectiveCatalog120(previous),effectiveCatalog120(x));if(conflict)throw Error('Variação incompatível: '+conflict);},
    registerExercise:prepareCatalogRegistration,libraryAction:prepareLibraryAction,libraryCommit:prepareLibraryCommit,renameFicha:prepareRenameFicha,
    undoKey:undoStateKey,undoAllowed:isUndoMessageAllowed,undoSnapshot,undoEquivalent,inverseAction:applyInverseAction,
    beginEdit:prepareBeginEditing,finishEdit:prepareConcludeEditing,cancelEdit:prepareRestoreEditing,exitEdit:prepareExitUnchangedEditing,
@@ -14437,13 +14451,14 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
 (function(root){
  'use strict';
  let connected=null,inFlight=null,afterCommit=null;
- const allowed=new Set(['start','mark','markExercise','changeLoad','finish','reopen','libraryAction','renameFicha','fichaMode','editCard','fichaStructure','undoAction']);
+ const allowed=new Set(['start','mark','markExercise','changeLoad','finish','reopen','libraryAction','renameFicha','fichaMode','editCard','fichaStructure','undoAction','registerExercise','renameCatalogExercise','deleteCatalogExercise','clearCatalogMarker']);
  function publish(session){
   const next=session.confirmed();
   const reopened=Object.entries(next.sessions||{}).some(([d,s])=>s?.status==='active'&&s.actionRecovery&&state.sessions?.[d]?.status==='finished');
   const currentChanged=state.trainingLibrary?.current?.id!==next.trainingLibrary?.current?.id;
   const archivedChanged=JSON.stringify((state.trainingLibrary?.archived||[]).map(t=>t.id))!==JSON.stringify((next.trainingLibrary?.archived||[]).map(t=>t.id));
   state=next;editingWorkout=!!state.editRollback;
+  newExercisePickerSignatures.clear();for(const sig of state.newExercisePickerSignatures||[])newExercisePickerSignatures.add(sig);
   if(reopened||currentChanged||archivedChanged)hideUndo();
   if(currentChanged||archivedChanged){
    day=days.includes(next.selectedDay)?next.selectedDay:days[0];

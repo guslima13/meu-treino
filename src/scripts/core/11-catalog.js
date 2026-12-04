@@ -88,6 +88,7 @@ function markNewExerciseForPicker(exercise){
 function clearNewExercisePickerMark(exercise){
   const signature=exerciseVariationSignature(exercise);
   if(!signature) return;
+  if(newExercisePickerSignatures.has(signature)&&globalThis.MeuTreinoWorkoutUI?.route('clearCatalogMarker',{signature,selectedDay:day},()=>renderExerciseCatalogList()))return;
   if(newExercisePickerSignatures.delete(signature)) persistNewExercisePickerSignatures();
 }
 function getAllExerciseVariants(){
@@ -346,6 +347,7 @@ function saveExerciseVariation(){
     const conflict=registrationConflictIn(existing,variation,original);
     if(conflict==='muscle'){requestDistinctExerciseName(variation,original,name=>{pendingExerciseRename.newName=name;pendingExerciseVariationName=name;saveExerciseVariation();});return;}
     if(conflict){variationCollision(conflict);return;}
+    if(globalThis.MeuTreinoWorkoutUI?.route('renameCatalogExercise',{signature:pendingExerciseRename.signature,newName:pendingExerciseRename.newName,variation,confirmed:true,selectedDay:day},()=>{pendingExerciseRename=null;closeExerciseVariation();auditRefreshCatalog();document.getElementById('catalogFeedback').textContent=`Exercício renomeado para "${variation.name}" com atributos atualizados.`;}))return;
     hideUndo();
     prepareCatalogExerciseRename(state,pendingExerciseRename.signature,pendingExerciseRename.newName,variation);
     pendingExerciseRename=null;closeExerciseVariation();save();renderAllCatalogLists();refreshAllStyledSelects();render();
@@ -354,6 +356,8 @@ function saveExerciseVariation(){
   const conflict=registrationConflictIn(registrationCandidates(),variation);
   if(conflict==='muscle'){requestDistinctExerciseName(variation,null,name=>{pendingExerciseVariationName=name;saveExerciseVariation();});return;}
   if(conflict){variationCollision(conflict);return;}
+  const registeredName=pendingExerciseVariationName;
+  if(globalThis.MeuTreinoWorkoutUI?.route('registerExercise',{exercise:variation,selectedDay:day},()=>{const search=document.getElementById('exerciseCatalogSearch');if(search)search.value='';auditRefreshCatalog();document.getElementById('newExercise').value='';document.getElementById('catalogFeedback').textContent=existing.length?`Variação de "${registeredName}" cadastrada com sucesso.`:`Exercício "${registeredName}" cadastrado com sucesso.`;closeExerciseVariation();}))return;
   hideUndo();
   state.newExercisePickerSignatures=[...newExercisePickerSignatures];
   const registered=prepareCatalogRegistration(state,variation);
@@ -367,6 +371,7 @@ function saveExerciseVariation(){
   closeExerciseVariation();
 }
 
+function auditRefreshCatalog(){renderAllCatalogLists();refreshAllStyledSelects();auditRenderNavigation();}
 function renderAllCatalogLists(){
   Object.keys(catalogLabels).forEach(renderCatalogList);
   renderExerciseCatalogList();
@@ -625,6 +630,7 @@ function saveExerciseCatalogRename(){
     [['variationMuscle','muscle'],['variationEquipment','equipment'],['variationExecution','execution'],['variationGrip','grip']].forEach(([id,key])=>{const el=document.getElementById(id);if([...el.options].some(o=>comparisonKey(o.value)===comparisonKey(values[key])))el.value=[...el.options].find(o=>comparisonKey(o.value)===comparisonKey(values[key])).value;});
     refreshAllStyledSelects();return true;
   }
+  if(globalThis.MeuTreinoWorkoutUI?.route('renameCatalogExercise',{signature:pendingExerciseRename.signature,newName,confirmed:true,selectedDay:day},()=>{closeCatalogEdit();pendingExerciseRename=null;auditRefreshCatalog();document.getElementById('catalogFeedback').textContent=`Exercício renomeado para "${newName}".`;}))return true;
   hideUndo();
   prepareCatalogExerciseRename(state,pendingExerciseRename.signature,newName);
   closeCatalogEdit();pendingExerciseRename=null;if(!save())return;renderAllCatalogLists();refreshAllStyledSelects();render();
@@ -657,6 +663,7 @@ function performDeleteExerciseFromGlobalCatalog(signature,label){
   if(!signature || ruleLinkedNotice(signature)) return;
   const master=state.exerciseCatalog.find(e=>exerciseVariationSignature(e)===signature);if(master&&Object.values(state.workouts).flat().some(e=>e.id===master.id)){showCatalogNotice('Excluir exercício','Este exercício está vinculado à ficha atual. Retire-o da ficha antes de excluí-lo do cadastro.');return;}
   if(protectedRollbackExercises110().some(e=>exerciseVariationSignature(e)===signature||master&&e.id===master.id)){showCatalogNotice("Excluir exercício","Este exercício está vinculado à ficha que poderá ser restaurada. Conclua ou cancele o modo em andamento antes de excluí-lo.");return;}
+  if(globalThis.MeuTreinoWorkoutUI?.route('deleteCatalogExercise',{signature,confirmed:true,selectedDay:day},()=>{auditRefreshCatalog();document.getElementById('catalogFeedback').textContent=`Exercício "${label||'variação'}" excluído com sucesso.`;},'Exercício excluído do cadastro geral'))return;
   recordUndo('Exercício excluído do cadastro geral');
   state.newExercisePickerSignatures=[...newExercisePickerSignatures];
   prepareCatalogDelete(state,signature);

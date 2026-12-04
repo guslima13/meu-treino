@@ -200,5 +200,32 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+(req
   const final=await read();assert.equal(await p.locator('#auditResume').count(),0,'Uma nova edição não é uma edição recuperada na inicialização');assert.equal(final.edit,false);assert.deepEqual(final.mon,['integration-c']);assert.deepEqual(final.tue,['integration-a']);assert.ok(!final.adjustments.some(t=>t.id==='note-b'));assert.deepEqual(final.history,fixture.history);assert.equal(final.legacy,fixture.legacy);
   console.log(JSON.stringify({engine,realStructureUI:true,reorder:true,move:true,swap:true,replace:true,delete:true,undo:true,retry:true,adjustmentConfirmation:true,historyPreserved:true,legacyUntouched:true}));
  }finally{await structureCtx.close();}
+ const catalogCtx=await browser.newContext({serviceWorkers:'block',timezoneId:'UTC'});
+ try{
+  const p=await catalogCtx.newPage();await p.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));await p.goto('http://127.0.0.1:'+server.address().port+'/');await p.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
+  const fixture=await p.evaluate(async()=>{
+   day='Segunda';
+   if(!futureCommit(x=>{const e={id:'catalog-ui-a',name:'Supino teste',muscle:'Peitoral',equipment:'Barra',execution:'Bilateral',grip:'Pronada',sets:2,loads:['20','25'],note:''};x.exerciseCatalog=[e];x.workouts=Object.fromEntries(days.map(d=>[d,[]]));x.workouts.Segunda=[structuredClone(e)];x.selectedDay=day;delete x.emptyNewLibrary;x.futureAdjustments=[];x.newExercisePickerSignatures=[];}))throw Error('Fixture');
+   startWorkout();toggleSet(0,0,true);finishWorkout();state.sessions.Segunda.returnExpiresAt=null;state.sessions.Segunda.resetExpiresAt=null;if(!save())throw Error('Expirar janela');
+   const legacy=localStorage.getItem('smartWorkoutData');
+   const repository=await MeuTreinoIndexedDB.open({name:'catalog-ui-audit'});const {session}=await MeuTreinoStorageSession.open({repository,legacyStorage:localStorage,rules:MeuTreinoAppRules.create()});window.testCatalogSession=session;MeuTreinoWorkoutUI.attachForAudit(session);openInfoCatalog();
+   return {legacy,history:structuredClone(state.completedWorkouts)};
+  });
+  const settled=()=>p.waitForFunction(()=>!MeuTreinoWorkoutUI.busy);
+  const read=()=>p.evaluate(()=>({catalog:state.exerciseCatalog,workouts:state.workouts,markers:state.newExercisePickerSignatures,history:state.completedWorkouts,revision:testCatalogSession.revision,legacy:localStorage.getItem('smartWorkoutData')}));
+  const initial=await read();
+  await p.evaluate(()=>{openExerciseVariation('Remada auditoria');window.originalPut=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(...args){const request=window.originalPut.apply(this,args);this.transaction.abort();return request;};saveExerciseVariation();});
+  await settled();await p.locator('#auditIndexedDBSaveFailure').waitFor({state:'visible'});assert.deepEqual((await read()).catalog,initial.catalog);assert.equal((await read()).revision,initial.revision);
+  await p.evaluate(()=>{IDBObjectStore.prototype.put=window.originalPut;});await p.locator('#auditIndexedDBSaveFailure').getByRole('button',{name:'Tentar novamente'}).click();await settled();
+  const created=await read();const item=created.catalog.find(e=>e.name==='Remada auditoria');assert.ok(item);assert.equal(created.markers.length,1);
+  await p.evaluate(()=>{const ex=state.exerciseCatalog.find(e=>e.id==='catalog-ui-a');pendingExerciseRename={signature:exerciseVariationSignature(ex),original:structuredClone(ex)};document.getElementById('catalogEditInput').value='Supino renomeado';saveExerciseCatalogRename();});await settled();
+  const renamed=await read();assert.equal(renamed.catalog.find(e=>e.id==='catalog-ui-a').name,'Supino renomeado');assert.equal(renamed.workouts.Segunda[0].name,'Supino renomeado');assert.deepEqual(renamed.history,fixture.history);
+  await p.evaluate(()=>{const ex=state.exerciseCatalog.find(e=>e.name==='Remada auditoria');clearNewExercisePickerMark(ex);});await settled();assert.equal((await read()).markers.length,0);
+  await p.evaluate(()=>{const ex=state.exerciseCatalog.find(e=>e.name==='Remada auditoria');performDeleteExerciseFromGlobalCatalog(exerciseVariationSignature(ex),ex.name);});await settled();assert.ok(!(await read()).catalog.some(e=>e.id===item.id));
+  await p.evaluate(()=>undoLastAction());await settled();assert.ok((await read()).catalog.some(e=>e.id===item.id));
+  await p.evaluate(()=>{const ex=state.exerciseCatalog.find(e=>e.id==='catalog-ui-a');performDeleteExerciseFromGlobalCatalog(exerciseVariationSignature(ex),ex.name);});await settled();assert.ok((await read()).catalog.some(e=>e.id==='catalog-ui-a'));
+  const final=await read();assert.deepEqual(final.history,fixture.history);assert.equal(final.legacy,fixture.legacy);
+  console.log(JSON.stringify({engine,realCatalogUI:true,registration:true,rename:true,delete:true,linkedProtection:true,marker:true,undo:true,retry:true,historyPreserved:true,legacyUntouched:true}));
+ }finally{await catalogCtx.close();}
  }finally{await browser?.close();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -24,12 +24,14 @@
    }
    return state;
   }
-  async mutate(selectedDay,apply){
+  async mutate(selectedDay,apply,catalogSource=null){
    this.storage.guard();
    if(this.rules.clockUnsafe())throw Error('Relógio inconsistente');
    const candidate=this.confirmed(),now=this.rules.now();
+   const previous=catalogSource?structuredClone(candidate):null;
    const changed=apply(candidate);
    if(changed===false)return this.confirmed();
+   if(previous&&this.rules.syncCatalogDraft)this.rules.syncCatalogDraft(candidate,previous,catalogSource);
    this.rules.prepare(candidate,selectedDay??candidate.selectedDay);
    await this.storage.commitWorkout(candidate,{clock:now});
    return this.confirmed();
@@ -54,7 +56,11 @@
   }
   async registerExercise({exercise,selectedDay}){
    if(!exercise||typeof exercise!=='object')throw Error('Exercício inválido');
-   return this.mutate(selectedDay,x=>{this.rules.registerExercise(x,exercise);});
+   return this.mutate(selectedDay,x=>{this.rules.registerExercise(x,exercise);},'ordinary');
+  }
+  async clearCatalogMarker({signature,selectedDay}){
+   if(typeof signature!=='string')throw Error('Marcador inválido');
+   return this.mutate(selectedDay,x=>{const markers=x.newExercisePickerSignatures||[];if(!markers.includes(signature))return false;x.newExercisePickerSignatures=markers.filter(s=>s!==signature);});
   }
   async libraryAction({action,id=null,confirmed=false,selectedDay}){
    if(confirmed!==true)throw Error('Confirmação da ficha obrigatória');
@@ -98,7 +104,7 @@
   }
   async deleteCatalogExercise({signature,confirmed=false,selectedDay}){
    if(confirmed!==true||typeof signature!=='string')throw Error('Confirmação de exclusão obrigatória');
-   return this.mutate(selectedDay,x=>this.rules.deleteCatalogExercise(x,signature));
+   return this.mutate(selectedDay,x=>this.rules.deleteCatalogExercise(x,signature),'ordinary');
   }
   async catalogAttribute({action,category,value,newValue,unit=null,preposition=null,replacements={},confirmed=false,selectedDay}){
    if(confirmed!==true)throw Error('Confirmação obrigatória');
@@ -111,7 +117,7 @@
   }
   async renameCatalogExercise({signature,newName,variation=null,confirmed=false,selectedDay}){
    if(confirmed!==true)throw Error('Confirmação obrigatória');
-   return this.mutate(selectedDay,x=>this.rules.renameExercise(x,signature,newName,variation));
+   return this.mutate(selectedDay,x=>this.rules.renameExercise(x,signature,newName,variation),'ordinary');
   }
   async futureAction(operation){
    this.storage.guard();

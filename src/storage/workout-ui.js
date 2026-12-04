@@ -4,13 +4,14 @@
 (function(root){
  'use strict';
  let connected=null,inFlight=null,afterCommit=null;
- const allowed=new Set(['start','mark','markExercise','changeLoad','finish','reopen','libraryAction','renameFicha','fichaMode','editCard','fichaStructure','undoAction']);
+ const allowed=new Set(['start','mark','markExercise','changeLoad','finish','reopen','libraryAction','renameFicha','fichaMode','editCard','fichaStructure','undoAction','registerExercise','renameCatalogExercise','deleteCatalogExercise','clearCatalogMarker']);
  function publish(session){
   const next=session.confirmed();
   const reopened=Object.entries(next.sessions||{}).some(([d,s])=>s?.status==='active'&&s.actionRecovery&&state.sessions?.[d]?.status==='finished');
   const currentChanged=state.trainingLibrary?.current?.id!==next.trainingLibrary?.current?.id;
   const archivedChanged=JSON.stringify((state.trainingLibrary?.archived||[]).map(t=>t.id))!==JSON.stringify((next.trainingLibrary?.archived||[]).map(t=>t.id));
   state=next;editingWorkout=!!state.editRollback;
+  newExercisePickerSignatures.clear();for(const sig of state.newExercisePickerSignatures||[])newExercisePickerSignatures.add(sig);
   if(reopened||currentChanged||archivedChanged)hideUndo();
   if(currentChanged||archivedChanged){
    day=days.includes(next.selectedDay)?next.selectedDay:days[0];

@@ -29,6 +29,7 @@
    fresh:()=>freshWorkoutState(),normalize:x=>normalizeState(x),isOpen:isWorkoutOpenStatus,
    start:prepareStartedWorkout,mark:prepareSetMark,markExercise:prepareExerciseMarks,changeLoad:prepareLoadChange,finish:prepareFinishedWorkout,
    cancel:prepareCancelledWorkout,reopen:prepareReopenedWorkout,
+   syncCatalogDraft:(x,previous,source)=>{if(!x.editRollback&&!x.buildRollback)return;syncCommittedConsultations120(x,previous,source);const conflict=registrationChangeConflict(effectiveCatalog120(previous),effectiveCatalog120(x));if(conflict)throw Error('Variação incompatível: '+conflict);},
    registerExercise:prepareCatalogRegistration,libraryAction:prepareLibraryAction,libraryCommit:prepareLibraryCommit,renameFicha:prepareRenameFicha,
    undoKey:undoStateKey,undoAllowed:isUndoMessageAllowed,undoSnapshot,undoEquivalent,inverseAction:applyInverseAction,
    beginEdit:prepareBeginEditing,finishEdit:prepareConcludeEditing,cancelEdit:prepareRestoreEditing,exitEdit:prepareExitUnchangedEditing,
