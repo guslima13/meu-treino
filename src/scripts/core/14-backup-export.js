@@ -52,7 +52,7 @@ try{localStorage.setItem('meuTreinoLastExport',now.toISOString());localStorage.r
 setTimeout(
 ()=>URL.revokeObjectURL(url),
 1000
-);
-}catch(e){if(url)URL.revokeObjectURL(url);showCatalogNotice('Falha na exportação','Não foi possível solicitar o arquivo de backup. Nenhum dado foi alterado.');}
+);return true;
+}catch(e){if(url)URL.revokeObjectURL(url);showCatalogNotice('Falha na exportação','Não foi possível solicitar o arquivo de backup. Nenhum dado foi alterado.');return false;}
 }
 
