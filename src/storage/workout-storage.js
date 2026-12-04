@@ -31,7 +31,11 @@
    if(previous!==null)this.checkWorkout(JSON.parse(previous));
    const generation=this.newGeneration();
    if(typeof generation!=='string'||!generation||generation===next.auditDraftGeneration138)throw Error('Geração de rascunho inválida');
-   next.auditDraftGeneration138=generation;delete next.futureDraft;this.checkWorkout(next);
+   next.auditDraftGeneration138=generation;
+   // Match the legacy full-save semantics: a candidate may include a valid
+   // protected draft. Clearing the sidecar must not erase that draft.
+   if(next.futureDraft!=null&&this.validateDraft(clone(next),clone(next.futureDraft))!==true)throw Error('Rascunho inconsistente');
+   this.checkWorkout(next);
    const patch={[DATA]:JSON.stringify(next),[DRAFT]:null};
    if(previous!==null)patch[RECOVERY]=previous;
    if(clock!==null){
