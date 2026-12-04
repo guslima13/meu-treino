@@ -84,7 +84,14 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+(req
   const settled=()=>p.waitForFunction(()=>!MeuTreinoWorkoutUI.busy);
   const read=()=>p.evaluate(()=>({current:state.trainingLibrary.current.id,archived:state.trainingLibrary.archived.map(t=>t.id),history:state.completedWorkouts,build:!!state.buildMode,rollback:state.buildRollback,legacy:localStorage.getItem('smartWorkoutData'),revision:testLibrarySession.revision,menuHidden:document.getElementById('backupMenuConfirm').hidden}));
   const request=async(action,id=null)=>{await p.evaluate(({action,id})=>requestLibrary(action,id),{action,id});await p.locator('#libraryConfirm').waitFor({state:'visible'});};
-  const confirm=async()=>{await p.locator('#libraryConfirm .primary').click();await settled();};
+  const confirm=async()=>{
+   // The existing UI intentionally debounces repeated critical clicks for 400 ms.
+   // Independent user confirmations must be separated by that interval, not bypass the guard.
+   await p.waitForTimeout(450);
+   await p.locator('#libraryConfirm .primary').click();
+   await p.locator('#libraryConfirm').waitFor({state:'hidden'});
+   await settled();
+  };
   const before=await read();
   await request('activate',fixture.firstId);
   await p.locator('#libraryConfirm').getByRole('button',{name:'Voltar'}).click();
