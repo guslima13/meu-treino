@@ -139,7 +139,7 @@ const server=http.createServer((req,res)=>{
   assert.equal(await page.evaluate(()=>MeuTreinoWorkoutUI.active),false);
   assert.deepEqual(await sourceRead(page),{otherAppKey:'preservar'});
   await page.locator('#mtSessionRetry').click();await page.waitForLoadState('domcontentloaded');await assertReady(page);
-  const fresh=JSON.parse((await rawRead(page)).values[K]);assert.equal(fresh.completedWorkouts.length,0);assert.equal(fresh.workouts.Quinta.length,0);assert.equal(fresh.futureAdjustments.length,0);
+  const fresh=JSON.parse((await rawRead(page)).values[K]);assert.equal(fresh.completedWorkouts.length,0);assert.equal(fresh.workouts.Quinta.length,0);assert.deepEqual(fresh.futureAdjustments??[],[]);assert.deepEqual(await page.evaluate(()=>state.futureAdjustments??[]),[]);assert.equal(fresh.trainingLibrary.archived.length,0);assert.equal(fresh.loadHistory.length,0);assert.equal(Object.values(fresh.workouts).every(items=>Array.isArray(items)&&items.length===0),true);
  };
  await startupScenario({...fixture,[K]:broken,[R]:'{bad-recovery'},async(page,before)=>{
   await page.goto(url);await assertBlocked(page);
