@@ -6,12 +6,13 @@
  'use strict';
  const DATA='smartWorkoutData',DRAFT='smartWorkoutFutureDraftV1';
  class Session{
-  constructor(storage,rules){this.storage=storage;this.rules=rules;}
+  constructor(storage,rules,legacyStorage){this.storage=storage;this.rules=rules;this.legacyStorage=legacyStorage;this.resetClosed=false;}
   get busy(){return this.storage.busy;}
   get blocked(){return this.storage.blocked;}
   get revision(){return this.storage.revision;}
   pending(){return this.storage.pendingSnapshot();}
   confirmed(){
+   if(this.resetClosed)throw Error('Sessão encerrada; reabra o aplicativo após a redefinição');
    const snapshot=this.storage.snapshot(),raw=snapshot.values[DATA];
    const state=raw==null?this.rules.fresh():this.rules.normalize(JSON.parse(raw));
    if(snapshot.values[DRAFT]!=null){
@@ -176,6 +177,28 @@
    await this.storage.commitWorkout(plan.candidate,{clock:this.rules.now(),clearUndo:true,compactRecovery:true});
    return this.confirmed();
   }
+  async previewReset(){
+   this.storage.guard();
+   const x=this.confirmed();
+   if(x.buildMode||x.editRollback||Object.values(x.sessions||{}).some(s=>this.rules.isOpen(s?.status)||this.rules.protectedSession(s)))throw Error('Conclua o treino ou a edição antes de redefinir');
+   const preview=await root.MeuTreinoMigration.resetPreview({repository:this.storage.repository,storage:this.legacyStorage});
+   if(preview.revision!==this.revision)throw Error('Base alterada; reabra o aplicativo');
+   return preview;
+  }
+  async resetAll({expectedRevision,expectedLegacyFingerprint,confirmed=false,confirmationText=''}){
+   if(confirmed!==true||confirmationText!=='APAGAR TUDO')throw Error('Confirmação reforçada obrigatória');
+   const preview=await this.previewReset();
+   if(preview.revision!==expectedRevision||preview.legacyFingerprint!==expectedLegacyFingerprint)throw Error('Confirme a redefinição novamente');
+   this.storage.guard();
+   // Do not allow stale in-memory data to be written after a partial or
+   // successful reset. Reopening resolves any persisted deletion intent.
+   this.storage.busy=true;
+   try{
+    return await root.MeuTreinoMigration.reset({repository:this.storage.repository,storage:this.legacyStorage,expectedRevision,expectedLegacyFingerprint,confirmed,confirmationText});
+   }finally{
+    this.resetClosed=true;this.storage.blocked=true;this.storage.busy=false;this.storage.repository.close();
+   }
+  }
   backupPayload(){
    const snapshot=this.storage.snapshot(),x=this.confirmed();
    const profile=JSON.parse(snapshot.values.smartWorkoutProfileV1??'null');
@@ -248,9 +271,9 @@
  async function open({repository,legacyStorage,rules}){
   const migrated=await root.MeuTreinoMigration.migrate({repository,storage:legacyStorage,validateWorkout:rules.classifyWorkout,validateMetadata:rules.validateMetadata});
   const adapter=new root.MeuTreinoWorkoutStorage.WorkoutStorage({repository,snapshot:migrated.snapshot,validateWorkout:rules.validateWorkout,validateDraft:rules.validateDraft,newGeneration:rules.newGeneration});
-  const session=new Session(adapter,rules);
+  const session=new Session(adapter,rules,legacyStorage);
   session.confirmed(); // Fail closed if the committed data cannot be hydrated.
   return {session,created:migrated.created,events:migrated.events};
  }
- root.MeuTreinoStorageSession=Object.freeze({open,emergencyEvidence:options=>root.MeuTreinoMigration.emergencyEvidence(options)});
+ root.MeuTreinoStorageSession=Object.freeze({open,emergencyEvidence:options=>root.MeuTreinoMigration.emergencyEvidence(options),resetPreview:options=>root.MeuTreinoMigration.resetPreview(options),reset:options=>root.MeuTreinoMigration.reset(options)});
 })(globalThis);
