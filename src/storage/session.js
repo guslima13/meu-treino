@@ -67,6 +67,21 @@
    if(confirmed!==true||!exercise||typeof exercise!=='object')throw Error('Confirmação de edição obrigatória');
    return this.mutate(selectedDay,x=>{this.rules.fichaCard(x,targetDay,exercise,{adding,index});});
   }
+  async fichaStructure({action,targetDay,index,exerciseId,sourceDay,sourceIndex,toIndex,confirmed=false,selectedDay=targetDay}){
+   if(confirmed!==true)throw Error('Confirmação obrigatória');
+   return this.mutate(selectedDay,x=>{
+    if(action==='replace')return this.rules.replaceCard(x,targetDay,index,exerciseId);
+    if(action==='swap')return this.rules.swapCards(x,targetDay,index,sourceDay,sourceIndex);
+    if(action==='delete')return this.rules.deleteCard(x,targetDay,index);
+    if(action==='move')return this.rules.moveCard(x,sourceDay,index,targetDay);
+    if(action==='reorder')return this.rules.reorderCards(x,targetDay,index,toIndex);
+    throw Error('Operação estrutural inválida');
+   });
+  }
+  async deleteCatalogExercise({signature,confirmed=false,selectedDay}){
+   if(confirmed!==true||typeof signature!=='string')throw Error('Confirmação de exclusão obrigatória');
+   return this.mutate(selectedDay,x=>this.rules.deleteCatalogExercise(x,signature));
+  }
   async fichaMode({action,confirmed=false,confirmedLoss=false,selectedDay}){
    if(confirmed!==true)throw Error('Confirmação da operação obrigatória');
    this.storage.guard();
