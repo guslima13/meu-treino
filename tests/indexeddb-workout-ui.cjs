@@ -169,8 +169,15 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+(req
    if(!futureCommit(x=>{const base={muscle:'Peitoral',equipment:'Barra',execution:'Bilateral',grip:'Pronada',note:'',sets:2,loads:['20','25']};x.exerciseCatalog=['a','b','c','d'].map(id=>({...base,id:'integration-'+id,name:'Exercício '+id}));x.workouts=Object.fromEntries(days.map(d=>[d,[]]));x.workouts.Segunda=x.exerciseCatalog.slice(0,2).map(e=>structuredClone(e));x.workouts.Terça=[structuredClone(x.exerciseCatalog[2])];x.selectedDay=day;delete x.emptyNewLibrary;x.futureAdjustments=[{id:'note-b',ficha:x.trainingLibrary.current.id,exerciseId:'integration-b',day:null,text:'Ajuste B',done:false}];}))throw Error('Fixture');
    startWorkout();toggleSet(1,0,true);finishWorkout();
    state.sessions.Segunda.returnExpiresAt=null;state.sessions.Segunda.resetExpiresAt=null;if(!save())throw Error('Expirar janela');
-   const legacy=localStorage.getItem('smartWorkoutData'),history=structuredClone(state.completedWorkouts);
+   const legacy=localStorage.getItem('smartWorkoutData'),legacyHistory=structuredClone(state.completedWorkouts);
+   const expectedHistory=normalizeState(JSON.parse(legacy)).completedWorkouts;
+   // Normalization adds missing evolution snapshots. Verify explicitly that no original historical field changed.
+   const withoutNewSnapshots=structuredClone(expectedHistory);
+   withoutNewSnapshots.forEach((w,i)=>w.exercises.forEach((e,j)=>{if(!Object.hasOwn(legacyHistory[i].exercises[j],'evolutionAttributesSnapshot'))delete e.evolutionAttributesSnapshot;}));
+   if(auditCanonical138(withoutNewSnapshots)!==auditCanonical138(legacyHistory))throw Error('Normalização modificou histórico original');
+   const history=structuredClone(expectedHistory);
    const repository=await MeuTreinoIndexedDB.open({name:'structure-ui-audit'});const {session}=await MeuTreinoStorageSession.open({repository,legacyStorage:localStorage,rules:MeuTreinoAppRules.create()});window.testStructureSession=session;MeuTreinoWorkoutUI.attachForAudit(session);
+   if(auditCanonical138(state.completedWorkouts)!==auditCanonical138(history))throw Error('Histórico após migração divergente');
    return {legacy,history};
   });
   const settled=()=>p.waitForFunction(()=>!MeuTreinoWorkoutUI.busy);
@@ -190,7 +197,7 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+(req
   await p.evaluate(()=>{deleteExercise(1);confirmDeleteExercise();});await settled();
   assert.ok((await read()).adjustments.some(t=>t.id==='note-b'));
   await p.evaluate(()=>concludeWorkoutEditing());await p.locator('#ruleConfirmation').waitFor({state:'visible'});await p.locator('#ruleConfirmation .primary').click();await settled();
-  const final=await read();assert.equal(final.edit,false);assert.deepEqual(final.mon,['integration-c']);assert.deepEqual(final.tue,['integration-a']);assert.ok(!final.adjustments.some(t=>t.id==='note-b'));assert.deepEqual(final.history,fixture.history);assert.equal(final.legacy,fixture.legacy);
+  const final=await read();assert.equal(await p.locator('#auditResume').count(),0,'Uma nova edição não é uma edição recuperada na inicialização');assert.equal(final.edit,false);assert.deepEqual(final.mon,['integration-c']);assert.deepEqual(final.tue,['integration-a']);assert.ok(!final.adjustments.some(t=>t.id==='note-b'));assert.deepEqual(final.history,fixture.history);assert.equal(final.legacy,fixture.legacy);
   console.log(JSON.stringify({engine,realStructureUI:true,reorder:true,move:true,swap:true,replace:true,delete:true,undo:true,retry:true,adjustmentConfirmation:true,historyPreserved:true,legacyUntouched:true}));
  }finally{await structureCtx.close();}
  }finally{await browser?.close();server.close();}
