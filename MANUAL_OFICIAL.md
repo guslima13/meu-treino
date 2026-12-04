@@ -70,3 +70,9 @@ Este documento registra decisões, não certifica sua implementação. A fonte d
 
 ## Preservação
 Não alterar estética, cadastro e variações de exercícios, fichas, arquivamento, execução, médias, evolução, Ajustes Futuros, trava de sessões ou publicação protegida sem necessidade comprovada e aprovação aplicável. Manual deverá ser complementado com inventário das regras preexistentes quando estas forem auditadas. Nenhuma decisão condicional autoriza exclusão automática.
+
+## Decisão complementar 43 — Tecnologia de armazenamento
+Aprovada a investigação e prova de conceito de IndexedDB, motivada pelas limitações observadas na simulação de localStorage (1, 3, 5 e 10 anos). Não autoriza migração na versão publicada. Manter uso local, sem servidor, login, nuvem, dependências externas ou novas tarefas para o usuário; preservar interface, formato de backup e regras de negócio. Uma futura migração deve ser automática, verificável, não destrutiva até confirmação e testada nos navegadores e dispositivos relevantes. A prova de conceito em tests/indexeddb-poc.cjs utiliza dados descartáveis e transações nativas; não altera o código funcional. Antes de integrar, inventariar todas as chaves e rotas de persistência, recuperação e atualização, inclusive falhas durante a migração e compatibilidade com a versão anterior. A eventual troca exige validação e aprovação de publicação.
+
+### Evidência de capacidade do localStorage
+Execução 47362066350: 1 ano moderado/intenso concluído em Chromium; 3 anos moderado falhou no diário de importação; 3 anos intenso e 5 anos moderado falharam na cópia de recuperação; 5 anos intenso e 10 anos falharam na gravação principal. São simulações sintéticas, não limites universais. Regressão 47362066207: cinco suítes concluídas com sucesso. Histórico de cargas dedicado e dispositivos físicos ainda precisam de verificação.
