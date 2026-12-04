@@ -19,6 +19,35 @@ function closeDeleteDialog(){
   pendingDeleteIndex=null;
 }
 
+function assertFichaRemoval(x,targetDay,index){
+ const e=assertFichaStructure(x,targetDay,index);
+ if(x.editRollback&&!x.buildMode&&x.workouts[targetDay].length<=1)throw Error('Último exercício protegido');
+ return e;
+}
+function prepareFichaDelete(x,targetDay,index){
+ assertFichaRemoval(x,targetDay,index);
+ x.workouts[targetDay].splice(index,1);shiftChecksForDayAfterDelete(targetDay,index,x);
+ return x;
+}
+function prepareFichaMove(x,sourceDay,index,targetDay){
+ const e=assertFichaRemoval(x,sourceDay,index);
+ if(!days.includes(targetDay)||sourceDay===targetDay||days.some(d=>d!==sourceDay&&(x.workouts[d]||[]).some(v=>sameExercise(v,e))))throw Error('Movimentação indisponível');
+ x.workouts[sourceDay].splice(index,1);shiftChecksForDayAfterDelete(sourceDay,index,x);
+ const target=x.workouts[targetDay],n=target.length;target.push(e);delete weekData(x)[targetDay+'_'+n];
+ return x;
+}
+function prepareFichaReorder(x,targetDay,fromIndex,toIndex){
+ assertFichaStructure(x,targetDay,fromIndex);assertFichaStructure(x,targetDay,toIndex);
+ if(fromIndex===toIndex)return false;
+ const list=x.workouts[targetDay],checks=weekData(x);
+ const entries=list.map((_,i)=>Array.isArray(checks[targetDay+'_'+i])?checks[targetDay+'_'+i].slice():undefined);
+ const [e]=list.splice(fromIndex,1);list.splice(toIndex,0,e);
+ const [v]=entries.splice(fromIndex,1);entries.splice(toIndex,0,v);
+ Object.keys(checks).filter(k=>k.startsWith(targetDay+'_')).forEach(k=>delete checks[k]);
+ entries.forEach((v,i)=>{if(v!==undefined)checks[targetDay+'_'+i]=v;});
+ return x;
+}
+
 function confirmDeleteExercise(){
   if(!structuralEditAllowed()||lastExerciseProtected()){closeDeleteDialog();return;}
   const i=pendingDeleteIndex;
@@ -26,8 +55,7 @@ function confirmDeleteExercise(){
   closeDeleteDialog();
   if(!exercise) return;
   recordUndo('Exercício excluído');
-  state.workouts[day].splice(i,1);
-  shiftChecksAfterDelete(i);
+  prepareFichaDelete(state,day,i);
   save();
   render();
 }
@@ -41,27 +69,10 @@ function moveExerciseToPosition(fromIndex,toIndex){
 
   hideUndo();
 
-  // Move as marcações junto com o exercício correspondente.
-  const checks=currentWeekData();
-  const checkEntries=list.map((_,index)=>{
-    const value=checks[day+'_'+index];
-    return Array.isArray(value)?value.slice():undefined;
-  });
-
   const collapseEntries=list.map((_,index)=>exerciseCollapseOverrides.get(day+'_'+index));
   const [movedCollapse]=collapseEntries.splice(fromIndex,1);collapseEntries.splice(toIndex,0,movedCollapse);
   collapseEntries.forEach((value,index)=>{const key=day+'_'+index;if(value===undefined)exerciseCollapseOverrides.delete(key);else exerciseCollapseOverrides.set(key,value);});
-  const [exercise]=list.splice(fromIndex,1);
-  list.splice(toIndex,0,exercise);
-  const [movedChecks]=checkEntries.splice(fromIndex,1);
-  checkEntries.splice(toIndex,0,movedChecks);
-
-  Object.keys(checks).forEach(key=>{
-    if(key.startsWith(day+'_')) delete checks[key];
-  });
-  checkEntries.forEach((value,index)=>{
-    if(value!==undefined) checks[day+'_'+index]=value;
-  });
+  prepareFichaReorder(state,day,fromIndex,toIndex);
 
   save();
   render();
@@ -292,15 +303,7 @@ function moveExerciseToDay(targetDay){
   if(!exercise) return;
   if(days.some(d=>d!==day&&(state.workouts[d]||[]).some(e=>sameExercise(e,exercise)))){showCatalogNotice('Exercício já vinculado','Este exercício já está em um dia da ficha atual.');return;}
   hideUndo();
-  const checks=(currentWeekData()[day+'_'+index]||[]).slice();
-  source.splice(index,1);
-  shiftChecksAfterDelete(index);
-  const target=state.workouts[targetDay]||(state.workouts[targetDay]=[]);
-  const targetIndex=target.length;
-  target.push(exercise);
-  state.weeklyChecks=state.weeklyChecks||{};
-  state.weeklyChecks[weekKey()]=state.weeklyChecks[weekKey()]||{};
-  delete state.weeklyChecks[weekKey()][targetDay+'_'+targetIndex];
+  prepareFichaMove(state,day,index,targetDay);
   closeMoveDayDialog();
   save();
   render();
