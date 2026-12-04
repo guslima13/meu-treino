@@ -48,7 +48,11 @@
     return this.rules.changeLoad(x,targetDay,index,set,value);
    });
   }
-  async finish({targetDay,automatic=false,finishedAt=null,selectedDay=targetDay}){
+  async reopen({targetDay,kind,expectedFinishedAt,confirmed=false,selectedDay=targetDay}){
+   if(confirmed!==true||typeof expectedFinishedAt!=='string')throw Error('Confirmação de reabertura obrigatória');
+   return this.mutate(selectedDay,x=>this.rules.reopen(x,targetDay,kind,expectedFinishedAt));
+  }
+  async finish({targetDay,automatic=false,finishedAt=null,confirmedCancellation=false,selectedDay=targetDay}){
    this.storage.guard();
    const candidate=this.confirmed();
    const session=candidate.sessions?.[targetDay];
@@ -58,9 +62,12 @@
    if(!Number.isFinite(+cutoff))throw Error('Data de início inválida');
    const now=this.rules.now();
    if(now>=+cutoff){automatic=true;finishedAt=cutoff.toISOString();}
-   // Only the completed-series path is integrated here. The existing
-   // cancellation/return workflow remains to be migrated before cutover.
-   this.rules.finish(candidate,targetDay,{automatic},finishedAt);
+   const marks=candidate.weeklyChecks?.[session.week]||{};
+   const hasMarks=(candidate.workouts[targetDay]||[]).some((e,i)=>(marks[targetDay+'_'+i]||[]).slice(0,Number(e.sets)||1).some(v=>v===true));
+   if(!hasMarks){
+    if(!automatic&&confirmedCancellation!==true)throw Error('Confirmação de cancelamento obrigatória');
+    this.rules.cancel(candidate,targetDay,{automatic});
+   }else this.rules.finish(candidate,targetDay,{automatic},finishedAt);
    this.rules.prepare(candidate,selectedDay);
    await this.storage.commitWorkout(candidate,{clock:now});
    return this.confirmed();
