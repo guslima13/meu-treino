@@ -46,6 +46,7 @@ const path = require('node:path');
     const geom=await buttons.evaluateAll(es=>es.map(e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,sw:e.scrollWidth,cw:e.clientWidth};}));
     assert.ok(geom.every(b=>b.h>=40&&b.sw<=b.cw+1),id+' button clipping '+JSON.stringify(geom));
     if(center)assert.equal(await panel.locator(':scope > p').first().evaluate(e=>getComputedStyle(e).textAlign),'center',id+' text');
+    if(layout===1){const rowBox=await panel.locator('.confirm-actions').boundingBox();assert.ok(Math.abs(geom[0].x+geom[0].w/2-rowBox.x-rowBox.width/2)<=2,id+' centered single button');}
     if(layout>=2){
      assert.ok(Math.abs(geom[0].y-geom[1].y)<=1,id+' first row '+JSON.stringify(geom));
      const rowBox=await panel.locator('.confirm-actions').boundingBox();const cx=rowBox.x+rowBox.width/2;
@@ -60,6 +61,10 @@ const path = require('node:path');
     await verifyLayout(id,labels,center,layout);
     await page.locator('#'+id).evaluate(e=>e.hidden=true);
    }
+   await page.evaluate(()=>{const el=document.getElementById('libraryConfirm');el.dataset.restore='true';el.querySelector('h2').textContent='Reativar ficha de treino';el.querySelector('p').textContent='Esta ficha contém informações que foram excluídas do cadastro geral.';const details=document.getElementById('libraryRestoreDetails');details.innerHTML='<div class="restore-heading">INFORMAÇÕES A RESTAURAR</div><div class="restore-group"><strong>Exercícios (1)</strong><div>Supino reto</div></div>';details.hidden=false;document.getElementById('libraryRestoreAfter').hidden=false;el.hidden=false;});
+   await verifyLayout('libraryConfirm',['Voltar','Confirmar'],true,2);
+   assert.equal(await page.locator('#libraryRestoreDetails').evaluate(e=>getComputedStyle(e).textAlign),'left');
+   await page.locator('#libraryConfirm').evaluate(e=>e.hidden=true);
    for(const [id,title,labels,center,layout] of [
     ['auditResume','Edição não concluída',['Cancelar','Continuar'],true,2],
     ['auditBackupReminder','Backup de segurança',['Agora não','Exportar backup'],false,2],
@@ -71,7 +76,7 @@ const path = require('node:path');
     await verifyLayout(id,labels,center,layout);
     await page.locator('#'+id).evaluate(e=>e.remove());
    }
-   console.log(JSON.stringify({viewport,adjustedDialogLayouts:'passed',cases:9}));
+   console.log(JSON.stringify({viewport,adjustedDialogLayouts:'passed',cases:10}));
    await page.evaluate(()=>{window.__dialogTest=0;ruleConfirm('Excluir ajuste','Teste',()=>window.__dialogTest++,()=>{});});
    await page.locator('#ruleConfirmation .confirm-actions button').first().click();
    assert.equal(await page.evaluate(()=>window.__dialogTest),0);

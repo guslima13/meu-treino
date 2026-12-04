@@ -13067,13 +13067,17 @@ body.keyboard-review-open .confirm-backdrop.keyboard-review-target>.confirm-dial
 
 /* 1.1.41 — alinhamentos pontuais aprovados; demais janelas intactas. */
 :is(#libraryConfirm,#auditResume,#auditSaveFailure,#tabConflictDialog,#storageReadErrorDialog) > .confirm-dialog > p{text-align:center!important}
-:is(#libraryConfirm:not([data-restore="true"]),#auditResume,#auditBackupReminder,#tabConflictDialog:has(.confirm-actions > .btn:nth-child(2))) > .confirm-dialog > .confirm-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;justify-content:center!important;align-items:stretch!important;gap:8px!important}
-:is(#libraryConfirm:not([data-restore="true"]),#auditResume,#auditBackupReminder,#tabConflictDialog:has(.confirm-actions > .btn:nth-child(2))) > .confirm-dialog > .confirm-actions > .btn{min-width:0!important;width:100%!important;max-width:100%!important;white-space:normal!important;overflow-wrap:anywhere!important}
+:is(#libraryConfirm,#auditResume,#auditBackupReminder,#tabConflictDialog:has(.confirm-actions > .btn:nth-child(2))) > .confirm-dialog > .confirm-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;justify-content:center!important;align-items:stretch!important;gap:8px!important}
+:is(#libraryConfirm,#auditResume,#auditBackupReminder,#tabConflictDialog:has(.confirm-actions > .btn:nth-child(2))) > .confirm-dialog > .confirm-actions > .btn{min-width:0!important;width:100%!important;max-width:100%!important;white-space:normal!important;overflow-wrap:anywhere!important}
 :is(#auditSaveFailure,#storageReadErrorDialog,#importBackupConfirm,#historyReviewPrompt) > .confirm-dialog > .confirm-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;align-items:stretch!important;justify-content:center!important}
 :is(#auditSaveFailure,#storageReadErrorDialog,#importBackupConfirm,#historyReviewPrompt) > .confirm-dialog > .confirm-actions > .btn{min-width:0!important;max-width:100%!important;white-space:normal!important;overflow-wrap:anywhere!important}
 :is(#auditSaveFailure,#storageReadErrorDialog,#importBackupConfirm) > .confirm-dialog > .confirm-actions > .btn:last-child{grid-column:1/-1;justify-self:center;width:max-content;max-width:100%!important}
 #duplicateExerciseTitle,#catalogDependencyTitle{text-transform:none!important}
 
+
+/* Sessão simultânea sem alterações pendentes: ação única centralizada. */
+#tabConflictDialog:not(:has(.confirm-actions > .btn:nth-child(2))) > .confirm-dialog > .confirm-actions{display:flex!important;justify-content:center!important;align-items:center!important}
+#tabConflictDialog:not(:has(.confirm-actions > .btn:nth-child(2))) > .confirm-dialog > .confirm-actions > .btn{flex:0 1 auto!important;width:max-content!important;max-width:100%!important}
 </style>
 
 <style id="motion-system-128">
