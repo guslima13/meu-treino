@@ -23,6 +23,31 @@
    }
    return state;
   }
+  async mutate(selectedDay,apply){
+   this.storage.guard();
+   if(this.rules.clockUnsafe())throw Error('Relógio inconsistente');
+   const candidate=this.confirmed(),now=this.rules.now();
+   const changed=apply(candidate);
+   if(changed===false)return this.confirmed();
+   this.rules.prepare(candidate,selectedDay);
+   await this.storage.commitWorkout(candidate,{clock:now});
+   return this.confirmed();
+  }
+  async start({targetDay,selectedDay=targetDay}){
+   return this.mutate(selectedDay,x=>this.rules.start(x,targetDay));
+  }
+  async mark({targetDay,index,set,done,selectedDay=targetDay}){
+   return this.mutate(selectedDay,x=>{this.rules.mark(x,targetDay,index,set,done);});
+  }
+  async changeLoad({targetDay,index,set,value,selectedDay=targetDay}){
+   return this.mutate(selectedDay,x=>{
+    const s=x.sessions?.[targetDay];
+    if(!s||!this.rules.isOpen(s.status)||x.buildMode||x.editRollback)throw Error('Treino indisponível');
+    const cutoff=new Date(s.startedAt);cutoff.setHours(23,59,0,0);
+    if(!Number.isFinite(+cutoff)||this.rules.now()>=+cutoff)throw Error('Treino indisponível');
+    return this.rules.changeLoad(x,targetDay,index,set,value);
+   });
+  }
   async finish({targetDay,automatic=false,finishedAt=null,selectedDay=targetDay}){
    this.storage.guard();
    const candidate=this.confirmed();
