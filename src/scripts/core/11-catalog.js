@@ -315,6 +315,20 @@ function closeExerciseVariation(){
   pendingExerciseVariationName='';
   if(document.getElementById('catalogEditDialog').hidden) pendingExerciseRename=null;
 }
+// Register a variation on a candidate without mutating the interface or global state.
+function prepareCatalogRegistration(x,input){
+ const variation={name:String(input.name??'').trim(),muscle:normalizeVariationValue(input.muscle),equipment:normalizeVariationValue(input.equipment),execution:normalizeVariationValue(input.execution),grip:normalizeVariationValue(input.grip),sets:4,loads:[],note:''};
+ if(!variation.name)throw Error('Nome obrigatório');
+ const conflict=registrationConflictIn([...(x.exerciseCatalog||[]),...Object.values(x.workouts||{}).flat(),...cardDrafts120(x)],variation);
+ if(conflict)throw Error('Variação incompatível: '+conflict);
+ x.exerciseCatalog=Array.isArray(x.exerciseCatalog)?x.exerciseCatalog:[];
+ variation.id=identityForNew(variation,x);x.exerciseCatalog.push(variation);
+ const markers=new Set(x.newExercisePickerSignatures||[]);
+ markers.add(exerciseVariationSignature(variation));x.newExercisePickerSignatures=[...markers];
+ preserveExerciseDropdownValues(variation,x);
+ return variation;
+}
+
 function saveExerciseVariation(){
   if(!pendingExerciseVariationName) return;
   const variation={
@@ -342,12 +356,10 @@ function saveExerciseVariation(){
   const conflict=registrationConflictIn(registrationCandidates(),variation);
   if(conflict==='muscle'){requestDistinctExerciseName(variation,null,name=>{pendingExerciseVariationName=name;saveExerciseVariation();});return;}
   if(conflict){variationCollision(conflict);return;}
-  state.exerciseCatalog=Array.isArray(state.exerciseCatalog)?state.exerciseCatalog:[];
   hideUndo();
-  variation.id=identityForNew(variation,state);
-  state.exerciseCatalog.push(variation);
-  markNewExerciseForPicker(variation);
-  preserveExerciseDropdownValues(variation);
+  state.newExercisePickerSignatures=[...newExercisePickerSignatures];
+  const registered=prepareCatalogRegistration(state,variation);
+  markNewExerciseForPicker(registered);
   if(!save())return;
   const search=document.getElementById('exerciseCatalogSearch'); if(search) search.value='';
   renderAllCatalogLists();
