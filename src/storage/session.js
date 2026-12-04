@@ -29,7 +29,7 @@
    const candidate=this.confirmed(),now=this.rules.now();
    const changed=apply(candidate);
    if(changed===false)return this.confirmed();
-   this.rules.prepare(candidate,selectedDay);
+   this.rules.prepare(candidate,selectedDay??candidate.selectedDay);
    await this.storage.commitWorkout(candidate,{clock:now});
    return this.confirmed();
   }
@@ -47,6 +47,21 @@
     if(!Number.isFinite(+cutoff)||this.rules.now()>=+cutoff)throw Error('Treino indisponível');
     return this.rules.changeLoad(x,targetDay,index,set,value);
    });
+  }
+  async registerExercise({exercise,selectedDay}){
+   if(!exercise||typeof exercise!=='object')throw Error('Exercício inválido');
+   return this.mutate(selectedDay,x=>{this.rules.registerExercise(x,exercise);});
+  }
+  async libraryAction({action,id=null,confirmed=false,selectedDay}){
+   if(confirmed!==true)throw Error('Confirmação da ficha obrigatória');
+   this.storage.guard();
+   if(this.rules.clockUnsafe())throw Error('Relógio inconsistente');
+   const prior=this.confirmed(),now=this.rules.now();
+   const candidate=this.rules.libraryAction(prior,{action,id},selectedDay??prior.selectedDay);
+   this.rules.libraryCommit(prior,candidate);
+   this.rules.prepare(candidate,candidate.selectedDay);
+   await this.storage.commitWorkout(candidate,{clock:now,clearUndo:true});
+   return this.confirmed();
   }
   async reopen({targetDay,kind,expectedFinishedAt,confirmed=false,selectedDay=targetDay}){
    if(confirmed!==true||typeof expectedFinishedAt!=='string')throw Error('Confirmação de reabertura obrigatória');
