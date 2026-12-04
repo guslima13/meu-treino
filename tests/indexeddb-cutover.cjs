@@ -41,7 +41,13 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+(new
  await p.evaluate(()=>{day='Quinta';auditRenderNavigation();openBuildAdd();const i=exercisePickerVariants.findIndex(e=>e.id==='cutover-a');if(i<0)throw Error('Exercício indisponível');fNameSelect.value=String(i);fNameSelect.dispatchEvent(new Event('change',{bubbles:true}));fNote.value='Construção recuperada';document.getElementById('exerciseForm').requestSubmit();});await settled();
  await p.evaluate(()=>{day='Sexta';persistUiState();auditRenderNavigation();});await settled();
  await p.reload();await ready();await p.locator('#auditResume').waitFor({state:'visible'});assert.match(await p.locator('#auditResume h2').textContent(),/Construção/);assert.equal(await p.evaluate(()=>day),'Sexta');assert.equal(await p.evaluate(()=>state.workouts.Quinta[0].note),'Construção recuperada');
- await p.locator('#auditResume').getByRole('button',{name:'Cancelar',exact:true}).click();await settled();assert.equal(await p.evaluate(()=>!!state.buildMode),false);assert.equal(await p.evaluate(()=>state.trainingLibrary.current.id),originalId);assert.deepEqual(JSON.parse((await read()).values.smartWorkoutData).completedWorkouts,completed.completedWorkouts);
+ await p.locator('#auditResume').getByRole('button',{name:'Cancelar',exact:true}).click();await settled();assert.equal(await p.evaluate(()=>!!state.buildMode),false);assert.equal(await p.evaluate(()=>state.trainingLibrary.current.id),originalId);
+ // The domain normalizer may enrich this legacy-shaped history entry when
+ // restoring the original ficha. Require the exact attribute snapshot and
+ // compare every other field, including loads, dates and completed sets.
+ const expectedHistory=structuredClone(completed.completedWorkouts);
+ expectedHistory[0].exercises[0].evolutionAttributesSnapshot={equipment:'Barra',execution:'Bilateral',muscle:'Peitoral'};
+ assert.deepEqual(JSON.parse((await read()).values.smartWorkoutData).completedWorkouts,expectedHistory);
  // A protected future adjustment draft survives document destruction.
  await p.evaluate(()=>{openFuturePage();futureGoDay('Quinta');futureOpenEditor(futureTarget(state.exerciseCatalog.find(e=>e.id==='cutover-a')));const e=document.getElementById('futureEditorText');e.value='Ajuste recuperado';e.dispatchEvent(new Event('input',{bubbles:true}));});await settled();
  assert.equal(await p.evaluate(()=>state.futureDraft.text),'Ajuste recuperado');
