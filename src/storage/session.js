@@ -63,6 +63,28 @@
    await this.storage.commitWorkout(candidate,{clock:now,clearUndo:true});
    return this.confirmed();
   }
+  async editCard({targetDay,exercise,adding=false,index=null,confirmed=false,selectedDay=targetDay}){
+   if(confirmed!==true||!exercise||typeof exercise!=='object')throw Error('Confirmação de edição obrigatória');
+   return this.mutate(selectedDay,x=>{this.rules.fichaCard(x,targetDay,exercise,{adding,index});});
+  }
+  async fichaMode({action,confirmed=false,confirmedLoss=false,selectedDay}){
+   if(confirmed!==true)throw Error('Confirmação da operação obrigatória');
+   this.storage.guard();
+   if(this.rules.clockUnsafe())throw Error('Relógio inconsistente');
+   const prior=this.confirmed(),now=this.rules.now();
+   let candidate=structuredClone(prior);
+   switch(action){
+    case 'begin-edit': this.rules.beginEdit(candidate,selectedDay??prior.selectedDay);break;
+    case 'finish-edit': this.rules.finishEdit(candidate,confirmedLoss===true);break;
+    case 'cancel-edit': candidate=this.rules.cancelEdit(candidate);break;
+    case 'finish-build': candidate=this.rules.finishBuild(candidate);this.rules.libraryCommit(prior,candidate);break;
+    case 'cancel-build': candidate=this.rules.cancelBuild(candidate);this.rules.libraryCommit(prior,candidate,true);break;
+    default: throw Error('Operação de ficha inválida');
+   }
+   this.rules.prepare(candidate,candidate.selectedDay);
+   await this.storage.commitWorkout(candidate,{clock:now,clearUndo:action!=='begin-edit'});
+   return this.confirmed();
+  }
   async reopen({targetDay,kind,expectedFinishedAt,confirmed=false,selectedDay=targetDay}){
    if(confirmed!==true||typeof expectedFinishedAt!=='string')throw Error('Confirmação de reabertura obrigatória');
    return this.mutate(selectedDay,x=>this.rules.reopen(x,targetDay,kind,expectedFinishedAt));
