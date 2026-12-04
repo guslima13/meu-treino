@@ -225,16 +225,16 @@ function showAuditLoadToast(input,msg){
 }
 function validateDurationFields(showNotice=true){let first=null,message='';for(const input of document.querySelectorAll('.edit-load-input')){const msg=auditLoadMessage(input);if(msg&&!first){first=input;message=msg;}}if(first&&showNotice){showAuditLoadToast(first,message);first.focus({preventScroll:true});}return !first;}
 
-function preserveExerciseDropdownValues(exercise){
+function preserveExerciseDropdownValues(exercise,source=state){
   if(!exercise) return;
-  state.catalogs=state.catalogs||{muscle:[],equipment:[],execution:[],grip:[]};
+  source.catalogs=source.catalogs||{muscle:[],equipment:[],execution:[],grip:[]};
   ['muscle','equipment','execution','grip'].forEach(category=>{
-    state.catalogs[category]=Array.isArray(state.catalogs[category])?state.catalogs[category]:[];
+    source.catalogs[category]=Array.isArray(source.catalogs[category])?source.catalogs[category]:[];
     const value=String(exercise[category]??'').trim();
     if(!value || value==='-') return;
     const key=comparisonKey(value);
-    if(!state.catalogs[category].some(item=>comparisonKey(item)===key)){
-      state.catalogs[category].push(value);
+    if(!source.catalogs[category].some(item=>comparisonKey(item)===key)){
+      source.catalogs[category].push(value);
     }
   });
 }
