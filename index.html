@@ -5652,7 +5652,7 @@ function backupSettingKeys(){return ['smartWorkoutNewExercisePickerSignatures','
 function normalizedNewMarkers(values,catalog){const raw=new Set(Array.isArray(values)?values.filter(v=>typeof v==='string'):[]);return new Set((catalog||[]).filter(e=>raw.has(exerciseVariationSignature(e))||raw.has([e.name,e.muscle,e.equipment,e.execution,e.grip].map(v=>String(v??'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR')).join('|'))).map(exerciseVariationSignature));}
 function collectBackupSettings(){const out=Object.fromEntries(backupSettingKeys().map(k=>[k,localStorage.getItem(k)]));out.smartWorkoutNewExercisePickerSignatures=JSON.stringify([...newExercisePickerSignatures]);return out;}
 function validateBackupSettings(v){if(v===undefined)return {};if(!v||typeof v!=='object'||Array.isArray(v))throw Error('Configurações inválidas');const out={};for(const k of backupSettingKeys()){if(!Object.hasOwn(v,k))continue;const raw=v[k];if(raw===null){out[k]=null;continue;}if(typeof raw!=='string')throw Error('Configuração inválida');if(k==='smartWorkoutNewExercisePickerSignatures'){const a=JSON.parse(raw);if(!Array.isArray(a)||!a.every(x=>typeof x==='string'))throw Error('Lista inválida');}else if(k==='smartWorkoutUiState_v1'){const a=JSON.parse(raw);if(!a||typeof a!=='object'||Array.isArray(a))throw Error('Interface inválida');}else if(!Number.isFinite(Number(raw)))throw Error('Data inválida');out[k]=raw;}return out;}
-function updateImportedGreeting(){try{const name=JSON.parse(localStorage.getItem('smartWorkoutProfileV1')||'{}')?.profileName||'';document.querySelector('.greeting').textContent=name.trim()?'Olá, '+name.trim().split(/\s+/)[0]+'!':'Olá!';}catch(_){}}
+function updateImportedGreeting(){try{const name=JSON.parse((globalThis.MeuTreinoWorkoutUI?.active?MeuTreinoWorkoutUI.readSetting('smartWorkoutProfileV1'):localStorage.getItem('smartWorkoutProfileV1'))||'{}')?.profileName||'';document.querySelector('.greeting').textContent=name.trim()?'Olá, '+name.trim().split(/\s+/)[0]+'!':'Olá!';}catch(_){}}
 // Inverse operation calculated from before/after snapshots, applied to current state.
 function undoSnapshot(x){const wk=weekKey();return structuredClone({workouts:x.workouts,exerciseCatalog:x.exerciseCatalog,catalogs:x.catalogs,equipmentPrepositions:x.equipmentPrepositions,exerciseIdentity:x.exerciseIdentity,catalogEditOrder:x.catalogEditOrder,muscleUnits123:x.muscleUnits123,editRollback:x.editRollback,buildRollback:x.buildRollback,newExercisePickerSignatures:x.newExercisePickerSignatures,weeklyChecks:x.weeklyChecks?.[wk]||{},sessions:x.sessions,todayNoticeDismissedDate:x.todayNoticeDismissedDate,todayNoticeResumeAt:x.todayNoticeResumeAt,week:wk,library:x.trainingLibrary?.current?.id});}
 function eq(a,b){return JSON.stringify(a)===JSON.stringify(b);}
@@ -9628,7 +9628,17 @@ function prepareBackupPayload(source,profile,settings,now=new Date()){
  if(!isValidWorkoutData(x)||auditIntegrity138(x).length)throw Error('Dados inconsistentes');
  return {...x,futureAdjustments:x.futureAdjustments||[],futureDraft:undefined,auditDraftGeneration138:undefined,backupProfile:p,backupSettings:structuredClone(settings),backupExportedAt:now.toISOString()};
 }
+function requestIndexedDBBackupDownload(raw){
+ let url=null;
+ try{
+  url=URL.createObjectURL(new Blob([raw],{type:'application/json'}));
+  const a=document.createElement('a'),now=new Date(),pad=v=>String(v).padStart(2,'0');
+  a.href=url;a.download=`backup-meu-treino_${pad(now.getDate())}-${pad(now.getMonth()+1)}-${now.getFullYear()}_${pad(now.getHours())}h${pad(now.getMinutes())}.json`;
+  a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);return true;
+ }catch(e){if(url)URL.revokeObjectURL(url);showCatalogNotice('Falha na exportação','Não foi possível solicitar o arquivo de backup. Nenhum dado foi alterado.');return false;}
+}
 function exportData(){
+if(globalThis.MeuTreinoWorkoutUI?.active)return globalThis.MeuTreinoWorkoutUI.route('requestBackupExport',requestIndexedDBBackupDownload,updateLastBackupExport);
 if(tabConflict||localStorage.getItem('smartWorkoutData')!==observedWorkoutRaw||localStorage.getItem(backupProfileKey)!==observedProfileRaw){showTabConflict();return;}
 if(workoutStorageReadBlocked){showCatalogNotice('Backup indisponível','Os dados salvos não puderam ser lidos. Importe um backup válido para recuperá-los.');return;}
 let profile;
@@ -9668,7 +9678,7 @@ setTimeout(
 // ========================================
 
 function backupDateLabel(v){const d=new Date(v);return Number.isFinite(d.getTime())?d.toLocaleDateString('pt-BR')+' às '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):null;}
-function updateLastBackupExport(){const el=document.getElementById('lastBackupExport');let v=null;try{const raw=localStorage.getItem('meuTreinoLastExport');if(raw)v=backupDateLabel(raw);}catch(_){}if(el)el.textContent=v?'Última exportação solicitada: '+v+' · confira se o arquivo foi salvo.':'Nenhuma exportação solicitada';}
+function updateLastBackupExport(){const el=document.getElementById('lastBackupExport');let v=null;try{const raw=globalThis.MeuTreinoWorkoutUI?.active?MeuTreinoWorkoutUI.readSetting('meuTreinoLastExport'):localStorage.getItem('meuTreinoLastExport');if(raw)v=backupDateLabel(raw);}catch(_){}if(el)el.textContent=v?'Última exportação solicitada: '+v+' · confira se o arquivo foi salvo.':'Nenhuma exportação solicitada';}
 function showImportOverview(raw){const rows=[];if(raw.editRollback||raw.buildMode)rows.push(['Modo em andamento',raw.editRollback?'Edição':'Construção']);if(raw.backupExportedAt&&backupDateLabel(raw.backupExportedAt))rows.push(['Data do backup',backupDateLabel(raw.backupExportedAt)]);if(Object.hasOwn(raw,'backupProfile'))rows.push(['Perfil pessoal',raw.backupProfile?'Cadastrado':'Não cadastrado']);if(raw.trainingLibrary?.current)rows.push(['Ficha atual',raw.trainingLibrary.current.name]);if(Array.isArray(raw.trainingLibrary?.archived))rows.push(['Fichas arquivadas',raw.trainingLibrary.archived.length]);if(Array.isArray(raw.exerciseCatalog))rows.push(['Exercícios cadastrados',raw.exerciseCatalog.length]);if(Array.isArray(raw.completedWorkouts))rows.push(['Treinos realizados',raw.completedWorkouts.length]);document.getElementById('importBackupOverview').innerHTML=rows.map(([k,v])=>`<div><span>${esc(k)}</span><strong>${esc(String(v))}</strong></div>`).join('');}
 let pendingImportedBackup=null;
 function closeImportBackupDialog(){
@@ -9694,10 +9704,22 @@ function prepareBackupRestore(preview,local,choices){
 function importData(file){
  if(hasWorkoutInProgress()){ruleBusy();return;}if(state.buildMode||editingWorkout)return;
  const r=new FileReader();window.meuTreinoReadingBackup=true;r.addEventListener("loadend",()=>{window.meuTreinoReadingBackup=false;});const invalid=()=>showCatalogNotice('Backup inválido','O arquivo selecionado está corrompido ou é incompatível com o aplicativo. Nenhum dado foi alterado.');
- r.onload=()=>{try{const {imported,hasProfile,profile,settings,overview,hasFuture}=prepareBackupImport(r.result,[...newExercisePickerSignatures]);showImportOverview(overview);if(protectedWorkoutDay()||hasWorkoutInProgress()){return;}if(state.buildMode||editingWorkout)return;pendingImportedBackup={imported,hasProfile,profile,settings};const pr=document.getElementById('auditRestoreProfile'),lay=document.getElementById('auditRestoreLayout');pr.checked=false;pr.disabled=!hasProfile;lay.disabled=!Object.hasOwn(settings,'smartWorkoutUiState_v1');lay.checked=!lay.disabled;const fa=document.getElementById('auditRestoreFuture');fa.disabled=!hasFuture;fa.checked=!fa.disabled;refreshFutureImportPreview();document.getElementById('importBackupConfirm').hidden=false;}catch(e){console.warn(e);const msg=e.message||'';if(msg==='Versão incompatível')showCatalogNotice('Backup de versão mais recente','Atualize o aplicativo antes de importar. Nenhum dado foi alterado.');else if(e instanceof SyntaxError)showCatalogNotice('Arquivo danificado','Não foi possível ler o JSON do backup. Nenhum dado foi alterado.');else if(msg.startsWith('Duplicidades:'))showCatalogNotice('Cadastros duplicados',msg+'. Corrija os registros na versão de origem. Nenhum dado foi alterado.');else if(msg.startsWith('Histórico inconsistente:'))showCatalogNotice('Dados históricos inconsistentes',msg+'. Nenhum dado foi alterado.');else if(msg.startsWith('Cargas inválidas:'))showCatalogNotice('Cargas ou tempos inválidos',msg+'. Corrija no arquivo de origem antes de importar. Nenhum dado foi alterado.');else if(msg==='Arquivo incompatível')showCatalogNotice('Arquivo incompatível','O arquivo não foi reconhecido como backup do Meu Treino. Nenhum dado foi alterado.');else showCatalogNotice('Dados inconsistentes','Não foi possível validar os dados do backup. Nenhum dado foi alterado.');}};r.onerror=invalid;r.readAsText(file);
+ r.onload=()=>{try{const preview=globalThis.MeuTreinoWorkoutUI?.active?MeuTreinoWorkoutUI.previewBackup(r.result):prepareBackupImport(r.result,[...newExercisePickerSignatures]);const {imported,hasProfile,profile,settings,overview,hasFuture}=preview;showImportOverview(overview);if(protectedWorkoutDay()||hasWorkoutInProgress()){return;}if(state.buildMode||editingWorkout)return;pendingImportedBackup={imported,hasProfile,profile,settings,raw:preview.raw,expectedRevision:preview.expectedRevision};const pr=document.getElementById('auditRestoreProfile'),lay=document.getElementById('auditRestoreLayout');pr.checked=false;pr.disabled=!hasProfile;lay.disabled=!Object.hasOwn(settings,'smartWorkoutUiState_v1');lay.checked=!lay.disabled;const fa=document.getElementById('auditRestoreFuture');fa.disabled=!hasFuture;fa.checked=!fa.disabled;refreshFutureImportPreview();document.getElementById('importBackupConfirm').hidden=false;}catch(e){console.warn(e);const msg=e.message||'';if(msg==='Versão incompatível')showCatalogNotice('Backup de versão mais recente','Atualize o aplicativo antes de importar. Nenhum dado foi alterado.');else if(e instanceof SyntaxError)showCatalogNotice('Arquivo danificado','Não foi possível ler o JSON do backup. Nenhum dado foi alterado.');else if(msg.startsWith('Duplicidades:'))showCatalogNotice('Cadastros duplicados',msg+'. Corrija os registros na versão de origem. Nenhum dado foi alterado.');else if(msg.startsWith('Histórico inconsistente:'))showCatalogNotice('Dados históricos inconsistentes',msg+'. Nenhum dado foi alterado.');else if(msg.startsWith('Cargas inválidas:'))showCatalogNotice('Cargas ou tempos inválidos',msg+'. Corrija no arquivo de origem antes de importar. Nenhum dado foi alterado.');else if(msg==='Arquivo incompatível')showCatalogNotice('Arquivo incompatível','O arquivo não foi reconhecido como backup do Meu Treino. Nenhum dado foi alterado.');else showCatalogNotice('Dados inconsistentes','Não foi possível validar os dados do backup. Nenhum dado foi alterado.');}};r.onerror=invalid;r.readAsText(file);
 }
 function confirmImportBackup(){if(protectedWorkoutDay())return;
- if(!pendingImportedBackup||unsaved110||protectedWorkoutDay())return;if(tabConflict||localStorage.getItem('smartWorkoutData')!==observedWorkoutRaw||localStorage.getItem(backupProfileKey)!==observedProfileRaw){showTabConflict();return;}if(hasWorkoutInProgress()){closeImportBackupDialog();ruleBusy();return;}if(state.buildMode||editingWorkout){closeImportBackupDialog();return;}
+ if(!pendingImportedBackup||unsaved110||protectedWorkoutDay())return;
+ if(globalThis.MeuTreinoWorkoutUI?.active){
+  if(hasWorkoutInProgress()){closeImportBackupDialog();ruleBusy();return;}if(state.buildMode||editingWorkout){closeImportBackupDialog();return;}
+  const choices={future:document.getElementById('auditRestoreFuture').checked,profile:document.getElementById('auditRestoreProfile').checked,layout:document.getElementById('auditRestoreLayout').checked};
+  const {raw,expectedRevision}=pendingImportedBackup;
+  MeuTreinoWorkoutUI.route('restoreBackup',{raw,choices,expectedRevision,confirmed:true},()=>{
+   const chosenUi=readUiState();day=days.includes(chosenUi.selectedDay)?chosenUi.selectedDay:days.includes(state.selectedDay)?state.selectedDay:days[0];
+   if(['days','muscle','muscleSets','equipment','execution','grip'].includes(chosenUi.filter))activeSummaryFilter=chosenUi.filter;
+   exerciseCollapseOverrides.clear();resetWeeklyFichaSelection();updateImportedGreeting();closeImportBackupDialog();auditRefreshCatalog();if(!document.getElementById('backupMenuConfirm').hidden)renderTrainingLibrary();
+   showCatalogNotice('Backup importado','Os dados do backup foram importados.');
+  });return;
+ }
+ if(tabConflict||localStorage.getItem('smartWorkoutData')!==observedWorkoutRaw||localStorage.getItem(backupProfileKey)!==observedProfileRaw){showTabConflict();return;}if(hasWorkoutInProgress()){closeImportBackupDialog();ruleBusy();return;}if(state.buildMode||editingWorkout){closeImportBackupDialog();return;}
  let prepared;try{prepared=prepareBackupRestore(pendingImportedBackup,state,{future:document.getElementById('auditRestoreFuture').checked,profile:document.getElementById('auditRestoreProfile').checked,layout:document.getElementById('auditRestoreLayout').checked});}catch(e){showCatalogNotice('Dados inconsistentes',e.message+'. Nenhum dado foi alterado.');return;}
  const {imported,metadata}=prepared;imported.auditDraftGeneration138=newExerciseId('draft-base');const values={'smartWorkoutData':JSON.stringify(imported),...metadata};
  let previous=null;try{previous=Object.fromEntries(Object.keys(values).map(k=>[k,localStorage.getItem(k)]));localStorage.setItem('smartWorkoutImportJournalV2',JSON.stringify(previous));if(previous.smartWorkoutData){let valid=false;try{valid=isValidWorkoutData(JSON.parse(previous.smartWorkoutData));}catch(_){}if(valid)localStorage.setItem('smartWorkoutRecoveryV2',previous.smartWorkoutData);}for(const [k,v] of Object.entries(values)){setStorageValue(k,v);if(localStorage.getItem(k)!==v)throw Error('Gravação não confirmada');}localStorage.removeItem('smartWorkoutImportJournalV2');}
@@ -10643,7 +10665,7 @@ let summaryLoadGroupIndex='0';
 // Persistência da navegação: independe do ciclo de vida da página.
 const UI_STATE_KEY='smartWorkoutUiState_v1';
 function readUiState(){
-  try { return JSON.parse(localStorage.getItem(UI_STATE_KEY)||'{}')||{}; }
+  try { return JSON.parse((globalThis.MeuTreinoWorkoutUI?.active?MeuTreinoWorkoutUI.readSetting(UI_STATE_KEY):localStorage.getItem(UI_STATE_KEY))||'{}')||{}; }
   catch(_){ return {}; }
 }
 function persistUiState(){
@@ -11733,7 +11755,7 @@ main { padding-bottom: 4px !important; }
 <script type="text/x-meu-treino">
 (function(){
  const key='smartWorkoutProfileV1', el=id=>document.getElementById(id), page=el('myProfilePage'), form=el('myProfileForm');
- function updateGreeting(){let name='';try{name=JSON.parse(localStorage.getItem(key)||'{}').profileName||'';}catch(_){}document.querySelector('.greeting').textContent=name.trim()?'Olá, '+name.trim().split(/\s+/)[0]+'!':'Olá!';} updateGreeting();
+ function updateGreeting(){let name='';try{name=JSON.parse((globalThis.MeuTreinoWorkoutUI?.active?MeuTreinoWorkoutUI.readSetting(key):localStorage.getItem(key))||'{}').profileName||'';}catch(_){}document.querySelector('.greeting').textContent=name.trim()?'Olá, '+name.trim().split(/\s+/)[0]+'!':'Olá!';} updateGreeting();
  const fields=['profileName','profileBirth','profileHeight','profileWeight'];
  function number(v){return /^\d+(?:[,.]\d+)?$/.test(v.trim())?Number(v.trim().replace(',','.')):NaN;}
  function age(v){const m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(v);if(!m)return null;const d=+m[1],mo=+m[2],y=+m[3],now=new Date(),birth=new Date(y,mo-1,d);if(y<1900||birth>now||birth.getFullYear()!==y||birth.getMonth()!==mo-1||birth.getDate()!==d)return null;return now.getFullYear()-y-(now.getMonth()+1<mo||(now.getMonth()+1===mo&&now.getDate()<d)?1:0);}
@@ -11744,7 +11766,7 @@ main { padding-bottom: 4px !important; }
  const ok=!!el('profileName').value.trim()&&a!==null&&valid;el('profileSave').disabled=!ok;return ok;}
  el('profileBirth').addEventListener('input',e=>{const s=e.target.value.replace(/\D/g,'').slice(0,8);e.target.value=s.length>4?s.slice(0,2)+'/'+s.slice(2,4)+'/'+s.slice(4):s.length>2?s.slice(0,2)+'/'+s.slice(2):s;});
  form.addEventListener('input',update);el('profileHeight').addEventListener('change',()=>{const h=number(el('profileHeight').value);if(h>=50&&h<=250){el('profileHeight').value=String(h/100).replace('.',',');update();}});
- window.openMyProfile=function(){form.reset();el('profileError').textContent='';try{const data=JSON.parse(localStorage.getItem(key)||'{}');fields.forEach(id=>el(id).value=typeof data[id]==='string'?data[id]:'');}catch(e){el('profileError').textContent='Não foi possível ler o perfil salvo.';}el('profileReference').open=false;page.hidden=false;document.body.classList.add('summary-page-open');page.scrollTop=0;update();auditRememberForm('myProfileForm');};
+ window.openMyProfile=function(){form.reset();el('profileError').textContent='';try{const data=JSON.parse((globalThis.MeuTreinoWorkoutUI?.active?MeuTreinoWorkoutUI.readSetting(key):localStorage.getItem(key))||'{}');fields.forEach(id=>el(id).value=typeof data[id]==='string'?data[id]:'');}catch(e){el('profileError').textContent='Não foi possível ler o perfil salvo.';}el('profileReference').open=false;page.hidden=false;document.body.classList.add('summary-page-open');page.scrollTop=0;update();auditRememberForm('myProfileForm');};
  window.closeMyProfile=function(){page.hidden=true;document.body.classList.remove('summary-page-open');};
  function saveProfileVisual127(confirmedSnapshot=null){if(tabConflict||localStorage.getItem(key)!==observedProfileRaw){showTabConflict();return;}let h=number(el('profileHeight').value);if(h>=50&&h<=250){h/=100;el('profileHeight').value=String(h).replace('.',',');}if(!update())return;const w=number(el('profileWeight').value);const snapshot=JSON.stringify(fields.map(id=>el(id).value));if((h<.5||h>2.5||w<20||w>350)&&confirmedSnapshot!==snapshot){ruleConfirm('Conferir dados do perfil','Confira se a altura e o peso informados estão corretos antes de salvar.',()=>saveProfileVisual127(snapshot),()=>{},['Voltar','Salvar']);return;}try{const data={};fields.forEach(id=>data[id]=el(id).value.trim());const serialized=JSON.stringify(data),previous=localStorage.getItem(key);try{localStorage.setItem(key,serialized);if(localStorage.getItem(key)!==serialized)throw Error('Falha na gravação');observedProfileRaw=serialized;if(previous!==serialized)hideUndo();}catch(error){try{setStorageValue(key,previous);}catch(_){}throw error;}updateGreeting();closeMyProfile();}catch(e){el('profileError').textContent='Não foi possível salvar o perfil. Tente novamente.';}}
  form.addEventListener('submit',e=>{e.preventDefault();saveProfileVisual127();});
@@ -14473,7 +14495,7 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
 (function(root){
  'use strict';
  let connected=null,inFlight=null,afterCommit=null,draftActive=false,draftQueued=null,draftCallback=null;
- const allowed=new Set(['start','mark','markExercise','changeLoad','finish','reopen','libraryAction','renameFicha','fichaMode','editCard','fichaStructure','undoAction','registerExercise','renameCatalogExercise','deleteCatalogExercise','clearCatalogMarker','catalogAttribute','editCatalogExercise','futureAction']);
+ const allowed=new Set(['start','mark','markExercise','changeLoad','finish','reopen','libraryAction','renameFicha','fichaMode','editCard','fichaStructure','undoAction','registerExercise','renameCatalogExercise','deleteCatalogExercise','clearCatalogMarker','catalogAttribute','editCatalogExercise','futureAction','requestBackupExport','restoreBackup']);
  function publish(session){
   const next=session.confirmed();
   const reopened=Object.entries(next.sessions||{}).some(([d,s])=>s?.status==='active'&&s.actionRecovery&&state.sessions?.[d]?.status==='finished');
@@ -14549,7 +14571,9 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
   if(!inFlight&&!connected.busy&&!connected.blocked&&!connected.pending()){const before=undoMessage?undoSnapshot(connected.confirmed()):null;afterCommit=()=>{if(onCommit)onCommit();if(before)showSavedUndo({before,after:undoSnapshot(connected.confirmed()),message:undoMessage,revision:connected.revision});};settle(connected,()=>connected[method](args));}
   return true;
  }
- root.MeuTreinoWorkoutUI=Object.freeze({attachForAudit,route,protectDraft,get active(){return !!connected;},get busy(){return !!inFlight||!!draftQueued;},get draftBusy(){return draftActive||!!draftQueued;}});
+ function readSetting(key){if(!connected)throw Error('Sessão indisponível');if(!['smartWorkoutProfileV1','smartWorkoutUiState_v1','smartWorkoutNewExercisePickerSignatures','meuTreinoHistoryReviewAtV1','meuTreinoLastExport','meuTreinoBackupFirstUse','meuTreinoBackupSnooze','meuTreinoStorageAlertAt'].includes(key))throw Error('Configuração indisponível');return connected.storage.snapshot().values[key]??null;}
+ function previewBackup(raw){if(!connected||inFlight||connected.busy||connected.blocked||connected.pending())throw Error('Sessão indisponível');return {...connected.previewBackup(raw),raw,expectedRevision:connected.revision};}
+ root.MeuTreinoWorkoutUI=Object.freeze({attachForAudit,route,protectDraft,readSetting,previewBackup,get active(){return !!connected;},get busy(){return !!inFlight||!!draftQueued;},get draftBusy(){return draftActive||!!draftQueued;}});
 })(globalThis);
 
 (()=>{

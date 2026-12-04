@@ -6,7 +6,7 @@ let summaryLoadGroupIndex='0';
 // Persistência da navegação: independe do ciclo de vida da página.
 const UI_STATE_KEY='smartWorkoutUiState_v1';
 function readUiState(){
-  try { return JSON.parse(localStorage.getItem(UI_STATE_KEY)||'{}')||{}; }
+  try { return JSON.parse((globalThis.MeuTreinoWorkoutUI?.active?MeuTreinoWorkoutUI.readSetting(UI_STATE_KEY):localStorage.getItem(UI_STATE_KEY))||'{}')||{}; }
   catch(_){ return {}; }
 }
 function persistUiState(){
