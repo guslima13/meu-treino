@@ -118,6 +118,43 @@
    }else await this.storage.commitDraft(desired);
    return this.confirmed();
   }
+  reminderDue({busy=false}={}){
+   return this.rules.backupReminderDue(this.storage.snapshot().values,this.rules.now(),busy||this.busy||this.blocked||!!this.pending());
+  }
+  async initializeBackupReminder(){
+   this.storage.guard();
+   const values=this.storage.snapshot().values;
+   if(Number(values.meuTreinoBackupFirstUse)>0)return this.reminderDue();
+   await this.storage.begin({meuTreinoBackupFirstUse:String(this.rules.now())},'backup-first-use');
+   return this.reminderDue();
+  }
+  async postponeBackupReminder(){
+   this.storage.guard();
+   await this.storage.begin({meuTreinoBackupSnooze:String(this.rules.now()+7*86400000)},'backup-snooze');
+  }
+  async requestBackupExport(requestDownload){
+   this.storage.guard();
+   // The callback must request the download and report synchronous failure.
+   // No claim is made that the browser actually saved the file.
+   if(typeof requestDownload!=='function')throw Error('Exportação indisponível');
+   const payload=this.backupPayload(),revision=this.revision;
+   const requested=requestDownload(JSON.stringify(payload,null,2));
+   if(requested!==true)return false;
+   if(this.revision!==revision)throw Error('Base alterada durante exportação');
+   await this.storage.begin({meuTreinoLastExport:payload.backupExportedAt,meuTreinoBackupSnooze:null},'backup-requested');
+   return true;
+  }
+  async storageAlert({estimate=null,busy=false}={}){
+   if(estimate===null){try{estimate=await navigator.storage.estimate();}catch(_){estimate={};}}
+   return this.rules.storageAlertPolicy(estimate,this.storage.snapshot().values,this.rules.now(),busy||this.busy||this.blocked||!!this.pending());
+  }
+  async postponeStorageAlert(estimate){
+   this.storage.guard();
+   const policy=await this.storageAlert({estimate});
+   if(!policy.known||policy.level==='normal')return false;
+   await this.storage.begin({meuTreinoStorageAlertAt:String(this.rules.now()+policy.snoozeDays*86400000)},'storage-snooze');
+   return true;
+  }
   backupPayload(){
    const snapshot=this.storage.snapshot(),x=this.confirmed();
    const profile=JSON.parse(snapshot.values.smartWorkoutProfileV1??'null');
