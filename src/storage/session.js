@@ -226,6 +226,19 @@
     this.resetClosed=true;this.storage.blocked=true;this.storage.busy=false;this.storage.repository.close();
    }
   }
+  emergencyPayload(editorDraft=undefined){
+   const saved=this.storage.snapshot().values,pending=this.pending(),values={...saved,...(pending?.patch||{})};
+   const x=values[DATA]==null?this.rules.fresh():this.rules.normalize(JSON.parse(values[DATA]));
+   if(values[DRAFT]!=null){const overlay=JSON.parse(values[DRAFT]);if(overlay.generation===x.auditDraftGeneration138){if(overlay.draft===null)delete x.futureDraft;else x.futureDraft=overlay.draft;}}
+   if(editorDraft!==undefined){if(!this.rules.validateDraft(x,editorDraft))throw Error('Rascunho inconsistente');if(editorDraft===null)delete x.futureDraft;else x.futureDraft=structuredClone(editorDraft);}
+   if(x.futureDraft!=null&&!this.rules.validateDraft(x,x.futureDraft))throw Error('Rascunho inconsistente');
+   const settings=Object.fromEntries(['smartWorkoutNewExercisePickerSignatures','smartWorkoutUiState_v1','meuTreinoHistoryReviewAtV1'].map(k=>[k,values[k]??null]));
+   settings.smartWorkoutNewExercisePickerSignatures=JSON.stringify(x.newExercisePickerSignatures||[]);
+   const payload=this.rules.backupPayload(x,JSON.parse(values.smartWorkoutProfileV1??'null'),settings,new Date(this.rules.now()));
+   if(x.futureDraft!=null)payload.futureDraft=structuredClone(x.futureDraft);
+   return payload;
+  }
+  async emergencyEvidence(){return root.MeuTreinoMigration.emergencyEvidence({repository:this.storage.repository,storage:this.legacyStorage,pending:this.pending()});}
   backupPayload(){
    const snapshot=this.storage.snapshot(),x=this.confirmed();
    const profile=JSON.parse(snapshot.values.smartWorkoutProfileV1??'null');

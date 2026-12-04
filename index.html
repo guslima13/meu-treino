@@ -12716,7 +12716,25 @@ function auditDiscardForm(id,close){if(auditFormBaselines.has(id)&&auditFormBase
 function auditMeaningfulDifference(a,b){const strip=x=>{const n=structuredClone(x);delete n.selectedDay;for(const [d,v] of Object.entries(n.sessions||{}))if(v.status==='idle'&&!v.startedAt&&!v.finishedAt&&!v.restartCount)delete n.sessions[d];return n;};return !eq(strip(a),strip(b));}
 function auditInvalidBackupLoads(raw){const found=new Set();for(const e of categoryExercises123(raw))for(let j=0;j<(e.loads||[]).length;j++){const val=String(e.loads[j]??'').trim();if(val&&!validLoad110(e,j,raw))found.add(e.name+' (série '+(j+1)+')');}return [...found];}
 function auditDialog(id,title,message,actions){const previous=document.activeElement;let restore=()=>{};document.getElementById(id)?.remove();const overlay=document.createElement('div');overlay.id=id;overlay.className='confirm-backdrop';overlay.style.zIndex='2147483646';const section=document.createElement('section');section.className='confirm-dialog';section.setAttribute('role','dialog');section.setAttribute('aria-modal','true');const h=document.createElement('h2');h.textContent=title;const p=document.createElement('p');p.textContent=message;const row=document.createElement('div');row.className='confirm-actions';for(const [label,fn,cls] of actions){const b=document.createElement('button');b.type='button';b.className='btn '+cls;b.textContent=label;b.onclick=()=>{overlay.remove();restore();fn();};row.append(b);}section.append(h,p,row);overlay.append(section);document.body.append(overlay);restore=auditDialogFocus138(overlay,section,h,previous);}
-function auditExportPending(){const candidate=structuredClone(unsaved110||state);if(typeof futureEditor!=='undefined'&&futureEditor){const text=document.getElementById('futureEditorText').value;if(text.trim()!==futureEditor.original.trim())candidate.futureDraft={ficha:futureEditor.ficha,exerciseId:futureEditor.exerciseId,day:futureEditor.day,id:futureEditor.id,text};}delete candidate.auditDraftGeneration138;candidate.futureAdjustments||=[];let profile=null;try{profile=JSON.parse(observedProfileRaw||'null');}catch(_){}const blob=new Blob([JSON.stringify({...candidate,backupProfile:profile,backupSettings:collectBackupSettings(),backupExportedAt:new Date().toISOString()},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='backup-meu-treino-pendente-'+Date.now()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+function auditDownloadEmergency(payload,name){let url=null;try{url=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=name+'-'+Date.now()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);return true;}catch(e){if(url)URL.revokeObjectURL(url);showCatalogNotice('Falha na exportação','Não foi possível solicitar o arquivo. Nenhum dado foi alterado.');return false;}}
+function auditInstallResetOption(){
+ const menu=document.querySelector('#dataBackupMenu .backup-options');if(!menu||document.getElementById('auditResetAllBtn'))return;
+ const b=document.createElement('button');b.type='button';b.id='auditResetAllBtn';b.className='btn danger';b.textContent='Redefinir aplicativo';b.onclick=auditRequestReset;menu.append(b);
+}
+async function auditRequestReset(){
+ const ui=globalThis.MeuTreinoWorkoutUI;if(!ui?.active||ui.busy)return;
+ let preview;try{preview=await ui.previewReset();}catch(e){showCatalogNotice('Redefinição indisponível','Conclua o treino, a edição ou as operações pendentes antes de redefinir.');return;}
+ auditDialog('auditResetFirst','Redefinir aplicativo','Todos os dados do Meu Treino, incluindo perfil, fichas, histórico, ajustes e cópias internas, serão apagados. A operação é irreversível. Recomendamos exportar um backup antes de continuar.',[['Exportar backup',()=>exportData(),''],['Voltar',()=>{},''],['Continuar',()=>auditConfirmReset(preview),'danger']]);
+}
+function auditConfirmReset(preview){
+ auditDialog('auditResetSecond','Confirmação final','Digite APAGAR TUDO para confirmar a exclusão definitiva de todos os dados do Meu Treino.',[['Voltar',()=>{},''],['Apagar tudo',()=>{uiReset();},'danger']]);
+ const panel=document.querySelector('#auditResetSecond .confirm-dialog'),input=document.createElement('input'),button=panel.querySelector('.danger');input.type='text';input.id='auditResetText';input.autocomplete='off';input.setAttribute('aria-label','Digite APAGAR TUDO');panel.insertBefore(input,panel.querySelector('.confirm-actions'));button.disabled=true;input.addEventListener('input',()=>button.disabled=input.value!=='APAGAR TUDO');
+ function uiReset(){if(input.value!=='APAGAR TUDO')return;MeuTreinoWorkoutUI.resetAll({...preview,confirmed:true,confirmationText:input.value});}
+}
+function auditExportPending(){if(globalThis.MeuTreinoWorkoutUI?.active){
+ let draft; if(typeof futureEditor!=='undefined'&&futureEditor){const text=document.getElementById('futureEditorText').value;draft=text.trim()===futureEditor.original.trim()?null:{ficha:futureEditor.ficha,exerciseId:futureEditor.exerciseId,day:futureEditor.day,id:futureEditor.id,text};}
+ try{return auditDownloadEmergency(MeuTreinoWorkoutUI.emergencyPayload(draft),'backup-meu-treino-pendente');}catch(e){MeuTreinoWorkoutUI.emergencyEvidence().then(data=>auditDownloadEmergency(data,'meu-treino-evidencias-emergenciais')).catch(()=>showCatalogNotice('Exportação indisponível','Não foi possível ler os dados para exportar. Não limpe os dados do navegador.'));return false;}
+ }const candidate=structuredClone(unsaved110||state);if(typeof futureEditor!=='undefined'&&futureEditor){const text=document.getElementById('futureEditorText').value;if(text.trim()!==futureEditor.original.trim())candidate.futureDraft={ficha:futureEditor.ficha,exerciseId:futureEditor.exerciseId,day:futureEditor.day,id:futureEditor.id,text};}delete candidate.auditDraftGeneration138;candidate.futureAdjustments||=[];let profile=null;try{profile=JSON.parse(observedProfileRaw||'null');}catch(_){}const blob=new Blob([JSON.stringify({...candidate,backupProfile:profile,backupSettings:collectBackupSettings(),backupExportedAt:new Date().toISOString()},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='backup-meu-treino-pendente-'+Date.now()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 // Shared reminder policy, with injectable clock and measured capacity.
 function backupReminderDue(values,now,busy=false){
  if(busy||!Number.isFinite(now))return false;
@@ -14374,6 +14392,19 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
     this.resetClosed=true;this.storage.blocked=true;this.storage.busy=false;this.storage.repository.close();
    }
   }
+  emergencyPayload(editorDraft=undefined){
+   const saved=this.storage.snapshot().values,pending=this.pending(),values={...saved,...(pending?.patch||{})};
+   const x=values[DATA]==null?this.rules.fresh():this.rules.normalize(JSON.parse(values[DATA]));
+   if(values[DRAFT]!=null){const overlay=JSON.parse(values[DRAFT]);if(overlay.generation===x.auditDraftGeneration138){if(overlay.draft===null)delete x.futureDraft;else x.futureDraft=overlay.draft;}}
+   if(editorDraft!==undefined){if(!this.rules.validateDraft(x,editorDraft))throw Error('Rascunho inconsistente');if(editorDraft===null)delete x.futureDraft;else x.futureDraft=structuredClone(editorDraft);}
+   if(x.futureDraft!=null&&!this.rules.validateDraft(x,x.futureDraft))throw Error('Rascunho inconsistente');
+   const settings=Object.fromEntries(['smartWorkoutNewExercisePickerSignatures','smartWorkoutUiState_v1','meuTreinoHistoryReviewAtV1'].map(k=>[k,values[k]??null]));
+   settings.smartWorkoutNewExercisePickerSignatures=JSON.stringify(x.newExercisePickerSignatures||[]);
+   const payload=this.rules.backupPayload(x,JSON.parse(values.smartWorkoutProfileV1??'null'),settings,new Date(this.rules.now()));
+   if(x.futureDraft!=null)payload.futureDraft=structuredClone(x.futureDraft);
+   return payload;
+  }
+  async emergencyEvidence(){return root.MeuTreinoMigration.emergencyEvidence({repository:this.storage.repository,storage:this.legacyStorage,pending:this.pending()});}
   backupPayload(){
    const snapshot=this.storage.snapshot(),x=this.confirmed();
    const profile=JSON.parse(snapshot.values.smartWorkoutProfileV1??'null');
@@ -14505,7 +14536,7 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
  */
 (function(root){
  'use strict';
- let connected=null,inFlight=null,afterCommit=null,draftActive=false,draftQueued=null,draftCallback=null;
+ let connected=null,inFlight=null,afterCommit=null,draftActive=false,draftQueued=null,draftCallback=null,resetTerminal=false;
  const allowed=new Set(['start','mark','markExercise','changeLoad','finish','reopen','libraryAction','renameFicha','fichaMode','editCard','fichaStructure','undoAction','registerExercise','renameCatalogExercise','deleteCatalogExercise','clearCatalogMarker','catalogAttribute','editCatalogExercise','futureAction','requestBackupExport','restoreBackup','initializeBackupReminder','postponeBackupReminder','postponeStorageAlert','cleanupHistory']);
  function publish(session){
   const next=session.confirmed();
@@ -14535,6 +14566,7 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
  function failed(session){
   if(!session.pending()){afterCommit=null;showCatalogNotice('Alteração não realizada','Não foi possível confirmar esta alteração. Os dados salvos foram mantidos.');return;}
   auditDialog('auditIndexedDBSaveFailure','Falha ao salvar','A alteração não foi confirmada. Tente novamente ou descarte apenas a alteração pendente. Não feche o aplicativo.',[
+   ['Exportar backup',()=>{auditExportPending();failed(session);},''],
    ['Tentar novamente',()=>settle(session,()=>session.retry()),'primary'],
    ['Descartar alterações',()=>ruleConfirm('Descartar alterações','Os últimos dados salvos serão mantidos.',()=>settle(session,()=>session.discard(),true),()=>failed(session)),'danger']
   ]);
@@ -14574,20 +14606,28 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
  }
  function attachForAudit(session){
   if(connected||!session||session.busy||session.blocked||session.pending())throw Error('Sessão indisponível');
-  connected=session;publish(session);
+  connected=session;publish(session);auditInstallResetOption();
  }
  function route(method,args,onCommit=null,undoMessage=null){
   if(!connected)return false;
   if(!allowed.has(method))throw Error('Operação ainda não integrada');
-  if(!inFlight&&!connected.busy&&!connected.blocked&&!connected.pending()){const before=undoMessage?undoSnapshot(connected.confirmed()):null;afterCommit=()=>{if(onCommit)onCommit();if(before)showSavedUndo({before,after:undoSnapshot(connected.confirmed()),message:undoMessage,revision:connected.revision});};settle(connected,()=>connected[method](args));}
+  if(!resetTerminal&&!inFlight&&!connected.busy&&!connected.blocked&&!connected.pending()){const before=undoMessage?undoSnapshot(connected.confirmed()):null;afterCommit=()=>{if(onCommit)onCommit();if(before)showSavedUndo({before,after:undoSnapshot(connected.confirmed()),message:undoMessage,revision:connected.revision});};settle(connected,()=>connected[method](args));}
   return true;
+ }
+ function emergencyPayload(draft){if(!connected||resetTerminal)throw Error('Sessão indisponível');return connected.emergencyPayload(draft);}
+ async function emergencyEvidence(){if(!connected||resetTerminal)throw Error('Sessão indisponível');return connected.emergencyEvidence();}
+ async function previewReset(){if(!connected||inFlight||draftQueued||resetTerminal)throw Error('Sessão indisponível');return connected.previewReset();}
+ function resetAll(options){
+  if(!connected||inFlight||draftQueued||connected.pending()||resetTerminal)return false;
+  resetTerminal=true;const gate=document.getElementById('mtSessionGate');document.documentElement.classList.add('mt-session-pending');gate.hidden=false;gate.dataset.blocked='true';document.getElementById('mtSessionTitle').textContent='MEU TREINO';document.getElementById('mtSessionMessage').textContent='Redefinindo os dados do Meu Treino…';const retry=document.getElementById('mtSessionRetry');retry.hidden=true;
+  const task=(async()=>{try{await connected.resetAll(options);document.getElementById('mtSessionMessage').textContent='Dados do Meu Treino apagados. Reabra o aplicativo para iniciar uma nova configuração.';}catch(error){console.warn('Redefinição não confirmada:',error?.message);document.getElementById('mtSessionMessage').textContent='Não foi possível confirmar a redefinição. Reabra o aplicativo para verificar o estado dos dados. Não limpe os dados do navegador.';}finally{retry.hidden=false;retry.disabled=false;retry.textContent='Reabrir aplicativo';retry.onclick=()=>location.reload();}})();inFlight=task;task.finally(()=>{if(inFlight===task)inFlight=null;});return true;
  }
  function readSetting(key){if(!connected)throw Error('Sessão indisponível');if(!['smartWorkoutProfileV1','smartWorkoutUiState_v1','smartWorkoutNewExercisePickerSignatures','meuTreinoHistoryReviewAtV1','meuTreinoLastExport','meuTreinoBackupFirstUse','meuTreinoBackupSnooze','meuTreinoStorageAlertAt'].includes(key))throw Error('Configuração indisponível');return connected.storage.snapshot().values[key]??null;}
  function previewBackup(raw){if(!connected||inFlight||connected.busy||connected.blocked||connected.pending())throw Error('Sessão indisponível');return {...connected.previewBackup(raw),raw,expectedRevision:connected.revision};}
  function reminderDue(){return !!connected&&connected.reminderDue({busy:!!inFlight||!!draftQueued});}
  async function storageAlert(){if(!connected)throw Error('Sessão indisponível');return connected.storageAlert({busy:!!inFlight||!!draftQueued});}
  function previewHistoryCleanup(){if(!connected||inFlight||draftQueued)throw Error('Sessão indisponível');return connected.previewHistoryCleanup();}
- root.MeuTreinoWorkoutUI=Object.freeze({attachForAudit,route,protectDraft,readSetting,previewBackup,reminderDue,storageAlert,previewHistoryCleanup,get active(){return !!connected;},get busy(){return !!inFlight||!!draftQueued;},get draftBusy(){return draftActive||!!draftQueued;}});
+ root.MeuTreinoWorkoutUI=Object.freeze({attachForAudit,route,protectDraft,readSetting,previewBackup,emergencyPayload,emergencyEvidence,previewReset,resetAll,reminderDue,storageAlert,previewHistoryCleanup,get active(){return !!connected;},get busy(){return resetTerminal||!!inFlight||!!draftQueued;},get draftBusy(){return draftActive||!!draftQueued;}});
 })(globalThis);
 
 (()=>{

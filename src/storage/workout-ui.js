@@ -3,7 +3,7 @@
  */
 (function(root){
  'use strict';
- let connected=null,inFlight=null,afterCommit=null,draftActive=false,draftQueued=null,draftCallback=null;
+ let connected=null,inFlight=null,afterCommit=null,draftActive=false,draftQueued=null,draftCallback=null,resetTerminal=false;
  const allowed=new Set(['start','mark','markExercise','changeLoad','finish','reopen','libraryAction','renameFicha','fichaMode','editCard','fichaStructure','undoAction','registerExercise','renameCatalogExercise','deleteCatalogExercise','clearCatalogMarker','catalogAttribute','editCatalogExercise','futureAction','requestBackupExport','restoreBackup','initializeBackupReminder','postponeBackupReminder','postponeStorageAlert','cleanupHistory']);
  function publish(session){
   const next=session.confirmed();
@@ -33,6 +33,7 @@
  function failed(session){
   if(!session.pending()){afterCommit=null;showCatalogNotice('Alteração não realizada','Não foi possível confirmar esta alteração. Os dados salvos foram mantidos.');return;}
   auditDialog('auditIndexedDBSaveFailure','Falha ao salvar','A alteração não foi confirmada. Tente novamente ou descarte apenas a alteração pendente. Não feche o aplicativo.',[
+   ['Exportar backup',()=>{auditExportPending();failed(session);},''],
    ['Tentar novamente',()=>settle(session,()=>session.retry()),'primary'],
    ['Descartar alterações',()=>ruleConfirm('Descartar alterações','Os últimos dados salvos serão mantidos.',()=>settle(session,()=>session.discard(),true),()=>failed(session)),'danger']
   ]);
@@ -72,18 +73,26 @@
  }
  function attachForAudit(session){
   if(connected||!session||session.busy||session.blocked||session.pending())throw Error('Sessão indisponível');
-  connected=session;publish(session);
+  connected=session;publish(session);auditInstallResetOption();
  }
  function route(method,args,onCommit=null,undoMessage=null){
   if(!connected)return false;
   if(!allowed.has(method))throw Error('Operação ainda não integrada');
-  if(!inFlight&&!connected.busy&&!connected.blocked&&!connected.pending()){const before=undoMessage?undoSnapshot(connected.confirmed()):null;afterCommit=()=>{if(onCommit)onCommit();if(before)showSavedUndo({before,after:undoSnapshot(connected.confirmed()),message:undoMessage,revision:connected.revision});};settle(connected,()=>connected[method](args));}
+  if(!resetTerminal&&!inFlight&&!connected.busy&&!connected.blocked&&!connected.pending()){const before=undoMessage?undoSnapshot(connected.confirmed()):null;afterCommit=()=>{if(onCommit)onCommit();if(before)showSavedUndo({before,after:undoSnapshot(connected.confirmed()),message:undoMessage,revision:connected.revision});};settle(connected,()=>connected[method](args));}
   return true;
+ }
+ function emergencyPayload(draft){if(!connected||resetTerminal)throw Error('Sessão indisponível');return connected.emergencyPayload(draft);}
+ async function emergencyEvidence(){if(!connected||resetTerminal)throw Error('Sessão indisponível');return connected.emergencyEvidence();}
+ async function previewReset(){if(!connected||inFlight||draftQueued||resetTerminal)throw Error('Sessão indisponível');return connected.previewReset();}
+ function resetAll(options){
+  if(!connected||inFlight||draftQueued||connected.pending()||resetTerminal)return false;
+  resetTerminal=true;const gate=document.getElementById('mtSessionGate');document.documentElement.classList.add('mt-session-pending');gate.hidden=false;gate.dataset.blocked='true';document.getElementById('mtSessionTitle').textContent='MEU TREINO';document.getElementById('mtSessionMessage').textContent='Redefinindo os dados do Meu Treino…';const retry=document.getElementById('mtSessionRetry');retry.hidden=true;
+  const task=(async()=>{try{await connected.resetAll(options);document.getElementById('mtSessionMessage').textContent='Dados do Meu Treino apagados. Reabra o aplicativo para iniciar uma nova configuração.';}catch(error){console.warn('Redefinição não confirmada:',error?.message);document.getElementById('mtSessionMessage').textContent='Não foi possível confirmar a redefinição. Reabra o aplicativo para verificar o estado dos dados. Não limpe os dados do navegador.';}finally{retry.hidden=false;retry.disabled=false;retry.textContent='Reabrir aplicativo';retry.onclick=()=>location.reload();}})();inFlight=task;task.finally(()=>{if(inFlight===task)inFlight=null;});return true;
  }
  function readSetting(key){if(!connected)throw Error('Sessão indisponível');if(!['smartWorkoutProfileV1','smartWorkoutUiState_v1','smartWorkoutNewExercisePickerSignatures','meuTreinoHistoryReviewAtV1','meuTreinoLastExport','meuTreinoBackupFirstUse','meuTreinoBackupSnooze','meuTreinoStorageAlertAt'].includes(key))throw Error('Configuração indisponível');return connected.storage.snapshot().values[key]??null;}
  function previewBackup(raw){if(!connected||inFlight||connected.busy||connected.blocked||connected.pending())throw Error('Sessão indisponível');return {...connected.previewBackup(raw),raw,expectedRevision:connected.revision};}
  function reminderDue(){return !!connected&&connected.reminderDue({busy:!!inFlight||!!draftQueued});}
  async function storageAlert(){if(!connected)throw Error('Sessão indisponível');return connected.storageAlert({busy:!!inFlight||!!draftQueued});}
  function previewHistoryCleanup(){if(!connected||inFlight||draftQueued)throw Error('Sessão indisponível');return connected.previewHistoryCleanup();}
- root.MeuTreinoWorkoutUI=Object.freeze({attachForAudit,route,protectDraft,readSetting,previewBackup,reminderDue,storageAlert,previewHistoryCleanup,get active(){return !!connected;},get busy(){return !!inFlight||!!draftQueued;},get draftBusy(){return draftActive||!!draftQueued;}});
+ root.MeuTreinoWorkoutUI=Object.freeze({attachForAudit,route,protectDraft,readSetting,previewBackup,emergencyPayload,emergencyEvidence,previewReset,resetAll,reminderDue,storageAlert,previewHistoryCleanup,get active(){return !!connected;},get busy(){return resetTerminal||!!inFlight||!!draftQueued;},get draftBusy(){return draftActive||!!draftQueued;}});
 })(globalThis);

@@ -353,5 +353,25 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+(req
   await p.evaluate(()=>closeCatalogNotice());await p.evaluate(()=>auditCheckStorageCapacity());assert.equal(await p.locator('#historyReviewPrompt').isVisible(),false);
   console.log(JSON.stringify({engine,realSafetyUI:true,reminder:true,snooze:true,capacity:true,unknownCapacity:true,cleanup:true,transitionWeek:true,atomicRecovery:true,retry:true,legacyUntouched:true}));
  }finally{await safetyCtx.close();}
+ const rescueCtx=await browser.newContext({serviceWorkers:'block',timezoneId:'UTC',acceptDownloads:true});
+ try{
+  const p=await rescueCtx.newPage();await p.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));await p.goto('http://127.0.0.1:'+server.address().port+'/');await p.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
+  await p.evaluate(async()=>{
+   day='Segunda';if(!futureCommit(x=>{const e={id:'rescue-ui-a',name:'Supino resgate',muscle:'Peitoral',equipment:'Barra',execution:'Bilateral',grip:'Pronada',sets:2,loads:['20','25'],note:''};x.exerciseCatalog=[e];x.workouts=Object.fromEntries(days.map(d=>[d,[]]));x.workouts.Segunda=[structuredClone(e)];x.selectedDay=day;delete x.emptyNewLibrary;x.futureAdjustments=[];}))throw Error('Fixture');
+   localStorage.setItem('other-application','preserve');
+   const repository=await MeuTreinoIndexedDB.open({name:'rescue-ui-audit'});const {session}=await MeuTreinoStorageSession.open({repository,legacyStorage:localStorage,rules:MeuTreinoAppRules.create()});window.testRescueSession=session;MeuTreinoWorkoutUI.attachForAudit(session);
+   openFuturePage();futureGoDay('Segunda');futureOpenEditor(futureTarget(state.exerciseCatalog[0]));window.originalPut=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(...args){const request=window.originalPut.apply(this,args);this.transaction.abort();return request;};const el=document.getElementById('futureEditorText');el.value='Rascunho emergencial';el.dispatchEvent(new Event('input',{bubbles:true}));
+  });
+  await p.locator('#auditIndexedDBSaveFailure').waitFor({state:'visible'});
+  const downloadPromise=p.waitForEvent('download');await p.locator('#auditIndexedDBSaveFailure').getByRole('button',{name:'Exportar backup'}).click();const download=await downloadPromise;
+  const payload=JSON.parse(fs.readFileSync(await download.path(),'utf8'));assert.equal(payload.futureDraft.text,'Rascunho emergencial');assert.equal(payload.workouts.Segunda[0].id,'rescue-ui-a');assert.equal(await p.evaluate(()=>testRescueSession.storage.snapshot().values.meuTreinoLastExport??null),null);
+  await p.evaluate(()=>{IDBObjectStore.prototype.put=window.originalPut;});await p.locator('#auditIndexedDBSaveFailure').getByRole('button',{name:'Tentar novamente'}).click();await p.waitForFunction(()=>!MeuTreinoWorkoutUI.busy);
+  await p.evaluate(()=>{futureHideEditor();closeFuturePage();openDataBackup();});await p.locator('#auditResetAllBtn').click();await p.locator('#auditResetFirst').waitFor({state:'visible'});await p.locator('#auditResetFirst').getByRole('button',{name:'Voltar'}).click();assert.ok(await p.evaluate(()=>testRescueSession.confirmed().exerciseCatalog.length));
+  await p.locator('#auditResetAllBtn').click();await p.locator('#auditResetFirst').getByRole('button',{name:'Continuar'}).click();await p.locator('#auditResetText').fill('apagar tudo');assert.equal(await p.locator('#auditResetSecond .danger').isEnabled(),false);
+  await p.locator('#auditResetText').fill('APAGAR TUDO');await p.locator('#auditResetSecond .danger').click();await p.waitForFunction(()=>document.getElementById('mtSessionMessage').textContent.includes('Dados do Meu Treino apagados'));
+  const final=await p.evaluate(async()=>{const repo=await MeuTreinoIndexedDB.open({name:'rescue-ui-audit'});const snapshot=await repo.read();repo.close();return {keys:Object.keys(snapshot.values),legacy:localStorage.getItem('smartWorkoutData'),other:localStorage.getItem('other-application')};});
+  assert.equal(final.keys.length,1);assert.equal(final.legacy,null);assert.equal(final.other,'preserve');
+  console.log(JSON.stringify({engine,realRescueUI:true,pendingDraftExport:true,resetCancel:true,typedConfirmation:true,reset:true,otherDataPreserved:true}));
+ }finally{await rescueCtx.close();}
  }finally{await browser?.close();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
