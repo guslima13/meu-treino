@@ -40,8 +40,26 @@
    started=true;
    // Never release on visibilitychange: an inactive/minimized workout still owns the session.
    // The browser releases the lock when this document is destroyed.
-   boot();
-   return new Promise(()=>{});
+   // While migration remains in audit, refuse to start the synchronous
+   // localStorage runtime over an existing IndexedDB base. The same Web
+   // Lock covers this check and the entire application session.
+   return (async()=>{
+    let repository;
+    try{
+     repository=await MeuTreinoIndexedDB.open();
+     const current=await repository.readRaw();
+     if(current!==null){
+      block('Existe uma base IndexedDB do Meu Treino neste navegador. A abertura no modo anterior foi bloqueada para proteger os dados.',false);
+      return new Promise(()=>{});
+     }
+    }catch(_){
+     block('Não foi possível verificar o armazenamento do Meu Treino. Recarregue a página para tentar novamente.',true);
+     retry.onclick=()=>location.reload();
+     return new Promise(()=>{});
+    }finally{repository?.close();}
+    boot();
+    return new Promise(()=>{});
+   })();
   }).catch(error=>{
    clearTimeout(timer);starting=false;
    block(controller?.signal.aborted&&error?.name==='AbortError'?occupied:'Não foi possível obter a proteção de armazenamento. Tente novamente.');
