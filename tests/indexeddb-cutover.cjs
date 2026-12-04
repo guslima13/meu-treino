@@ -68,5 +68,76 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+(new
  assert.equal(await oldMode.evaluate(()=>{return typeof state;}),'undefined');
  await oldMode.close();
  console.log(JSON.stringify({engine,automaticMigration:true,legacyUntouched:true,profile:true,workout:true,reopen:true,downgradeBlocked:true}));
+ // Exercise startup recovery through independent browser contexts, not a
+ // manually attached storage session. All corruption is confined to fixtures.
+ const K='smartWorkoutData',R='smartWorkoutRecoveryV2',O='meuTreinoRecoveryOriginal',F='meuTreinoMigrationSourceFingerprintV1';
+ const fixture=first.legacy,valid=first.values[K],broken='{startup-corruption';
+ const rawRead=page=>page.evaluate(async()=>{const repo=await MeuTreinoIndexedDB.open();try{return await repo.readRaw();}finally{repo.close();}});
+ const sourceRead=page=>page.evaluate(()=>Object.fromEntries(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)])));
+ const waitGate=page=>page.waitForFunction(()=>document.getElementById('mtSessionGate').hidden||document.getElementById('mtSessionGate').dataset.blocked==='true',{},{timeout:15000});
+ const assertReady=async page=>{await waitGate(page);assert.equal(await page.locator('#mtSessionGate').isHidden(),true,await page.locator('#mtSessionMessage').textContent());assert.equal(await page.evaluate(()=>MeuTreinoWorkoutUI.active),true);await page.waitForFunction(()=>!MeuTreinoWorkoutUI.busy);};
+ const assertBlocked=async page=>{await waitGate(page);assert.equal(await page.locator('#mtSessionGate').isVisible(),true);assert.equal(await page.evaluate(()=>MeuTreinoWorkoutUI.active),false);await page.locator('#mtSessionRescue').waitFor({state:'visible'});};
+ const patchDB=(page,patch)=>page.evaluate(async patch=>{const repo=await MeuTreinoIndexedDB.open();try{const before=await repo.read();return await repo.commit(before.revision,patch);}finally{repo.close();}},patch);
+ async function startupScenario(entries,run){
+  const context=await browser.newContext({serviceWorkers:'block',timezoneId:'UTC',acceptDownloads:true});
+  try{
+   const page=await context.newPage();await page.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));
+   // Same origin without loading the application or acquiring its lock.
+   await page.goto(base+'startup-fixture.html');await page.evaluate(entries=>{for(const [k,v] of Object.entries(entries)){if(v!==null)localStorage.setItem(k,v);}localStorage.setItem('otherAppKey','preservar');},entries);
+   const before=await sourceRead(page);
+   await run(page,before);
+   assert.deepEqual(await sourceRead(page),before);
+  }finally{await context.close();}
+ }
+ // Recover damaged legacy primary during the actual initial migration.
+ await startupScenario({...fixture,[K]:broken,[R]:valid},async(page,before)=>{
+  await page.goto(url);await assertReady(page);
+  const recovered=await rawRead(page);
+  assert.equal(recovered.values[K],valid);assert.equal(recovered.values[O],broken);assert.equal(recovered.values[R],valid);assert.ok(recovered.values[F]);
+  await page.getByText('Dados recuperados',{exact:true}).waitFor({state:'visible'});
+  assert.equal(await page.evaluate(()=>state.workouts.Quinta[0].id),'cutover-a');
+  await page.reload();await assertReady(page);assert.deepEqual(await rawRead(page),recovered);
+ });
+ // An existing IndexedDB base must recover only from its own valid copy,
+ // retaining the corrupt bytes and never restoring the stale legacy source.
+ await startupScenario(fixture,async page=>{
+  await page.goto(url);await assertReady(page);const original=await rawRead(page);
+  const damaged=await patchDB(page,{[K]:broken,[R]:original.values[K]});
+  await page.reload();await assertReady(page);const recovered=await rawRead(page);
+  assert.equal(recovered.revision,damaged.revision+1);assert.equal(recovered.values[K],original.values[K]);assert.equal(recovered.values[O],broken);assert.equal(recovered.values[F],original.values[F]);
+  assert.equal(await page.evaluate(()=>state.workouts.Quinta[0].id),'cutover-a');
+  await page.getByText('Dados recuperados',{exact:true}).waitFor({state:'visible'});
+  await page.reload();await assertReady(page);assert.deepEqual(await rawRead(page),recovered);
+ });
+ // Without a valid recovery copy, fail closed and export the exact evidence.
+ await startupScenario(fixture,async(page,before)=>{
+  await page.goto(url);await assertReady(page);
+  const damaged=await patchDB(page,{[K]:broken,[R]:'{bad-recovery'});
+  await page.reload();await assertBlocked(page);assert.deepEqual(await rawRead(page),damaged);
+  const downloadPromise=page.waitForEvent('download');await page.locator('#mtSessionRescue').click();const download=await downloadPromise;
+  const evidence=JSON.parse(fs.readFileSync(await download.path(),'utf8'));
+  assert.equal(evidence.format,'meu-treino-emergency-evidence-v1');assert.deepEqual(evidence.indexedDB,damaged);assert.equal(evidence.legacy[K],before[K]);assert.equal(Object.hasOwn(evidence.legacy,'otherAppKey'),false);
+  await page.locator('#mtSessionRetry').click();await page.waitForLoadState('domcontentloaded');await assertBlocked(page);assert.deepEqual(await rawRead(page),damaged);
+ });
+ // Abort the actual first IndexedDB transaction after put but before commit;
+ // the retry must start from the untouched source, not a partial snapshot.
+ await startupScenario(fixture,async(page,before)=>{
+  await page.addInitScript(()=>{
+   const put=IDBObjectStore.prototype.put;
+   IDBObjectStore.prototype.put=function(value,...args){
+    const request=put.call(this,value,...args);
+    if(this.name==='snapshots'&&value?.revision===1&&!sessionStorage.getItem('cutoverAbortOnce')){
+     sessionStorage.setItem('cutoverAbortOnce','1');this.transaction.abort();
+    }
+    return request;
+   };
+  });
+  await page.goto(url);await assertBlocked(page);assert.equal(await rawRead(page),null);assert.deepEqual(await sourceRead(page),before);
+  await page.locator('#mtSessionRetry').click();await page.waitForLoadState('domcontentloaded');await assertReady(page);
+  const migrated=await rawRead(page);assert.ok(migrated.values[F]);assert.equal(JSON.parse(migrated.values[K]).workouts.Quinta[0].id,'cutover-a');
+  assert.equal(JSON.parse(migrated.values.smartWorkoutProfileV1).profileName,'Perfil migração');
+  await page.reload();await assertReady(page);assert.deepEqual(await rawRead(page),migrated);
+ });
+ console.log(JSON.stringify({engine,startupLegacyRecovery:true,startupIndexedDBRecovery:true,unrecoverableBlocked:true,emergencyEvidence:true,atomicMigrationAbort:true,retryMigration:true,idempotentReopen:true,legacyUntouched:true}));
  }finally{await ctx.close();}
  }finally{await browser?.close();server.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
