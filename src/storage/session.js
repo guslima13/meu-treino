@@ -1,0 +1,55 @@
+/* Integration boundary for the real domain rules, in audit only.
+ * The application Web Lock must already be held. There is deliberately
+ * no automatic legacy/IndexedDB dual-write or partial production cutover.
+ */
+(function(root){
+ 'use strict';
+ const DATA='smartWorkoutData',DRAFT='smartWorkoutFutureDraftV1';
+ class Session{
+  constructor(storage,rules){this.storage=storage;this.rules=rules;}
+  get busy(){return this.storage.busy;}
+  get blocked(){return this.storage.blocked;}
+  get revision(){return this.storage.revision;}
+  pending(){return this.storage.pendingSnapshot();}
+  confirmed(){
+   const snapshot=this.storage.snapshot(),raw=snapshot.values[DATA];
+   const state=raw==null?this.rules.fresh():this.rules.normalize(JSON.parse(raw));
+   if(snapshot.values[DRAFT]!=null){
+    const overlay=JSON.parse(snapshot.values[DRAFT]);
+    if(overlay.generation===state.auditDraftGeneration138){
+     if(!this.rules.validateDraft(state,overlay.draft))throw Error('Rascunho inconsistente');
+     if(overlay.draft===null)delete state.futureDraft;else state.futureDraft=structuredClone(overlay.draft);
+    }
+   }
+   return state;
+  }
+  async finish({targetDay,automatic=false,finishedAt=null,selectedDay=targetDay}){
+   this.storage.guard();
+   const candidate=this.confirmed();
+   const session=candidate.sessions?.[targetDay];
+   if(!session||!this.rules.isOpen(session.status)||candidate.buildMode||candidate.editRollback)throw Error('Treino não está disponível para finalização');
+   if(this.rules.clockUnsafe())throw Error('Relógio inconsistente');
+   const cutoff=new Date(session.startedAt);cutoff.setHours(23,59,0,0);
+   if(!Number.isFinite(+cutoff))throw Error('Data de início inválida');
+   const now=this.rules.now();
+   if(now>=+cutoff){automatic=true;finishedAt=cutoff.toISOString();}
+   // Only the completed-series path is integrated here. The existing
+   // cancellation/return workflow remains to be migrated before cutover.
+   this.rules.finish(candidate,targetDay,{automatic},finishedAt);
+   this.rules.prepare(candidate,selectedDay);
+   await this.storage.commitWorkout(candidate,{clock:now});
+   return this.confirmed();
+  }
+  async retry(){await this.storage.retry();return this.confirmed();}
+  async discard(){await this.storage.discard();return this.confirmed();}
+  close(){if(this.busy)throw Error('Gravação pendente');this.storage.repository.close();}
+ }
+ async function open({repository,legacyStorage,rules}){
+  const migrated=await root.MeuTreinoMigration.migrate({repository,storage:legacyStorage,validateWorkout:rules.classifyWorkout,validateMetadata:rules.validateMetadata});
+  const adapter=new root.MeuTreinoWorkoutStorage.WorkoutStorage({repository,snapshot:migrated.snapshot,validateWorkout:rules.validateWorkout,validateDraft:rules.validateDraft,newGeneration:rules.newGeneration});
+  const session=new Session(adapter,rules);
+  session.confirmed(); // Fail closed if the committed data cannot be hydrated.
+  return {session,created:migrated.created,events:migrated.events};
+ }
+ root.MeuTreinoStorageSession=Object.freeze({open});
+})(globalThis);
