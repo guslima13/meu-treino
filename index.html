@@ -6071,6 +6071,7 @@ function prepareWorkoutForSave(state,selectedDay){
 }
 
 function save(source='ordinary'){
+ if(globalThis.MeuTreinoWorkoutUI?.active)return false; // Audit bridge must never write legacy workout data.
  if(workoutStorageReadBlocked){hideUndo();showWorkoutStorageReadWarning();return false;}
  if(storageRollbackPending||tabConflict||unsaved110){hideUndo();return false;}
  try{if(localStorage.getItem('smartWorkoutData')!==observedWorkoutRaw){hideUndo();showTabConflict();return false;}}catch(e){unsaved110=structuredClone(state);unsavedUndo110=pendingUndoEntry?structuredClone({...pendingUndoEntry,after:undoSnapshot(state)}):null;hideUndo();if(durableState)state=auditDurableSnapshot138();setTimeout(showSaveFailure110,0);return false;}
@@ -6285,6 +6286,7 @@ if(state.buildMode||editingWorkout)return;
     return;
   }
 
+  if(globalThis.MeuTreinoWorkoutUI?.route('start',{targetDay:day}))return;
   prepareStartedWorkout(state,day);
   save();
   render();
@@ -6338,12 +6340,14 @@ if(state.buildMode)return;
   if(!(state.workouts[targetDay]||[]).some((e,i)=>(marks[targetDay+'_'+i]||[]).slice(0,Number(e.sets)||1).some(v=>v===true))){
     const cancel=()=>{
       if(!isWorkoutOpenStatus(session.status))return;
+      if(globalThis.MeuTreinoWorkoutUI?.route('finish',{targetDay,automatic:!!options.automatic,finishedAt:forcedFinishedAt,confirmedCancellation:true,selectedDay:day}))return;
       prepareCancelledWorkout(state,targetDay,options);
       save();render();
     };if(options.automatic)cancel();else ruleConfirm('Cancelar treino',session.actionRecovery?'Nenhuma série foi realizada. Ao cancelar, o registro da última finalização será restaurado.':'Nenhuma série foi concluída. Deseja cancelar o treino sem registrar a realização?',cancel);return;
   }
+  if(globalThis.MeuTreinoWorkoutUI?.route('finish',{targetDay,automatic:!!options.automatic,finishedAt:forcedFinishedAt,selectedDay:day}))return;
   prepareFinishedWorkout(state,targetDay,options,forcedFinishedAt);
-  save();
+  if(!save())return;
   if(document.getElementById('forgottenWorkoutConfirm')) document.getElementById('forgottenWorkoutConfirm').hidden=true;
   render();
 }
@@ -7117,6 +7121,15 @@ function prepareLoadChange(source,targetDay,i,j,v){
  e.loads||=[];e.loads[j]=v;return true;
 }
 
+// Shared bulk mutation: invalid loads remain unmarked, as in the legacy UI.
+function prepareExerciseMarks(source,targetDay,i){
+ const exercise=source.workouts[targetDay]?.[i],session=source.sessions?.[targetDay];
+ if(!exercise||!Number.isInteger(i)||!isWorkoutOpenStatus(session?.status)||source.buildMode||source.editRollback)throw Error('Exercício indisponível');
+ const checks=checksFor(targetDay,i,source),count=+exercise.sets||1;
+ const alreadyDone=Array.from({length:count},(_,j)=>checks[j]===true).every(Boolean);
+ for(let j=0;j<count;j++)prepareSetMark(source,targetDay,i,j,!alreadyDone&&validLoad110(exercise,j,source));
+ return alreadyDone;
+}
 function toggleSet(i,j,v){
 if(clockUnsafe110()||tabConflict||workoutStorageReadBlocked||unsaved110)return;
 if(!allowWorkoutMarks122())return;
@@ -7126,6 +7139,7 @@ if(state.buildMode)return;
 if(!isWorkoutOpenStatus(getWorkoutStatus().status)) return;
 
 
+if(globalThis.MeuTreinoWorkoutUI?.route('mark',{targetDay:day,index:i,set:j,done:v}))return;
 const a=checksFor(day,i);
 const wasDone=a[j]===true;
 const motionProgress=motionProgressCapture128();
@@ -7133,7 +7147,7 @@ const motionBefore=motionCapture128();
 prepareSetMark(state,day,i,j,v);
 // A marcação é provisória; a carga só entra no histórico ao finalizar o treino.
 
-save();
+if(!save())return;
 
 // Atualização pontual: não reconstrói os cartões nem a barra lateral de ícones.
 // Reconstruir exerciseList com innerHTML a cada OK causava o salto/piscada.
@@ -7196,23 +7210,12 @@ const exercise=state.workouts[day][i];
 if(!exercise) return;
 
 
-const checks=checksFor(day,i);
-const count=+exercise.sets||1;
-const alreadyDone=Array.from(
-{length:count},
-(_,j)=>checks[j]===true
-).every(Boolean);
-
-for(let j=0;j<count;j++){
-  const wasDone=checks[j]===true;
-  checks[j]=!alreadyDone&&validLoad110(exercise,j);
-  if(wasDone!==checks[j])rememberPerformedLoad(exercise,j,checks[j]);
-  // Nenhum registro de carga é criado antes da finalização do treino.
-}
+if(globalThis.MeuTreinoWorkoutUI?.route('markExercise',{targetDay:day,index:i}))return;
+const alreadyDone=prepareExerciseMarks(state,day,i);
 
 // O check geral não altera a abertura/recolhimento do card.
 const motionProgress=motionProgressCapture128();
-save();
+if(!save())return;
 render();
 motionProgress128(motionProgress);
 if(!alreadyDone)motionCheck128(document.querySelector('#exerciseList .exercise[data-exercise-index="'+i+'"] .exercise-done-btn.done .check-mark'));
@@ -7289,7 +7292,7 @@ function adjustLoadStep(i,j,direction,button){
 }
 
 function changeLoad(i,j,v){
-
+if(globalThis.MeuTreinoWorkoutUI?.route('changeLoad',{targetDay:day,index:i,set:j,value:v}))return;
 if(!prepareLoadChange(state,day,i,j,v))return;
 
 save();
@@ -14104,6 +14107,9 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
   async mark({targetDay,index,set,done,selectedDay=targetDay}){
    return this.mutate(selectedDay,x=>{this.rules.mark(x,targetDay,index,set,done);});
   }
+  async markExercise({targetDay,index,selectedDay=targetDay}){
+   return this.mutate(selectedDay,x=>{this.rules.markExercise(x,targetDay,index);});
+  }
   async changeLoad({targetDay,index,set,value,selectedDay=targetDay}){
    return this.mutate(selectedDay,x=>{
     const s=x.sessions?.[targetDay];
@@ -14370,7 +14376,7 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
    validateWorkout:x=>isValidWorkoutData(x)&&!auditIntegrity138(x).length,
    validateDraft:(x,d)=>auditDraftValid138(x,d),newGeneration:()=>newExerciseId('draft-base'),
    fresh:()=>freshWorkoutState(),normalize:x=>normalizeState(x),isOpen:isWorkoutOpenStatus,
-   start:prepareStartedWorkout,mark:prepareSetMark,changeLoad:prepareLoadChange,finish:prepareFinishedWorkout,
+   start:prepareStartedWorkout,mark:prepareSetMark,markExercise:prepareExerciseMarks,changeLoad:prepareLoadChange,finish:prepareFinishedWorkout,
    cancel:prepareCancelledWorkout,reopen:prepareReopenedWorkout,
    registerExercise:prepareCatalogRegistration,libraryAction:prepareLibraryAction,libraryCommit:prepareLibraryCommit,
    beginEdit:prepareBeginEditing,finishEdit:prepareConcludeEditing,cancelEdit:prepareRestoreEditing,
@@ -14385,6 +14391,48 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
   };
  }
  root.MeuTreinoAppRules=Object.freeze({create});
+})(globalThis);
+/* Workout UI binding, audit-only activation. The startup cutover remains disabled
+ * until all other mutation paths have been routed. Do not activate in production.
+ */
+(function(root){
+ 'use strict';
+ let connected=null,inFlight=null;
+ const allowed=new Set(['start','mark','markExercise','changeLoad','finish']);
+ function publish(session){
+  const next=session.confirmed();
+  state=next;editingWorkout=!!state.editRollback;
+  durableState=JSON.stringify(next);
+  if(typeof futureRefreshMenu==='function')futureRefreshMenu();
+  auditRenderNavigation();
+  if(Object.values(state.sessions||{}).every(s=>!isWorkoutOpenStatus(s?.status)))document.getElementById('forgottenWorkoutConfirm').hidden=true;
+ }
+ function failed(session){
+  if(!session.pending()){showCatalogNotice('Alteração não realizada','Não foi possível confirmar esta alteração. Os dados salvos foram mantidos.');return;}
+  auditDialog('auditIndexedDBSaveFailure','Falha ao salvar','A alteração não foi confirmada. Tente novamente ou descarte apenas a alteração pendente. Não feche o aplicativo.',[
+   ['Tentar novamente',()=>settle(session,()=>session.retry()),'primary'],
+   ['Descartar alterações',()=>ruleConfirm('Descartar alterações','Os últimos dados salvos serão mantidos.',()=>settle(session,()=>session.discard()),()=>failed(session)),'danger']
+  ]);
+ }
+ function settle(session,operation){
+  if(inFlight)return;
+  const task=(async()=>{
+   try{await operation();publish(session);}
+   catch(_){failed(session);}
+  })();
+  inFlight=task;task.finally(()=>{if(inFlight===task)inFlight=null;});
+ }
+ function attachForAudit(session){
+  if(connected||!session||session.busy||session.blocked||session.pending())throw Error('Sessão indisponível');
+  connected=session;publish(session);
+ }
+ function route(method,args){
+  if(!connected)return false;
+  if(!allowed.has(method))throw Error('Operação ainda não integrada');
+  if(!inFlight&&!connected.busy&&!connected.blocked&&!connected.pending())settle(connected,()=>connected[method](args));
+  return true;
+ }
+ root.MeuTreinoWorkoutUI=Object.freeze({attachForAudit,route,get active(){return !!connected;},get busy(){return !!inFlight;}});
 })(globalThis);
 
 (()=>{
