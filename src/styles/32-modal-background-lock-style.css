@@ -1,0 +1,4 @@
+
+html.modal-background-locked{overflow:hidden!important;overscroll-behavior:none}
+html.modal-background-locked body{overflow:hidden!important;overscroll-behavior:none}
+.confirm-backdrop,.replace-modal-backdrop,#modal.modal.open,.confirm-dialog,.replace-modal,.replace-modal-body,#modal .dialog{overscroll-behavior:contain}

@@ -1,0 +1,7 @@
+
+.exercise:not(.is-collapsed):not([data-load-icons-top-aligned="true"]) .actions {
+  visibility: hidden !important;
+}
+.exercise .actions {
+  transition: none !important;
+}

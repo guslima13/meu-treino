@@ -3257,7 +3257,7 @@ main{width:100%;min-width:0}
   min-width:34px;flex:0 0 34px!important;padding:0!important;
   border:0!important;background:transparent!important;color:#9da5a1!important;
 }
-.progress-overview-toggle span{display:none!important}
+
 .progress-overview-toggle svg{width:15px!important;height:15px!important}
 .progress-overview-toggle svg:nth-of-type(2){display:none}
 .progress-overview-toggle[aria-expanded="false"] svg{transform:rotate(180deg)}
@@ -3543,7 +3543,7 @@ main { overflow: visible !important; }
 }
 .sticky-workout-bar .greeting{color:var(--accent)!important}
 .sticky-workout-bar .header-menu-wrap{margin-right:10px!important}
-.sticky-workout-bar .header-menu-trigger{margin-right:0!important}
+
 .sticky-workout-bar .daynav{display:none!important}
 .daynav{
   position:relative!important;
@@ -3579,11 +3579,7 @@ main { overflow: visible !important; }
   min-width:0!important;
   box-sizing:border-box!important;
 }
-.catalog-page .catalog-entry>div:not(.catalog-list):not(.muscle-unit-field123)>button{
-  width:max-content!important;
-  min-width:0!important;
-  justify-self:start!important;
-}
+
 @media(max-width:600px){
   .catalog-page .catalog-entry>div:not(.catalog-list):not(.muscle-unit-field123){grid-template-columns:minmax(0,1fr) max-content max-content!important;column-gap:7px!important}
 }
@@ -3591,7 +3587,7 @@ main { overflow: visible !important; }
 #progressOverviewToggle svg{display:none!important}
 #progressOverviewToggle::before{content:"⌃";display:block!important;font:800 20px/1 Arial,sans-serif;color:currentColor}
 #progressOverviewToggle[aria-expanded="false"]::before{content:"⌄"}
-#progressOverviewToggle span{display:none!important}
+
 
 
 
@@ -4203,9 +4199,7 @@ main { overflow: visible !important; }
   padding-right: 5px;
   min-width: 0;
 }
-.exercise .sets-head > :last-child {
-  justify-self: center;
-}
+
 .exercise .set-row > .set-done-btn {
   justify-self: end;
   align-self: center;
@@ -4344,11 +4338,7 @@ main{padding-bottom:12px!important}
 
 /* CORREÇÃO DEFINITIVA: seta do Progresso controlada pelo mesmo SVG dinâmico
    usado em "Expandir/Recolher todos os exercícios". */
-#progressOverviewToggle::before,
-#progressOverviewToggle::after {
-  content: none !important;
-  display: none !important;
-}
+
 #progressOverviewToggle > svg {
   display: block !important;
   visibility: visible !important;
@@ -4858,6 +4848,10 @@ html.mt-session-pending body>:not(#mtSessionGate){display:none!important}
 #ruleConfirmation button:focus-visible,[role="dialog"][aria-labelledby$="-heading"] button:focus-visible,#mtSessionRetry:focus-visible{outline:2px solid var(--accent,#d7ff00)!important;outline-offset:2px}
 #mtSessionGate{position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;padding:20px;background:var(--bg,#101010);overflow:auto}
 #mtSessionGate[hidden]{display:none!important}
+/* A verificação normal permanece invisível; o fundo coincide com o manifesto PWA. */
+html.mt-session-pending{background:#0c0d0d}
+html.mt-session-pending body{background:#0c0d0d}
+#mtSessionGate:not([data-blocked]) section{visibility:hidden}
 #mtSessionGate section{width:min(100%,360px);padding:22px 18px;border:1px solid var(--line,#303535);border-radius:16px;background:var(--panel,#171919);text-align:center}
 #mtSessionGate h1{font-size:17px;margin:0 0 12px;color:var(--text,#fff)}
 #mtSessionGate p{color:var(--muted,#9da5a1);line-height:1.5}
@@ -4911,7 +4905,7 @@ html.mt-session-pending body>:not(#mtSessionGate){display:none!important}
       <a class="menu-connection" href="https://open.spotify.com/" onclick="openTrainingConnection(event,'spotify')" aria-label="Abrir Spotify"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#1DB954"/><path d="M6 9c4-1 8-.6 12 1.5M7 12.5c3.4-.8 6.6-.3 10 1.1M8 16c2.6-.5 5-.2 7.6.9" fill="none" stroke="#101010" stroke-width="1.7" stroke-linecap="round"/></svg><span>Spotify</span></a>
       <a class="menu-connection" href="https://www.youtube.com/" onclick="openTrainingConnection(event,'youtube')" aria-label="Abrir YouTube"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="4" width="22" height="16" rx="5" fill="#FF0033"/><path d="m10 8 6 4-6 4z" fill="#fff"/></svg><span>YouTube</span></a>
     </div>
-    <div class="menu-version">Versão 1.1.38</div>
+    <div class="menu-version">Versão 1.1.39</div>
     </nav>
   </div>
 </div>
@@ -7459,6 +7453,19 @@ function normalizeTimeInput(input){
   if(minutes!==null)input.value=formatDurationLabel(minutes);
 }
 
+// Limite compartilhado pela digitação e pelos botões; a origem do teto é
+// definida pelo chamador para manter a compatibilidade com séries legadas.
+function boundedExerciseSetCount139(value,reference){
+  return Math.max(1,Math.min(Math.max(5,Number(reference)||1),Math.trunc(Number(value)||1)));
+}
+function applyExerciseSetFields139(loads,count,writeValue=true){
+  if(writeValue) fSets.value=count;
+  // Mantém as cargas existentes; novas séries recebem campos vazios.
+  renderLoadFields(loads,count);
+  document.getElementById('decreaseSetsBtn').disabled=count<=1;
+  document.getElementById('increaseSetsBtn').disabled=count>=5;
+}
+
 function renderLoadFields(loads,sets,aerobic=isAerobicExercise({muscle:fMuscle.value})){
   const container=document.getElementById('loadsBySet');
   if(!container) return;
@@ -9545,23 +9552,15 @@ function updateSetCount(nextValue){
   if(!validateDurationFields(false))return;
   if(workoutEditProtected()&&findExerciseWorkoutDay(formOriginal())!=='-'){ruleBusy();return;}
   const currentLoads=readLoadFields();
-  const next=Math.max(1,Math.min(Math.max(5,Number(fSets.value)||1),Math.trunc(Number(nextValue)||1)));
-  fSets.value=next;
-  // Mantém as cargas das séries que continuam existindo.
-  // As novas séries recebem campos vazios.
-  renderLoadFields(currentLoads,next);
-  document.getElementById('decreaseSetsBtn').disabled=next<=1;
-  document.getElementById('increaseSetsBtn').disabled=next>=5;
+  const next=boundedExerciseSetCount139(nextValue,fSets.value);
+  applyExerciseSetFields139(currentLoads,next);
 }
 
 fSets.addEventListener('input',()=>{
   if(workoutEditProtected()&&findExerciseWorkoutDay(formOriginal())!=='-'){fSets.value=formOriginal().sets;return;}
   const current=readLoadFields();
-  const next=Math.max(1,Math.min(Math.max(5,Number(formOriginal()?.sets)||1),Math.trunc(Number(fSets.value)||1)));
-  if(fSets.value!=='') fSets.value=next;
-  renderLoadFields(current,next);
-  document.getElementById('decreaseSetsBtn').disabled=next<=1;
-  document.getElementById('increaseSetsBtn').disabled=next>=5;
+  const next=boundedExerciseSetCount139(fSets.value,formOriginal()?.sets);
+  applyExerciseSetFields139(current,next,fSets.value!=='');
 });
 
 document.getElementById('decreaseSetsBtn').onclick=()=>{
@@ -9915,6 +9914,13 @@ function weeklyMetricTone(value){
   return Number.isFinite(value)&&rounded>0?'positive':Number.isFinite(value)&&rounded<0?'negative':'neutral';
 }
 function weeklyZeroLabel(value,aerobic){return '+'+value.toLocaleString('pt-BR',{maximumFractionDigits:2})+(aerobic?' min':' kg');}
+// Indicadores exclusivos de Minha Evolução: ícones decorativos, valores e semântica originais.
+function weeklyPeriodSummary139(metrics,aerobic){
+ const tone=metrics.fromZero!==null?'positive':weeklyMetricTone(metrics.evolution);
+ const metricValue=v=>v===null?'—':esc(weeklyFmtAvg(v,aerobic));
+ const icon=kind=>`<svg class="weekly139-metric-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${kind==='trend'?'<path d="m3 18 6-6 4 4 8-10M15 6h6v6"/>':'<rect x="3" y="14" width="4" height="7" rx="1"/><rect x="10" y="9" width="4" height="12" rx="1"/><rect x="17" y="3" width="4" height="18" rx="1"/>'}</svg>`;
+ return `<div class="weekly131-overview"><div class="weekly-period-summary"><div>${icon('bars')}<small>Primeira média válida</small><strong>${metricValue(metrics.first)}</strong></div><div>${icon('bars')}<small>Última média válida</small><strong>${metricValue(metrics.last)}</strong></div><div>${icon('trend')}<small>Evolução no período</small><strong class="${tone}${metrics.fromZero===null&&metrics.evolution===null?' weekly137-insufficient':''}">${esc(metrics.fromZero!==null?weeklyZeroLabel(metrics.fromZero,aerobic):weeklyPercentLabel(metrics.evolution))}</strong></div></div></div>`;
+}
 function weeklyRankingMetrics138(group,periods,sort){
  const weeks=periods.map(d=>weeklyRecords(group,d));
  return weeklyPeriodMetrics(sort==='gain'||sort==='loss'?weeks.map(w=>weeklyRecordsForUnit123(w,isAerobicExercise(group))):weeks);
@@ -10256,9 +10262,8 @@ function renderWeeklyEvolution(mode='all'){
   document.getElementById('weeklyNumbersTab').classList.toggle('active',weeklyView==='numbers');
   document.getElementById('weeklyChartTab').classList.toggle('active',weeklyView==='chart');
   const metrics=weeklyPeriodMetrics(weeks);
-  const tone=metrics.fromZero!==null?'positive':weeklyMetricTone(metrics.evolution);
   const metricValue=v=>v===null?'—':esc(weeklyFmtAvg(v,aerobic));
-   const periodSummary=`<div class="weekly131-overview"><div class="weekly-period-summary"><div><small>Primeira média válida</small><strong>${metricValue(metrics.first)}</strong></div><div><small>Última média válida</small><strong>${metricValue(metrics.last)}</strong></div><div><small>Evolução no período</small><strong class="${tone}${metrics.fromZero===null&&metrics.evolution===null?' weekly137-insufficient':''}">${esc(metrics.fromZero!==null?weeklyZeroLabel(metrics.fromZero,aerobic):weeklyPercentLabel(metrics.evolution))}</strong></div></div></div>`;
+   const periodSummary=weeklyPeriodSummary139(metrics,aerobic);
   if(weeklyView==='numbers'){
     return periodSummary+'<div class="weekly131-section-heading"><h3>Histórico semanal</h3></div>'+weeks.map((w,i)=>{
       const pending=w.pendingPlans.length>0;const missing=pending?'Pendente':'Não realizada';
@@ -10701,14 +10706,20 @@ function setResumeWorkoutDay(target){
   persistUiState();
 })();
 // Ao voltar de segundo plano, mantém o dia em edição/construção; nos demais casos, dia do calendário.
+function resumeCalendarOnReturn139(){
+  if(!hasWorkoutInProgress()&&!state.buildMode&&!state.editRollback&&!unsaved110&&!tabConflict&&!workoutStorageReadBlocked){
+    setResumeWorkoutDay(calendarWorkoutDay());
+    persistUiState();
+  }
+}
 let workoutWasHidden=document.hidden;
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){workoutWasHidden=true;closeHeaderMenu();return;}
   if(!workoutWasHidden)return;workoutWasHidden=false;
-  if(!hasWorkoutInProgress()&&!state.buildMode&&!state.editRollback&&!unsaved110&&!tabConflict&&!workoutStorageReadBlocked){setResumeWorkoutDay(calendarWorkoutDay());persistUiState();}
+  resumeCalendarOnReturn139();
 });
 window.addEventListener('pageshow',event=>{
-  if(event.persisted&&!hasWorkoutInProgress()&&!state.buildMode&&!state.editRollback&&!unsaved110&&!tabConflict&&!workoutStorageReadBlocked){setResumeWorkoutDay(calendarWorkoutDay());persistUiState();}
+  if(event.persisted)resumeCalendarOnReturn139();
 });
 bindExerciseDrag();
 window.addEventListener('pageshow',()=>{
@@ -12502,7 +12513,7 @@ function futureSetFilter(f){if(!['all','pending','done'].includes(f))return;futu
 function futureToggleAll(){const keys=futureGroups().map(g=>futureKey(g.t));const collapse=keys.every(k=>futureExpanded.has(k));futureExpanded=new Set(collapse?[]:keys);renderFuturePage();}
 function futureUpdateExpand(){const b=document.getElementById('futureExpand'),keys=futureGroups().map(g=>futureKey(g.t));const all=keys.length>0&&keys.every(k=>futureExpanded.has(k));b.innerHTML=futureSvg(all?'up':'down');b.disabled=!keys.length;b.setAttribute('aria-label',all?'Recolher todos os ajustes':'Expandir todos os ajustes');}
 function futureAttr(label,val){return val!==undefined&&val!==null&&String(val).trim()?`<div><b>${label}:</b> ${esc(val)}</div>`:'';}
-function futureAttrs(e){let h=futureAttr('Equipamento',e.equipment||'-')+futureAttr('Pegada',e.grip||'-')+futureAttr('Execução',e.execution||'-')+futureAttr('Séries',Number(e.sets)||1);if(Array.isArray(e.reps)?e.reps.some(v=>String(v??'').trim()):String(e.reps??'').trim())h+=futureAttr('Repetições',Array.isArray(e.reps)?e.reps.join(' / '):e.reps);if(isAerobicExercise(e)){const times=(e.loads||[]).map(v=>parseTimeMinutes(v)).filter(v=>Number.isFinite(v)&&v>0);if(times.length)h+=futureAttr('Duração',times.map(v=>v+' min').join(' / '));}if(String(e.note||'').trim())h+=`<div class="future-original-note"><b>Observações:</b> ${esc(e.note)}</div>`;return h;}
+function futureAttrs(e){let h=futureAttr('Equipamento',e.equipment||'-')+futureAttr('Pegada',e.grip||'-')+futureAttr('Execução',e.execution||'-')+futureAttr('Séries',Number(e.sets)||1);if(isAerobicExercise(e)){const times=(e.loads||[]).map(v=>parseTimeMinutes(v)).filter(v=>Number.isFinite(v)&&v>0);if(times.length)h+=futureAttr('Duração',times.map(v=>v+' min').join(' / '));}if(String(e.note||'').trim())h+=`<div class="future-original-note"><b>Observações:</b> ${esc(e.note)}</div>`;return h;}
 function renderFuturePage(){const page=document.getElementById('futurePage');if(page.hidden)return;const p=futureCurrent(),notes=futurePageNotes(),pending=notes.filter(t=>!t.done).length,done=notes.length-pending;document.getElementById('futureTotals').innerHTML=[['all',notes.length,'Total de ajustes','#ffffff'],['pending',pending,'Pendentes','#d7ff00'],['done',done,'Realizados','#56c98c']].map(([f,n,label,color])=>`<button type="button" class="${futureFilter===f?'active':''}" data-filter="${f}" aria-pressed="${futureFilter===f}"><strong style="color:${color}">${n}</strong><small>${label}</small></button>`).join('');const tabs=document.getElementById('futureDays');tabs.innerHTML=days.map(d=>`<button type="button" data-fday="${esc(d)}" class="${futureDay===d?'active':''}" aria-pressed="${futureDay===d}">${esc(d.slice(0,3).toUpperCase())}${notes.some(t=>!t.done&&futureDayFor(t,p)===d)?'<span class="future-dot" aria-label="Com pendências"></span>':''}</button>`).join('');document.getElementById('futureDayTitle').textContent=weekdayFull(futureDay).toUpperCase();const groups=futureGroups();const root=document.getElementById('futureCards');root.innerHTML=groups.map((g,i)=>{const a=futureTargetNotes(g.t),n=a.filter(t=>!t.done).length,k=futureKey(g.t),shown=a.filter(futureMatches);return `<article class="future-card ${g.e?'':'future-general'}">${g.e?`<div class="future-kicker">Exerc. ${String(g.i+1).padStart(2,'0')} · ${esc(g.e.muscle||'')}</div><h3>${esc(g.e.name)}</h3><div class="future-attrs">${futureAttrs(g.e)}</div>`:''}<details class="future-section" data-key="${esc(k)}" ${futureExpanded.has(k)?'open':''}><summary>${futureSvg('note')}${g.e?'<span>Ajustes futuros</span>':`<span class="future-general-label"><span>AJUSTES GERAIS DO DIA</span><span class="future-general-day">${esc(weekdayFull(g.t.day))}</span></span>`}<span class="future-count ${n?'has-pending':''}">${n} ${n===1?'pendente':'pendentes'}</span>${futureSvg('chevron','future-chevron')}</summary><div class="future-note-list">${shown.map(t=>`<div class="future-note-row ${t.done?'done':''}"><label class="future-note-check"><input type="checkbox" data-note-check="${esc(t.id)}" ${t.done?'checked':''}><span>${esc(t.text)}</span></label><button type="button" class="future-icon-btn" data-note-edit="${esc(t.id)}" aria-label="Editar ajuste">${futureSvg('edit')}</button><button type="button" class="future-icon-btn future-delete" data-note-delete="${esc(t.id)}" aria-label="Excluir ajuste">${futureSvg('trash')}</button></div>`).join('')}</div><button type="button" class="future-add" data-add="${i}">${futureSvg('plus')}Adicionar ajuste</button></details></article>`;}).join('')||'<p class="future-empty">Nenhum ajuste nesta visualização.</p>';if(futureFilter==='all'&&!(p.workouts[futureDay]||[]).length)root.insertAdjacentHTML('afterbegin','<p class="future-empty">Nenhum exercício cadastrado neste dia.</p>');root.querySelectorAll('details').forEach(el=>el.addEventListener('toggle',()=>{if(!el.isConnected)return;if(el.open)futureExpanded.add(el.dataset.key);else futureExpanded.delete(el.dataset.key);futureUpdateExpand();}));document.getElementById('futureClear').innerHTML=futureFilter==='done'&&done?`<button type="button" class="future-clear" onclick="futureDeleteCompleted()">${futureSvg('trash')}Excluir ajustes realizados</button>`:'';futureUpdateExpand();}
 function futureContext(t){const p=futurePlans(state).find(p=>p.meta.id===t.ficha);if(t.exerciseId===null)return 'AJUSTES GERAIS · '+weekdayFull(t.day).toUpperCase();return Object.values(p?.workouts||{}).flat().find(e=>e.id===t.exerciseId)?.name||'Exercício';}
 function openFuturePage(){if(!futureCurrent())return;const page=document.getElementById('futurePage');futureDay=editingWorkout&&days.includes(day)?day:calendarWorkoutDay();futureFilter='all';futureExpanded=new Set();page.hidden=false;document.body.classList.add('summary-page-open');page.scrollTop=0;renderFuturePage();const d=state.futureDraft;if(d&&d.ficha===futureCurrent().meta.id&&futureTargetValid(state,d)){const n=(state.futureAdjustments||[]).find(t=>t.id===d.id);if(d.id===null||n){futureDay=futureDayFor(d)||futureDay;futureExpanded.add(futureKey(d));renderFuturePage();futureOpenEditor(d,n,d.text);}}}
@@ -12674,7 +12685,7 @@ if('serviceWorker' in navigator)(()=>{
   offered=waiting;
   auditDialog('safeUpdateDialog','Atualização disponível','Uma nova versão do aplicativo está disponível. A atualização não altera os dados salvos.',[['Depois',()=>{snoozed=true;offered=null;},''],['Atualizar',()=>{if(busy()){offered=null;return;}const latest=registration?.waiting;if(!latest){offered=null;check();return;}requested=true;try{latest.postMessage({type:'MEU_TREINO_ACTIVATE'});}catch(_){requested=false;offered=null;}},'primary']]);
  }
- async function check(){if(checking||!navigator.onLine)return;checking=true;try{if(!registration){registration=await navigator.serviceWorker.register('./service-worker.js',{updateViaCache:'none'});registration.addEventListener('updatefound',()=>{registration.installing?.addEventListener('statechange',inspect);});}await registration.update();inspect();}catch(e){console.warn('Não foi possível verificar a atualização:',e);}finally{checking=false;}}
+ async function check(){if(checking||!navigator.onLine)return;checking=true;try{if(!registration){const existing=await navigator.serviceWorker.getRegistration();const scope=new URL('./',location.href).href,legacyUrl=new URL('./sw.js',location.href).href;const legacy=existing?.scope===scope&&[existing.active,existing.waiting,existing.installing].some(w=>w?.scriptURL===legacyUrl);registration=await navigator.serviceWorker.register(legacy?'./sw.js':'./service-worker.js',{updateViaCache:'none'});registration.addEventListener('updatefound',()=>{registration.installing?.addEventListener('statechange',inspect);});}await registration.update();inspect();}catch(e){console.warn('Não foi possível verificar a atualização:',e);}finally{checking=false;}}
  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(requested){requested=false;if(!busy())location.reload();else{notice.textContent='Atualização instalada. Reabra o aplicativo após concluir a atividade.';notice.hidden=false;}}});
  navigator.serviceWorker.addEventListener('message',e=>{if(e.data?.type==='MEU_TREINO_ACTIVATION_DENIED'){requested=false;offered=null;snoozed=true;showCatalogNotice('Atualização adiada','Existe outra aba aberta. Feche as outras abas do aplicativo antes de atualizar.');}});
  window.addEventListener('online',check);document.addEventListener('visibilitychange',()=>{if(!document.hidden)check();});setInterval(check,300000);setInterval(inspect,1500);check();
@@ -13252,10 +13263,10 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
 #weeklyEvolutionPage .weekly-evolution-tabs .summary-tab{box-sizing:border-box;min-height:42px;line-height:18px}
 #weeklyEvolutionPage .weekly131-exercise{margin:0 0 14px;padding:0}
 #weeklyEvolutionPage .weekly131-overview{margin:0 0 16px}
-#weeklyEvolutionPage .weekly131-overview .weekly-period-summary{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;align-items:stretch}
-#weeklyEvolutionPage .weekly131-overview .weekly-period-summary>div{box-sizing:border-box;display:grid;grid-template-rows:minmax(28px,auto) 1fr;gap:5px;align-items:start;padding:10px 8px;border-radius:12px;min-width:0}
-#weeklyEvolutionPage .weekly131-overview .weekly-period-summary small{display:block;font-size:11px;line-height:14px;overflow-wrap:anywhere}
-#weeklyEvolutionPage .weekly131-overview .weekly-period-summary strong{display:block;align-self:start;font-size:clamp(13px,3.7vw,21px);line-height:1.25;overflow-wrap:anywhere}
+#weeklyEvolutionPage .weekly131-overview .weekly-period-summary{}
+#weeklyEvolutionPage .weekly131-overview .weekly-period-summary>div{grid-template-rows:minmax(28px,auto) 1fr;align-items:start;padding:10px 8px;border-radius:12px}
+#weeklyEvolutionPage .weekly131-overview .weekly-period-summary small{display:block}
+#weeklyEvolutionPage .weekly131-overview .weekly-period-summary strong{display:block;align-self:start;font-size:clamp(13px,3.7vw,21px);line-height:1.25}
 @media(min-width:421px){#weeklyEvolutionPage .weekly131-overview .weekly-period-summary>div{grid-template-rows:minmax(14px,auto) 1fr}}
 #weeklyEvolutionPage .weekly131-section-heading{margin:0 0 12px;min-height:20px;align-items:baseline}
 #weeklyEvolutionPage .weekly131-section-heading h3,#weeklyEvolutionPage .weekly131-legend h3{line-height:20px}
@@ -13266,10 +13277,10 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
 #weeklyEvolutionPage .weekly-week-heading>.weekly-average{display:block;flex:0 1 auto;min-width:0;max-width:48%;margin:0;padding:0;font-size:13px;line-height:18px;text-align:right;white-space:normal;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 #weeklyEvolutionPage .weekly-week-heading>.weekly-average b{font-size:inherit;line-height:inherit;vertical-align:baseline}
 #weeklyEvolutionPage .weekly-series{grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:1fr;gap:7px!important;align-items:stretch!important;margin:0;padding:0}
-#weeklyEvolutionPage .weekly-series>.weekly-series-item{box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:5px;min-width:0;min-height:36px;padding:7px 5px;margin:0;line-height:18px;border-radius:8px;text-align:center}
+#weeklyEvolutionPage .weekly-series>.weekly-series-item{box-sizing:border-box;display:flex;justify-content:center;gap:5px;min-width:0;min-height:36px;padding:7px 5px;margin:0;line-height:18px;border-radius:8px;text-align:center}
 #weeklyEvolutionPage .weekly-series .weekly-series-label,#weeklyEvolutionPage .weekly-series .weekly-series-value{display:block;margin:0;padding:0;border:0;background:none;font-size:12px;line-height:18px;transform:none;align-self:center}
 #weeklyEvolutionPage .weekly-series .weekly-series-label{flex:0 0 auto;white-space:nowrap}
-#weeklyEvolutionPage .weekly-series .weekly-series-value{min-width:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#weeklyEvolutionPage .weekly-series .weekly-series-value{min-width:0;font-variant-numeric:tabular-nums}
 #weeklyEvolutionPage .weekly-series .weekly-series-status{display:block;align-self:center;width:18px;height:18px;flex:0 0 18px;margin:0;padding:0;transform:none}
 #weeklyEvolutionPage .weekly-session-detail+.weekly-session-detail{margin-top:12px;padding-top:12px}
 #weeklyEvolutionPage .weekly-session-title{font-size:11px;line-height:15px;margin:0 0 7px}
@@ -13301,20 +13312,22 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
 #weeklyEvolutionPage .weekly-series .weekly-series-status{justify-self:start}
 #weeklyEvolutionPage .weekly-week-card.weekly-current .weekly-week-heading>strong{color:var(--text,#f5f7f5)}
 #weeklyEvolutionPage .weekly131-legend-current strong{color:var(--text,#f5f7f5)}
-#weeklyEvolutionPage .weekly131-overview .weekly-period-summary{gap:6px;align-items:stretch}
-#weeklyEvolutionPage .weekly131-overview .weekly-period-summary>div{display:grid;grid-template-rows:auto 1fr;gap:4px;padding:8px 7px;justify-content:stretch;align-items:start;min-height:0}
-#weeklyEvolutionPage .weekly131-overview .weekly-period-summary small{font-size:11px;line-height:14px;align-self:start}
-#weeklyEvolutionPage .weekly131-overview .weekly-period-summary strong{font-size:clamp(13px,3.7vw,16px);line-height:1.2;align-self:center}
-#weeklyEvolutionPage .weekly131-overview .weekly-period-summary strong.weekly137-insufficient{font-size:12px;line-height:1.2}
-@supports(grid-template-rows:subgrid){
-  #weeklyEvolutionPage .weekly131-overview .weekly-period-summary{grid-template-rows:auto auto;row-gap:4px}
-  #weeklyEvolutionPage .weekly131-overview .weekly-period-summary>div{grid-row:span 2;grid-template-rows:subgrid;row-gap:4px}
-}
 @media(max-width:360px){
   #weeklyEvolutionPage .weekly-series>.weekly-series-item{column-gap:4px}
-  #weeklyEvolutionPage .weekly131-overview .weekly-period-summary>div{padding:7px 6px}
-  #weeklyEvolutionPage .weekly131-overview .weekly-period-summary small{font-size:10px;line-height:13px}
-  #weeklyEvolutionPage .weekly131-overview .weekly-period-summary strong.weekly137-insufficient{font-size:11px}
+}
+
+/* 1.1.39 — somente os três indicadores de Minha Evolução. */
+#weeklyEvolutionPage .weekly131-overview .weekly-period-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:auto;gap:6px;align-items:stretch;text-align:center}
+#weeklyEvolutionPage .weekly131-overview .weekly-period-summary>div{box-sizing:border-box;display:grid;grid-template-rows:22px minmax(28px,auto) minmax(32px,1fr);grid-row:auto;gap:5px;min-height:108px;padding:9px 6px;min-width:0;justify-items:center;justify-content:stretch;align-items:center;text-align:center}
+#weeklyEvolutionPage .weekly131-overview .weekly139-metric-icon{display:block;width:21px;height:21px;color:#a0aaa3;align-self:center;justify-self:center}
+#weeklyEvolutionPage .weekly131-overview .weekly-period-summary>div:nth-child(2) .weekly139-metric-icon{color:var(--accent)}
+#weeklyEvolutionPage .weekly131-overview .weekly-period-summary small{font-size:11px;line-height:14px;align-self:center;text-align:center;max-width:100%;overflow-wrap:anywhere}
+#weeklyEvolutionPage .weekly131-overview .weekly-period-summary strong{font-size:clamp(14px,3.8vw,17px);line-height:1.2;align-self:center;text-align:center;max-width:100%;overflow-wrap:anywhere}
+#weeklyEvolutionPage .weekly131-overview .weekly-period-summary strong.weekly137-insufficient{font-size:12px;line-height:1.25}
+@media(max-width:360px){
+ #weeklyEvolutionPage .weekly131-overview .weekly-period-summary>div{padding:8px 5px;min-height:108px}
+ #weeklyEvolutionPage .weekly131-overview .weekly-period-summary small{font-size:10px;line-height:13px}
+ #weeklyEvolutionPage .weekly131-overview .weekly-period-summary strong.weekly137-insufficient{font-size:11px}
 }
 </style>
 <style id="audit-accessibility-138">
@@ -13329,7 +13342,7 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
  const name='meu-treino-exclusive-session-v1'; // All paths on this origin share the same localStorage keys.
  let starting=false,started=false;
  function block(message,canRetry=true){
-  root.classList.add('mt-session-pending');gate.hidden=false;document.getElementById('mtSessionTitle').textContent=message.includes('já está aberto')?'APLICATIVO JÁ ABERTO':'MEU TREINO';msg.textContent=message;retry.hidden=!canRetry;retry.disabled=false;
+  root.classList.add('mt-session-pending');gate.dataset.blocked='true';gate.hidden=false;document.getElementById('mtSessionTitle').textContent=message.includes('já está aberto')?'APLICATIVO JÁ ABERTO':'MEU TREINO';msg.textContent=message;retry.hidden=!canRetry;retry.disabled=false;
   if(canRetry)retry.focus({preventScroll:true});
  }
  function boot(){

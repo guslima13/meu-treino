@@ -7,6 +7,10 @@ on:
     branches: [main]
 permissions:
   contents: read
+# Only newer pushes to the same audit branch replace older checks.
+concurrency:
+  group: regression-${{ github.event_name == 'push' && startsWith(github.ref, 'refs/heads/audit/') && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/heads/audit/') }}
 jobs:
   regression:
     runs-on: ubuntu-latest
@@ -27,6 +31,9 @@ jobs:
           - suite: acessibilidade
             browsers: chromium
             command: node tests/accessibility-138.cjs
+          - suite: cobertura
+            browsers: chromium
+            command: node tests/coverage-139.cjs
     name: ${{ matrix.suite }}
     steps:
       - uses: actions/checkout@v4
@@ -35,11 +42,31 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install --no-save --no-package-lock playwright axe-core
+      - name: Verificar composição e sintaxe do aplicativo
+        run: node scripts/build.cjs --check
+      - name: Inventário de fontes e referências
+        if: matrix.suite == 'cobertura'
+        run: node scripts/structure.cjs
+      - run: npm ci --ignore-scripts
+      - name: Registrar versões de teste instaladas
+        run: node -e "for (const n of ['playwright','playwright-core','axe-core']) console.log(n + '@' + require(n + '/package.json').version)"
       - run: npx playwright install --with-deps ${{ matrix.browsers }}
       - run: ${{ matrix.command }}
+      - name: Comparar inicialização com a versão estável
+        if: matrix.suite == 'cobertura'
+        run: node tests/startup-benchmark-139.cjs
+      - name: Validar limpeza CSS e artefato público
+        if: matrix.suite == 'visual'
+        run: |
+          node tests/css-cleanup-139.cjs
+          node scripts/check-stage.cjs
       - uses: actions/upload-artifact@v4
         if: always() && matrix.suite == 'acessibilidade'
         with:
           name: relatorio-acessibilidade
           path: accessibility-report.json
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.suite == 'cobertura'
+        with:
+          name: relatorios-estrutura-cobertura
+          path: reports/

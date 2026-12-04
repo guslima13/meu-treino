@@ -1,0 +1,26 @@
+
+/* Movimentos apenas em resposta a uma ação, sem alterar a estrutura dos cards. */
+:root{--motion-press:110ms;--motion-dialog:160ms;--motion-card:200ms;--motion-check:180ms;--motion-progress:250ms;--motion-page:150ms;--motion-ease:cubic-bezier(.2,.7,.2,1)}
+#progressBar,#weeklyProgressBar{transition:none!important}
+@media(prefers-reduced-motion:no-preference){
+  body.motion-ready-128 :is(.btn,.set-done-btn,.exercise-done-btn,.workout-quick-action,.replace-cancel,.replace-close):not(:disabled){
+    transition:scale var(--motion-press) ease-out,background-color var(--motion-press) ease-out,border-color var(--motion-press) ease-out,color var(--motion-press) ease-out;
+  }
+  body.motion-ready-128 :is(.btn,.set-done-btn,.exercise-done-btn,.workout-quick-action,.replace-cancel,.replace-close):not(:disabled):active{scale:.96}
+  body.motion-ready-128 .confirm-backdrop:not([hidden])>.confirm-dialog,
+  body.motion-ready-128 .replace-modal-backdrop:not([hidden])>.replace-modal,
+  body.motion-ready-128 #modal.edit-mode.open .dialog{
+    animation:motion-dialog-in-128 var(--motion-dialog) var(--motion-ease) both;
+  }
+  body:not(.motion-ready-128) .confirm-backdrop>.confirm-dialog{animation:none!important}
+  body.motion-ready-128 :is(.summary-page,.catalog-page):not([hidden]),
+  body.motion-ready-128 #modal.add-page-mode.open .exercise-page-shell{
+    animation:motion-page-in-128 var(--motion-page) ease-out both;
+  }
+}
+@keyframes motion-dialog-in-128{from{opacity:.82;translate:0 5px;scale:.985}to{opacity:1;translate:0 0;scale:1}}
+@keyframes motion-page-in-128{from{opacity:.92}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){
+  :is(.btn,.set-done-btn,.exercise-done-btn,.workout-quick-action,.replace-cancel,.replace-close,.summary-page,.catalog-page,.confirm-dialog,.replace-modal,#modal .dialog,#modal .exercise-page-shell){animation:none!important;transition:none!important;scale:none!important}
+  .daynav .daybtn.today-notice .daybtn-label,.build-status .build-hammer,.workout-indicator,.workout-indicator::after,.workout-indicator::before{animation:none!important;-webkit-animation:none!important}
+}

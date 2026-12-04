@@ -1,0 +1,5 @@
+node_modules/
+dist/
+accessibility-report.json
+coverage/
+reports/

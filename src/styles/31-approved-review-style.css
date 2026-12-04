@@ -1,0 +1,16 @@
+
+#futureImportPreview{margin:10px 0;gap:6px}
+#futureImportPreview p{grid-column:1/-1;margin:4px 0 0;line-height:1.45;font-size:12px;color:var(--muted)}
+#futureImportPreview p.import-loss{color:#d7ff00}
+/* Uma única área de rolagem por janela durante a abertura do teclado. */
+body.keyboard-review-open .keyboard-review-target:not([hidden]),body.keyboard-review-open #modal.modal.open.keyboard-review-target{position:fixed!important;inset:auto!important;top:var(--review-vp-top)!important;left:var(--review-vp-left)!important;width:var(--review-vp-width)!important;height:var(--review-vp-height)!important;max-height:var(--review-vp-height)!important;box-sizing:border-box!important;overflow:auto!important;overscroll-behavior:contain;overflow-anchor:none}
+body.keyboard-review-open .confirm-backdrop.keyboard-review-target:not([hidden]){padding:8px!important;align-items:center!important;justify-content:center!important;overflow:hidden!important}
+body.keyboard-review-open .confirm-backdrop.keyboard-review-target>.confirm-dialog{max-height:100%!important;min-height:0!important;overflow-y:auto!important;overscroll-behavior:contain;overflow-anchor:none}
+body.keyboard-review-open #modal.edit-mode.modal.open.keyboard-review-target{padding:10px!important;overflow:hidden!important}
+body.keyboard-review-open #modal.edit-mode.keyboard-review-target .exercise-page-shell{display:flex;flex-direction:column;min-height:0;max-height:100%;overflow:hidden}
+body.keyboard-review-open #modal.edit-mode.keyboard-review-target .dialog{max-height:calc(var(--review-vp-height) - 20px)!important;min-height:0;overflow-y:auto!important;overscroll-behavior:contain;overflow-anchor:none}
+body.keyboard-review-open #modal.add-page-mode.keyboard-review-target .dialog{max-height:none!important;overflow:visible!important}
+body.keyboard-review-open .keyboard-review-target .confirm-actions,body.keyboard-review-open .keyboard-review-target .modalactions{flex-shrink:0}
+#reviewUpdateNotice{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:14000;width:max-content;max-width:calc(100vw - 28px);border:1px solid #46564b;border-radius:10px;background:#202923;color:var(--muted);padding:8px 12px;font-family:inherit;font-size:12px;font-weight:600;box-shadow:0 4px 12px #0006;pointer-events:none;text-align:center}
+#reviewUpdateNotice[hidden]{display:none!important}
+.weekly-session-detail+.weekly-session-detail{margin-top:9px;padding-top:9px;border-top:1px solid #354139}.weekly-session-title{display:block;color:var(--muted);font-size:11px;margin-bottom:5px;overflow-wrap:anywhere}

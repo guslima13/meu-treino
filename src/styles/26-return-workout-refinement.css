@@ -1,0 +1,36 @@
+
+#progressCarousel .progress-slide{padding-left:29px!important;padding-right:29px!important;border-radius:13px!important;box-sizing:border-box;}
+#progressCarousel .progress-side{position:absolute;top:50%;transform:translateY(-50%);width:25px;height:40px;display:grid;place-items:center;background:transparent;border:0;padding:0;color:var(--accent);cursor:pointer;z-index:2;}
+#progressCarousel .progress-prev{left:2px}#progressCarousel .progress-next{right:2px}#progressCarousel .progress-side:disabled{color:#414a43;cursor:default}#progressCarousel .progress-side svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.exercise.exercise-finished-active .exhead>div:first-child,.exercise.exercise-finished-active .exercise-head-controls,.exercise.exercise-finished-active .set-row,.exercise.exercise-finished-active .actions .iconbtn:not([onclick^="editExercise"]){opacity:var(--completed-opacity);filter:saturate(.65);transition:opacity .22s ease,filter .22s ease;}
+#modal #fName.locked-exercise-name:disabled{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239ba69b' stroke-width='1.8'%3E%3Crect x='5' y='10' width='14' height='11' rx='2'/%3E%3Cpath d='M8 10V7a4 4 0 0 1 8 0v3'/%3E%3C/svg%3E")!important;background-position:right 10px center!important;background-size:15px!important;background-repeat:no-repeat!important;padding-right:32px!important;}
+#workoutActionCountdown{grid-column:1/-1;text-align:center;color:#d7ff00;font-size:12px;line-height:1.2;font-weight:650;font-variant-numeric:tabular-nums;padding:0 0 2px}#workoutActionCountdown[hidden]{display:none!important}
+.workout-grace #exerciseList .actions .iconbtn:disabled,.workout-grace #infoCatalogModal button:disabled,.workout-grace #infoCatalogModal input:disabled{opacity:.42!important;cursor:not-allowed;}
+/* Consulta compacta de outras variações na edição do exercício. */
+#modal .exercise-edit-heading{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:0 0 16px;min-width:0}
+#modal .exercise-edit-heading #modalTitle{margin:0!important;min-width:0;flex:1}
+#otherVariationsBtn{appearance:none;display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center;min-height:28px;padding:0;border:0;background:transparent;color:#d7ff00;cursor:pointer;font-family:inherit}
+#otherVariationsBtn[hidden]{display:none!important}
+#otherVariationsBtn .other-variations-chip{display:inline-flex;align-items:center;justify-content:center;gap:3px;height:22px;padding:0 5px;border:1px solid #485634;border-radius:5px;background:#20291c;color:inherit;font-size:10px;font-weight:400;line-height:1;white-space:nowrap}
+#otherVariationsBtn svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#otherVariationsBtn:disabled{color:#626b63;cursor:default}
+#otherVariationsBtn:disabled .other-variations-chip{border-color:#343c36;background:#1b201c}
+#otherVariationsBtn:focus-visible{outline:2px solid #d7ff00;outline-offset:2px;border-radius:5px}
+@media(max-width:350px){#modal .exercise-edit-heading:has(#otherVariationsBtn:not([hidden])) #modalTitle{font-size:17px!important;line-height:22px!important}}
+#otherVariationsDialog{z-index:12010}
+#otherVariationsDialog .confirm-dialog>h2{color:#d7ff00}
+#otherVariationsDialog .other-variations-context{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+#otherVariationsDialog .other-variations-list{display:grid;gap:8px;margin-top:12px}
+#otherVariationsDialog .other-variation-item{display:grid;gap:5px;padding:10px;border:1px solid #394743;border-radius:9px;background:#101514}
+#otherVariationsDialog .other-variation-field{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:8px;align-items:start;font-size:13px;line-height:1.4}
+#otherVariationsDialog .other-variation-field span{color:var(--muted)}
+#otherVariationsDialog .other-variation-field b{font-weight:650;text-align:right;overflow-wrap:anywhere}
+/* Identificação fixa do exercício: contraste normal e sem aparência de campo editável. */
+#modal.edit-mode #fName.locked-exercise-name:disabled,#modal #fName.locked-exercise-name:disabled{opacity:1!important;filter:none!important;background-color:#1c251f!important;color:var(--text,#f0f3ef)!important;-webkit-text-fill-color:var(--text,#f0f3ef)!important;border:0!important;border-left:3px solid #d7ff00!important;border-radius:7px!important;font-weight:750!important;cursor:default!important;box-shadow:none!important;padding-left:11px!important;}
+/* Encerramento definitivo: uma única camada de esmaecimento; controles acessíveis conservam o contraste. */
+#exerciseList .exercise.exercise-week-closed .exhead>div:first-child,#exerciseList .exercise.exercise-week-closed .exercise-head-controls,#exerciseList .exercise.exercise-week-closed .sets-head,#exerciseList .exercise.exercise-week-closed .set-row,#exerciseList .exercise.exercise-week-closed .actions .iconbtn:not([onclick^="editExercise"]){opacity:.56!important;filter:saturate(.65);transition:opacity .22s ease,filter .22s ease;}
+#exerciseList .exercise.exercise-week-closed .set-row .saved-load-value,#exerciseList .exercise.exercise-week-closed .set-done-btn:disabled,#exerciseList .exercise.exercise-week-closed .exercise-done-btn:disabled{opacity:1!important;filter:none!important;}
+/* Mesmo estado, contraste e posição do check antes e depois de finalizar. */
+#exerciseList .exercise .exercise-done-btn.partial{background:linear-gradient(135deg,#249b28 0%,#249b28 50%,#202d27 50%,#202d27 100%)!important;border-color:#3b5140!important;color:#fff!important}
+#exerciseList .exercise .exercise-done-btn.finished-partial:disabled{opacity:1;filter:none}
+#exerciseList .exercise .exercise-done-btn.finished-none:disabled{background:#414b43!important;border-color:#414b43!important;color:#a0aaa3!important;opacity:1;filter:none;}

@@ -1,0 +1,21 @@
+
+#historyReviewPrompt[hidden]{display:none!important}
+#historyReviewPrompt .confirm-dialog{max-width:480px}
+#historyReviewPrompt .confirm-actions{flex-wrap:wrap;gap:8px}
+#historyReviewPrompt .history-periods{background:#202b23;border:1px solid #394b3e;border-radius:10px;padding:12px;margin:12px 0;font-size:13px;line-height:1.5}
+#historyReviewPrompt .history-periods p{margin:5px 0}
+
+/* Durante a pausa, as marcações ficam inacessíveis sem perder o visual de concluídas. */
+.set-done-btn.done:disabled,
+.exercise-done-btn.done:disabled {
+  opacity:1;
+  filter:none;
+  cursor:not-allowed;
+}
+/* Substituição bloqueada durante qualquer treino aberto. */
+.replace-exercise-icon:disabled {
+  opacity:.35;
+  filter:grayscale(1);
+  cursor:not-allowed;
+  pointer-events:none;
+}

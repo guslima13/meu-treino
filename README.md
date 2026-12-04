@@ -1,28 +1,23 @@
-# Meu Treino — primeira versão
+# Meu Treino
 
-## O que já funciona
-- Treino de sábado com os seis exercícios do PDF.
-- Cargas sugeridas por série conforme a planilha.
-- Campos editáveis para carga e repetições.
-- Marcação de séries concluídas e progresso.
-- Cronômetro de descanso com atalhos de 1, 1:30 e 2 minutos.
-- Salvamento local no navegador.
-- Exportação e importação de backup JSON.
-- Estrutura PWA para instalação na tela inicial e cache offline.
+Aplicativo PWA de treino com armazenamento local, fichas, planejamento, histórico, evolução, ajustes e backup. Versão estável: 1.1.38.
 
-## Como publicar para obter um link
-A publicação exige hospedagem HTTPS. Uma opção simples é GitHub Pages:
-1. Crie uma conta ou entre no GitHub.
-2. Crie um repositório público chamado `meu-treino`.
-3. Envie os quatro arquivos desta pasta para a raiz do repositório.
-4. Em Settings > Pages, selecione Deploy from a branch, escolha `main` e `/ (root)`, e salve.
-5. O GitHub mostrará o endereço publicado. Abra esse endereço no celular.
+Endereço oficial: https://guslima13.github.io/meu-treino/
 
-No Android/Chrome: menu ⋮ > Instalar app ou Adicionar à tela inicial.
-No iPhone/Safari: Compartilhar > Adicionar à Tela de Início.
+## Desenvolvimento
+- Alterações estruturais na ramificação audit/1.1.39-estrutura; não publicar sem aprovação.
+- Fontes: src/index.template.html, src/styles/ (45 blocos), src/scripts/ (22 blocos), src/sources.json (mapa de composição). Os blocos preservam a posição original. O núcleo tem 21 arquivos por responsabilidade, recompostos em um único script clássico para preservar escopo, hoisting e ordem. Dependências de teste: npm ci --ignore-scripts.
+- Gerar index.html: node scripts/build.cjs
+- Conferir geração e sintaxe: node scripts/build.cjs --check
+- O HTML gerado continua versionado para preservar funcionamento offline e compatibilidade com instalações anteriores. Não editar diretamente o HTML gerado; alterar as fontes.
+- O fluxo de regressão verifica integridade, visual, acessibilidade e Firefox/WebKit.
+- Publicação via GitHub Actions na main, após validação, com arquivos públicos selecionados em dist.
 
-## Importante
-- Os dados são locais ao navegador/dispositivo. Não há login nem sincronização automática.
-- Exporte um backup periodicamente e antes de limpar os dados do navegador.
-- O PDF fornecido contém apenas o treino de sábado; os demais dias podem ser cadastrados depois.
-- A publicação não foi feita automaticamente: é necessário criar/configurar a hospedagem.
+## Dados e instalação
+Os dados são locais ao navegador/dispositivo. Não há login nem sincronização automática. Faça backup antes de atualizar e antes de limpar armazenamento. Instale pelo menu do navegador no Android/Chrome ou Compartilhar > Adicionar à Tela de Início no iPhone/Safari.
+
+Consulte AUDITORIA_1.1.38.md e AUDITORIA_ESTRUTURAL_1.1.39.md.
+
+## Diagnóstico estrutural
+- node scripts/structure.cjs gera inventário de fontes e referências textuais em reports/structure.json.
+- node tests/coverage-139.cjs mede cobertura de execução de cenários representativos em Chromium. Não representa cobertura de todos os testes nem de ramos.

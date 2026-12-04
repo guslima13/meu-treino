@@ -16,7 +16,7 @@ const path = require('node:path');
    const errors=[];page.on('pageerror',e=>errors.push(String(e)));
    await page.goto('http://127.0.0.1:'+server.address().port+'/');
    await page.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
-   assert.match(await page.locator('.menu-version').textContent(),/1\.1\.38/);
+   assert.match(await page.locator('.menu-version').textContent(),/1\.1\.39/);
    const ids=await page.locator('.confirm-backdrop[id]').evaluateAll(ns=>ns.map(n=>n.id));
    for(const id of ids){
     const overlay=page.locator('#'+id);
@@ -103,6 +103,21 @@ const path = require('node:path');
     assert.deepEqual(errors,[]);
     console.log(JSON.stringify({viewport,cards:3,seriesCounts:[1,3,5],dimensions:'unchanged',hierarchy:'passed',completedContrast:'passed',pageErrors:errors.length}));
     await page.close();
+  }
+  // Exercita o mesmo gerador usado pelas duas visões de Minha Evolução.
+  for(const width of [320,360,390,450,844,1280]){
+   const page=await browser.newPage({viewport:{width,height:844},serviceWorkers:'block',reducedMotion:'reduce'});
+   await page.goto('http://127.0.0.1:'+server.address().port+'/');
+   await page.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
+   await page.evaluate(()=>openWeeklyEvolution());
+   for(const scenario of [{first:null,last:null,fromZero:null,evolution:null},{first:12.5,last:25,fromZero:null,evolution:100},{first:30,last:10,fromZero:null,evolution:-66.67},{first:0,last:1234.56,fromZero:1234.56,evolution:null},{first:12,last:123.5,fromZero:null,evolution:929.17,aerobic:true}]){
+    await page.evaluate(m=>{document.getElementById('weeklyEvolutionContent').innerHTML=weeklyPeriodSummary139(m,!!m.aerobic);},scenario);
+    const boxes=await page.locator('.weekly131-overview .weekly-period-summary>div').evaluateAll(es=>es.map(e=>{const r=e.getBoundingClientRect(),children=[...e.children];return {width:r.width,height:r.height,scroll:e.scrollWidth,client:e.clientWidth,children:children.map(ch=>{const b=ch.getBoundingClientRect();return {center:Math.abs((b.left+b.right-r.left-r.right)/2),inside:b.top>=r.top-1&&b.bottom<=r.bottom+1,fit:ch.scrollWidth<=ch.clientWidth+1}})}}));
+    assert.equal(boxes.length,3);assert.ok(boxes.every(b=>b.height>=108&&Math.abs(b.height-boxes[0].height)<=1&&Math.abs(b.width-boxes[0].width)<=1&&b.scroll<=b.client+1&&b.children.every(c=>c.center<=2&&c.inside&&c.fit)),JSON.stringify({width,scenario,boxes}));
+    assert.equal(await page.locator('.weekly139-metric-icon[aria-hidden="true"]').count(),3);
+   }
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+   console.log(JSON.stringify({width,weeklyMetricCards:'passed',scenarios:5}));await page.close();
   }
  }finally{await browser.close();server.close()}
 })().catch(e=>{console.error(e);process.exit(1)});

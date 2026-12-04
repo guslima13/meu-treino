@@ -1,0 +1,7 @@
+
+/* Respiro vertical na área de séries: +2 px por intervalo e OK ~6% maior. */
+#exerciseList .exercise:not(.is-collapsed):not(.exercise-drag-source){height:262px!important;min-height:262px!important;max-height:262px!important;grid-template-rows:116px 120px!important;}
+#exerciseList .exercise .exercise-sets-area{height:120px!important;min-height:120px!important;max-height:120px!important;}
+#exerciseList .exercise .sets-table{height:112px!important;min-height:112px!important;max-height:112px!important;padding-top:8px!important;}
+#exerciseList .exercise .set-row{gap:6px!important;}
+#exerciseList .exercise .set-done-btn{width:40px!important;min-width:40px!important;height:34px!important;min-height:34px!important;border-radius:6.4px!important;font-size:11.5px!important;}

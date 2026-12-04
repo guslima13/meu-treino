@@ -1,0 +1,53 @@
+
+(()=>{
+ const root=document.documentElement, gate=document.getElementById('mtSessionGate'), msg=document.getElementById('mtSessionMessage'), retry=document.getElementById('mtSessionRetry');
+ const name='meu-treino-exclusive-session-v1'; // All paths on this origin share the same localStorage keys.
+ let starting=false,started=false;
+ function block(message,canRetry=true){
+  root.classList.add('mt-session-pending');gate.dataset.blocked='true';gate.hidden=false;document.getElementById('mtSessionTitle').textContent=message.includes('já está aberto')?'APLICATIVO JÁ ABERTO':'MEU TREINO';msg.textContent=message;retry.hidden=!canRetry;retry.disabled=false;
+  if(canRetry)retry.focus({preventScroll:true});
+ }
+ function boot(){
+  // Classic scripts retain their original order and global lexical bindings.
+  let failed=false;
+  gate.hidden=true;root.classList.remove('mt-session-pending');
+  const onError=()=>{failed=true;};
+  window.addEventListener('error',onError);
+  for(const old of document.querySelectorAll('script[type="text/x-meu-treino"]')){
+   const script=document.createElement('script');
+   for(const a of old.attributes)if(a.name!=='type')script.setAttribute(a.name,a.value);
+   script.textContent=old.textContent;old.replaceWith(script);
+   if(failed)break;
+  }
+  window.removeEventListener('error',onError);
+  if(failed){block('Não foi possível inicializar o aplicativo. Recarregue a página para tentar novamente.',true);retry.onclick=()=>location.reload();return;}
+  gate.hidden=true;root.classList.remove('mt-session-pending');
+ }
+ function acquire(manual=false){
+  if(starting||started)return;
+  if(!navigator.locks?.request){block('Este navegador não oferece a proteção necessária para salvar os dados. Abra o Meu Treino em um navegador compatível.',false);return;}
+  starting=true;retry.disabled=true;
+  const occupied='O Meu Treino já está aberto em outra aba ou janela. Feche a outra sessão e tente novamente.';
+  // A solicitação inicial não espera. Na nova tentativa explícita, aguarda-se
+  // uma concessão nativa por até três segundos, sem roubar ou contornar a trava.
+  // A espera é cancelada se a sessão anterior ainda estiver ativa.
+  const controller=manual?new AbortController():null;
+  const timer=controller?setTimeout(()=>controller.abort(),3000):null;
+  const options=controller?{mode:'exclusive',signal:controller.signal}:{mode:'exclusive',ifAvailable:true};
+  navigator.locks.request(name,options,lock=>{
+   clearTimeout(timer);starting=false;
+   if(!lock){block(occupied);return;}
+   started=true;
+   // Never release on visibilitychange: an inactive/minimized workout still owns the session.
+   // The browser releases the lock when this document is destroyed.
+   boot();
+   return new Promise(()=>{});
+  }).catch(error=>{
+   clearTimeout(timer);starting=false;
+   block(controller?.signal.aborted&&error?.name==='AbortError'?occupied:'Não foi possível obter a proteção de armazenamento. Tente novamente.');
+  });
+ }
+ // A restored document must never resume stale data.
+ window.addEventListener('pageshow',e=>{if(e.persisted&&started){e.stopImmediatePropagation();root.classList.add('mt-session-pending');location.reload();}},{capture:true});
+ retry.onclick=()=>acquire(true);acquire();
+})();

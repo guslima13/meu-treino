@@ -1,0 +1,11 @@
+
+#summaryTabs .styled-select .styled-select-trigger,
+#weeklyEvolutionPage .styled-select:has(#weeklyEvolutionExercise) .styled-select-trigger{min-height:48px;height:auto;padding:10px 12px!important;border:1px solid #829b39!important;border-radius:10px!important;background:#1c241d!important;color:#e9eee7!important;box-shadow:none!important}
+#summaryTabs .styled-select .styled-select-label,
+#weeklyEvolutionPage .styled-select:has(#weeklyEvolutionExercise) .styled-select-label{font-weight:600;color:#e9eee7}
+#summaryTabs .styled-select .styled-select-arrow,
+#weeklyEvolutionPage .styled-select:has(#weeklyEvolutionExercise) .styled-select-arrow{color:#d7ff00}
+#summaryTabs .styled-select .styled-select-trigger:focus-visible,
+#weeklyEvolutionPage .styled-select:has(#weeklyEvolutionExercise) .styled-select-trigger:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#weeklyEvolutionPage .weekly-chart-wrap{padding:10px 8px}
+@media(max-width:600px){#weeklyEvolutionPage .weekly-chart-wrap svg text{font-size:11px}}

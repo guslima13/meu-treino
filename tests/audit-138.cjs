@@ -12,7 +12,9 @@ const html=fs.readFileSync('index.html','utf8');
 for(const m of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi))new Function(m[1]);
 new Function(fs.readFileSync('service-worker.js','utf8'));
 const server=http.createServer((req,res)=>{
- const pathname=new URL(req.url,'http://localhost').pathname;
+ const requestPath=new URL(req.url,'http://localhost').pathname;
+ // Reproduz o escopo de um projeto publicado em subdiretório no GitHub Pages.
+ const pathname=requestPath.startsWith('/meu-treino/')?requestPath.slice('/meu-treino'.length):requestPath;
  const file=path.resolve(root,'.'+(pathname==='/'?'/index.html':pathname));
  if(!file.startsWith(root+path.sep)){res.writeHead(403).end();return;}
  const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.json':'application/json','.svg':'image/svg+xml','.png':'image/png'};
@@ -29,6 +31,62 @@ const server=http.createServer((req,res)=>{
   let p=await context.newPage();const errors=[];p.on('pageerror',e=>errors.push(String(e)));
   await p.goto(url);
   await check('inicialização real sem exceções',async()=>{await p.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});assert.deepEqual(errors,[]);assert.equal(await p.evaluate(()=>typeof state),'object');});
+  await check('abertura silenciosa enquanto aguarda a trava e aviso real preservado',async()=>{
+    const c=await browser.newContext();try{
+      // Retém a solicitação inicial de forma determinística, sem liberar ou simular uma trava.
+      await c.addInitScript(()=>{
+        const request=LockManager.prototype.request;
+        let release;
+        const pending=new Promise(resolve=>{release=resolve;});
+        window.releaseStartupTest=release;
+        LockManager.prototype.request=function(name,...args){
+          if(name==='meu-treino-exclusive-session-v1')return pending.then(()=>request.call(this,name,...args));
+          return request.call(this,name,...args);
+        };
+      });
+      const a=await c.newPage();await a.goto(url);
+      await a.locator('#mtSessionGate').waitFor({state:'visible'});
+      assert.equal(await a.locator('#mtSessionGate section').isVisible(),false);
+      assert.equal(await a.locator('main').isVisible(),false);
+      assert.equal(await a.evaluate(()=>getComputedStyle(document.getElementById('mtSessionGate')).backgroundColor),'rgb(12, 13, 13)');
+      assert.equal(await a.evaluate(()=>typeof state),'undefined');
+      await a.evaluate(()=>{window.releaseStartupTest();});
+      await a.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
+      assert.equal(await a.locator('main').isVisible(),true);
+      assert.equal(await a.evaluate(()=>typeof state),'object');
+      const b=await c.newPage();await b.goto(url);
+      assert.equal(await b.locator('#mtSessionGate section').isVisible(),false);
+      await b.evaluate(()=>{window.releaseStartupTest();});
+      await b.locator('#mtSessionRetry').waitFor({state:'visible'});
+      assert.equal(await b.locator('#mtSessionGate section').isVisible(),true);
+      assert.match(await b.locator('#mtSessionMessage').textContent(),/já está aberto/);
+      assert.equal(await b.evaluate(()=>typeof state),'undefined');
+    }finally{await c.close();}
+  });
+  await check('quantidade de séries: limites compartilhados e preservação de campos',async()=>{
+    const c=await browser.newContext();try{
+      const a=await c.newPage();await a.goto(url);
+      await a.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
+      const result=await a.evaluate(()=>{
+        const reference=[undefined,null,'',0,1,4,5,6,9,'7',-1];
+        const values=[undefined,null,'',0,1,2,4.9,5,6,8,100,'3','abc',-2];
+        const equivalent=reference.every(r=>values.every(v=>boundedExerciseSetCount139(v,r)===Math.max(1,Math.min(Math.max(5,Number(r)||1),Math.trunc(Number(v)||1)))));
+        const before=localStorage.getItem('smartWorkoutData');
+        const fieldValues=()=>[...document.querySelectorAll('#loadsBySet .edit-load-input')].map(i=>i.value);
+        const flags=()=>[document.getElementById('decreaseSetsBtn').disabled,document.getElementById('increaseSetsBtn').disabled];
+        applyExerciseSetFields139(['12','15'],3);
+        const grow={value:fSets.value,loads:fieldValues(),flags:flags()};
+        applyExerciseSetFields139(readLoadFields(),1);
+        const shrink={value:fSets.value,loads:fieldValues(),flags:flags()};
+        fSets.value='';applyExerciseSetFields139(readLoadFields(),1,false);
+        const blank={value:fSets.value,loads:fieldValues(),flags:flags()};
+        applyExerciseSetFields139(['12'],7);
+        const legacy={value:fSets.value,count:fieldValues().length,flags:flags()};
+        return {equivalent,grow,shrink,blank,legacy,unchanged:before===localStorage.getItem('smartWorkoutData')};
+      });
+      assert.deepEqual(result,{equivalent:true,grow:{value:'3',loads:['12','15',''],flags:[false,false]},shrink:{value:'1',loads:['12'],flags:[true,false]},blank:{value:'',loads:['12'],flags:[true,false]},legacy:{value:'7',count:7,flags:[false,true]},unchanged:true});
+    }finally{await c.close();}
+  });
   await check('calendário e data impossível',async()=>assert.equal(await p.evaluate(()=>auditWeekKey138('2026-11-29')&&!auditWeekKey138('2026-11-30')&&!auditWeekKey138('2026-02-30')&&!auditWeekKey138('2026-99-99')),true));
   await check('sessões duplicadas iguais e distintas',async()=>assert.equal(await p.evaluate(()=>{const a={id:'1',week:'2026-11-29',exercises:[]};const x={completedWorkouts:[a,{exercises:[],week:a.week,id:a.id},{...a,id:'2'}]};auditDeduplicate138(x);return x.completedWorkouts.length;}),2));
   await check('sessões conflitantes rejeitadas',async()=>assert.equal(await p.evaluate(()=>{try{auditDeduplicate138({completedWorkouts:[{id:'1',a:1},{id:'1',a:2}]});return false;}catch{return true;}}),true));
@@ -160,6 +218,38 @@ const server=http.createServer((req,res)=>{
   const seed138=async a=>a.evaluate(()=>{
     day='Segunda';
     return futureCommit(x=>{const e=(id,name)=>({id,name,muscle:'Peitoral',equipment:'Barra',execution:'Bilateral',grip:'Pronada',note:'',sets:2,loads:['20','25']});const first=e('audit-a','Supino A'),second=e('audit-b','Supino B');x.exerciseCatalog=[first,second];x.workouts=Object.fromEntries(days.map(d=>[d,[]]));x.workouts.Segunda=[structuredClone(first),structuredClone(second)];x.selectedDay=day;delete x.emptyNewLibrary;x.futureAdjustments=[{id:'audit-note',ficha:x.trainingLibrary.current.id,exerciseId:'audit-a',day:null,text:'Preservar ajuste',done:false}];});
+  });
+  await check('retorno ao aplicativo: calendário somente sem treino, edição ou bloqueio',async()=>{
+    const c=await browser.newContext();try{
+      const a=await c.newPage();await a.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));await a.goto(url);
+      await a.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
+      assert.equal(await seed138(a),true);
+      const result=await a.evaluate(()=>{
+        const today=calendarWorkoutDay(),other=days.find(d=>d!==today);
+        // A navegação permitida atualiza a seleção, não as cargas ou exercícios.
+        day=other;const workouts=JSON.stringify(state.workouts);
+        resumeCalendarOnReturn139();
+        const normal={day,stored:readUiState().selectedDay,unchanged:workouts===JSON.stringify(state.workouts)};
+        const guards=[];
+        const check=(name,set,restore)=>{
+          day=other;const ui=localStorage.getItem(UI_STATE_KEY),data=localStorage.getItem('smartWorkoutData');
+          try{set();resumeCalendarOnReturn139();guards.push({name,kept:day===other,ui:ui===localStorage.getItem(UI_STATE_KEY),data:data===localStorage.getItem('smartWorkoutData')});}
+          finally{restore();}
+        };
+        const build=state.buildMode,edit=state.editRollback,unsaved=unsaved110,conflict=tabConflict,blocked=workoutStorageReadBlocked;
+        check('build',()=>{state.buildMode=true;},()=>{state.buildMode=build;});
+        check('edit',()=>{state.editRollback={};},()=>{state.editRollback=edit;});
+        check('unsaved',()=>{unsaved110={};},()=>{unsaved110=unsaved;});
+        check('conflict',()=>{tabConflict=true;},()=>{tabConflict=conflict;});
+        check('storage',()=>{workoutStorageReadBlocked=true;},()=>{workoutStorageReadBlocked=blocked;});
+        return {today,normal,guards};
+      });
+      assert.deepEqual(result.normal,{day:result.today,stored:result.today,unchanged:true});
+      assert.equal(result.guards.length,5);assert.ok(result.guards.every(g=>g.kept&&g.ui&&g.data),JSON.stringify(result.guards));
+      await a.evaluate(()=>{day='Segunda';startWorkout();});
+      assert.equal(await a.evaluate(()=>state.sessions.Segunda.status),'active');
+      assert.equal(await a.evaluate(()=>{const before=localStorage.getItem('smartWorkoutData'),ui=localStorage.getItem(UI_STATE_KEY);resumeCalendarOnReturn139();return day==='Segunda'&&state.sessions.Segunda.status==='active'&&before===localStorage.getItem('smartWorkoutData')&&ui===localStorage.getItem(UI_STATE_KEY);}),true);
+    }finally{await c.close();}
   });
   await check('ficha: cancelar construção restaura exercícios, planejamento e ajustes',async()=>{
     const c=await browser.newContext();try{
@@ -344,7 +434,18 @@ const server=http.createServer((req,res)=>{
       assert.deepEqual(result,{first:1,second:1,dialog:false});
     }finally{await c.close();}
   });
-  await check('atualização v47 para v48 preserva dados e recusa outra aba',async()=>{
+  await check('ajustes futuros: não exibe repetições legadas, preserva duração e dados',async()=>{
+    const result=await p.evaluate(()=>{
+      const cardio={name:'CORRIDA',muscle:'Aeróbico',measureUnit123:'time',sets:1,reps:['1h'],loads:['1h']};
+      const strength={name:'Supino',muscle:'Peitoral',sets:1,reps:'12',loads:['20']};
+      const before=JSON.stringify([cardio,strength]);
+      const a=futureAttrs(cardio),b=futureAttrs(strength);
+      return {a,b,preserved:before===JSON.stringify([cardio,strength])};
+    });
+    assert.ok(!result.a.includes('Repetições')&&!result.b.includes('Repetições'));
+    assert.match(result.a,/Duração:<\/b> 60 min/);assert.ok(!result.b.includes('Duração'));assert.equal(result.preserved,true);
+  });
+  await check('atualização v47 para v49 preserva dados e recusa outra aba',async()=>{
     const c=await browser.newContext();try{
       legacyFiles=Object.fromEntries(['index.html','service-worker.js'].map(f=>[f,execFileSync('git',['show',base+':'+f],{maxBuffer:4*1024*1024})]));
       const a=await c.newPage();await a.goto(url);
@@ -357,14 +458,92 @@ const server=http.createServer((req,res)=>{
       legacyFiles=null;
       await a.evaluate(async()=>{const r=await navigator.serviceWorker.ready;await r.update();});
       await a.waitForFunction(async()=>!!(await navigator.serviceWorker.getRegistration()).waiting,{},{timeout:20000});
-      const denied=await a.evaluate(async()=>{let worker=null;const deadline=Date.now()+15000;while(!worker&&Date.now()<deadline){const r=await navigator.serviceWorker.getRegistration();worker=r?.waiting;if(!worker)await new Promise(resolve=>setTimeout(resolve,100));}if(!worker)throw new Error('Service Worker v48 não permaneceu em espera antes da solicitação de ativação');return new Promise(resolve=>{const fn=e=>{if(e.data?.type==='MEU_TREINO_ACTIVATION_DENIED'){navigator.serviceWorker.removeEventListener('message',fn);resolve(true);}};navigator.serviceWorker.addEventListener('message',fn);setTimeout(()=>{navigator.serviceWorker.removeEventListener('message',fn);resolve(false);},5000);worker.postMessage({type:'MEU_TREINO_ACTIVATE'});});});
+      const denied=await a.evaluate(async()=>{let worker=null;const deadline=Date.now()+15000;while(!worker&&Date.now()<deadline){const r=await navigator.serviceWorker.getRegistration();worker=r?.waiting;if(!worker)await new Promise(resolve=>setTimeout(resolve,100));}if(!worker)throw new Error('Service Worker v49 não permaneceu em espera antes da solicitação de ativação');return new Promise(resolve=>{const fn=e=>{if(e.data?.type==='MEU_TREINO_ACTIVATION_DENIED'){navigator.serviceWorker.removeEventListener('message',fn);resolve(true);}};navigator.serviceWorker.addEventListener('message',fn);setTimeout(()=>{navigator.serviceWorker.removeEventListener('message',fn);resolve(false);},5000);worker.postMessage({type:'MEU_TREINO_ACTIVATE'});});});
       assert.equal(denied,true);assert.match(await a.locator('.menu-version').textContent(),/1\.1\.37/);
       await b.close();await a.reload();await a.waitForFunction(()=>typeof state==='object');
       await a.locator('#safeUpdateDialog').waitFor({state:'visible',timeout:20000});
       await a.locator('#safeUpdateDialog').getByRole('button',{name:'Atualizar',exact:true}).click();
-      await a.waitForFunction(()=>document.querySelector('.menu-version')?.textContent.includes('1.1.38')&&typeof state==='object',{},{timeout:20000});
+      await a.waitForFunction(()=>document.querySelector('.menu-version')?.textContent.includes('1.1.39')&&typeof state==='object',{},{timeout:20000});
       assert.equal(await a.evaluate(()=>state.futureAdjustments.some(n=>n.id==='legacy-note'&&n.text==='Ajuste da versão anterior')),true);
-      assert.equal(await a.evaluate(async()=>{const keys=await caches.keys();return keys.includes('meu-treino-v48')&&!keys.includes('meu-treino-v47');}),true);
+      assert.equal(await a.evaluate(async()=>{const keys=await caches.keys();return keys.includes('meu-treino-v49')&&!keys.includes('meu-treino-v47');}),true);
+    }finally{legacyFiles=null;await c.close();}
+  });
+  // Testa a versão estável imediatamente anterior e uma instalação na URL antiga.
+  for(const legacyAlias of [false,true])await check('migração '+(legacyAlias?'sw.js v6':'v48')+' para v49 conserva dados, trava e caches alheios',async()=>{
+    const c=await browser.newContext();try{
+      const stable='9549014e3995a783f6d035ce549b382cfa9a4e43';
+      const prior=f=>execFileSync('git',['show',stable+':'+f],{maxBuffer:4*1024*1024});
+      const priorHtml=prior('index.html').toString('utf8');
+      legacyFiles={'index.html':legacyAlias?priorHtml.replace("register('./service-worker.js'","register('./sw.js'"):priorHtml,'service-worker.js':prior('service-worker.js'),'sw.js':prior('sw.js')};
+      const a=await c.newPage();await a.goto(url);
+      await a.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
+      assert.match(await a.locator('.menu-version').textContent(),/1\.1\.38/);
+      await a.evaluate(async()=>{await navigator.serviceWorker.ready;});
+      await a.waitForFunction(()=>!!navigator.serviceWorker.controller);
+      assert.equal(await a.evaluate(()=>navigator.serviceWorker.controller.scriptURL.endsWith('/sw.js')),legacyAlias);
+      assert.equal(await a.evaluate(()=>futureCommit(x=>{x.futureAdjustments=[{id:'upgrade139',ficha:x.trainingLibrary.current.id,exerciseId:null,day:'Segunda',text:'Preservar na atualização',done:false}];})),true);
+      await a.evaluate(async()=>{const c=await caches.open('outro-app-cache');await c.put(new URL('other',location.href),new Response('preservar'));});
+      const raw=await a.evaluate(()=>localStorage.getItem('smartWorkoutData'));
+      legacyFiles=null;
+      await a.evaluate(async()=>{const r=await navigator.serviceWorker.ready;await r.update();});
+      await a.waitForFunction(async()=>!!(await navigator.serviceWorker.getRegistration()).waiting,{},{timeout:20000});
+      assert.match(await a.locator('.menu-version').textContent(),/1\.1\.38/);
+      await a.locator('#safeUpdateDialog').waitFor({state:'visible',timeout:20000});
+      await a.locator('#safeUpdateDialog').getByRole('button',{name:'Atualizar',exact:true}).click();
+      await a.waitForFunction(()=>document.querySelector('.menu-version')?.textContent.includes('1.1.39')&&typeof state==='object',{},{timeout:20000});
+      assert.equal(await a.evaluate(()=>state.futureAdjustments.some(n=>n.id==='upgrade139'&&n.text==='Preservar na atualização')),true);
+      const previous=JSON.parse(raw);assert.deepEqual(await a.evaluate(()=>state.futureAdjustments),previous.futureAdjustments);
+      assert.equal(await a.evaluate(async()=>{const keys=await caches.keys();return keys.includes('meu-treino-v49')&&keys.includes('outro-app-cache')&&!keys.includes('meu-treino-v48')&&!keys.includes('meu-treino-cache-v6');}),true);
+      assert.equal(await a.evaluate(()=>navigator.serviceWorker.controller.scriptURL.endsWith('/sw.js')),legacyAlias);
+      const second=await c.newPage();await second.goto(url);await second.locator('#mtSessionRetry').waitFor({state:'visible'});assert.equal(await second.evaluate(()=>typeof state),'undefined');await second.close();
+      await a.close();await c.setOffline(true);
+      const offline=await c.newPage();await offline.goto(url);await offline.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});assert.equal(await offline.evaluate(()=>state.futureAdjustments[0].text),'Preservar na atualização');
+    }finally{legacyFiles=null;await c.close();}
+  });
+  await check('migração em subdiretório preserva recursos externos em caches mistos',async()=>{
+    const c=await browser.newContext();try{
+      const stable='9549014e3995a783f6d035ce549b382cfa9a4e43';
+      legacyFiles=Object.fromEntries(['index.html','service-worker.js'].map(f=>[f,execFileSync('git',['show',stable+':'+f],{maxBuffer:4*1024*1024})]));
+      const a=await c.newPage();const scopedUrl=new URL('meu-treino/',url).href;await a.goto(scopedUrl);
+      await a.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
+      await a.evaluate(async()=>{await navigator.serviceWorker.ready;});
+      await a.waitForFunction(()=>!!navigator.serviceWorker.controller);
+      assert.match(await a.locator('.menu-version').textContent(),/1\.1\.38/);
+      assert.equal(await a.evaluate(()=>navigator.serviceWorker.controller.scriptURL.endsWith('/meu-treino/service-worker.js')),true);
+      await a.evaluate(async()=>{
+        const owned=new URL('legacy-resource',location.href).href;
+        const outside=new URL('/outro-app/resource',location.href).href;
+        for(const [name,entries] of [
+          ['meu-treino-cache-v46',[[owned,'interno'],[outside,'externo']]],
+          ['meu-treino-pwa-v45',[[outside,'somente externo']]],
+          ['meu-treino-v44',[[owned,'somente interno']]],
+          ['meu-treino-v43-outro',[[owned,'nome desconhecido']]],
+          ['outro-app-cache',[[outside,'outro app']]]
+        ]){
+          const cache=await caches.open(name);
+          for(const [key,value] of entries)await cache.put(key,new Response(value));
+        }
+      });
+      legacyFiles=null;
+      await a.evaluate(async()=>{const r=await navigator.serviceWorker.ready;await r.update();});
+      await a.waitForFunction(async()=>!!(await navigator.serviceWorker.getRegistration()).waiting,{},{timeout:20000});
+      await a.locator('#safeUpdateDialog').waitFor({state:'visible',timeout:20000});
+      await a.locator('#safeUpdateDialog').getByRole('button',{name:'Atualizar',exact:true}).click();
+      await a.waitForFunction(()=>document.querySelector('.menu-version')?.textContent.includes('1.1.39')&&typeof state==='object',{},{timeout:20000});
+      const result=await a.evaluate(async()=>{
+        const owned=new URL('legacy-resource',location.href).href;
+        const outside=new URL('/outro-app/resource',location.href).href;
+        const keys=await caches.keys();
+        const read=async(name,key)=>keys.includes(name)?(await (await caches.open(name)).match(key))?.text():undefined;
+        return {current:keys.includes('meu-treino-v49'),old:keys.includes('meu-treino-v48'),
+          mixedInside:await read('meu-treino-cache-v46',owned),mixedOutside:await read('meu-treino-cache-v46',outside),
+          outsideOnly:await read('meu-treino-pwa-v45',outside),ownedOnly:keys.includes('meu-treino-v44'),
+          unknown:await read('meu-treino-v43-outro',owned),otherApp:await read('outro-app-cache',outside)};
+      });
+      assert.deepEqual(result,{current:true,old:false,mixedInside:undefined,mixedOutside:'externo',outsideOnly:'somente externo',ownedOnly:false,unknown:'nome desconhecido',otherApp:'outro app'});
+      await a.close();await c.setOffline(true);
+      const offline=await c.newPage();await offline.goto(scopedUrl);await offline.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
+      assert.match(await offline.locator('.menu-version').textContent(),/1\.1\.39/);
     }finally{legacyFiles=null;await c.close();}
   });
  }finally{await browser.close();server.close();}

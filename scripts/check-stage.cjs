@@ -1,0 +1,10 @@
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const {execFileSync}=require('node:child_process');
+execFileSync(process.execPath,['scripts/stage.cjs']);
+const root=path.resolve('dist');
+const walk=dir=>fs.readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(path.join(dir,e.name)):[path.relative(root,path.join(dir,e.name)).split(path.sep).join('/')]);
+const files=walk(root).sort();
+assert.deepEqual(files,['icons/icon-192-v2.png','icons/icon-512.svg','index.html','manifest.json','manifest.webmanifest','service-worker.js','sw.js'].sort());
+for(const file of files)assert.deepEqual(fs.readFileSync(path.join(root,file)),fs.readFileSync(file),file);
+for(const name of ['manifest.json','manifest.webmanifest'])for(const icon of JSON.parse(fs.readFileSync(path.join(root,name),'utf8')).icons)assert.ok(fs.existsSync(path.resolve(root,icon.src)),icon.src);
+console.log('Artefato público: '+files.join(', '));
