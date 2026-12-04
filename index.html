@@ -12730,7 +12730,7 @@ async function auditRequestReset(){
 function auditConfirmReset(preview){
  auditDialog('auditResetSecond','Confirmação final','Digite APAGAR TUDO para confirmar a exclusão definitiva de todos os dados do Meu Treino.',[['Voltar',()=>{},''],['Apagar tudo',()=>{uiReset();},'danger']]);
  const panel=document.querySelector('#auditResetSecond .confirm-dialog'),input=document.createElement('input'),button=panel.querySelector('.danger');input.type='text';input.id='auditResetText';input.autocomplete='off';input.setAttribute('aria-label','Digite APAGAR TUDO');panel.insertBefore(input,panel.querySelector('.confirm-actions'));button.disabled=true;input.addEventListener('input',()=>button.disabled=input.value!=='APAGAR TUDO');
- function uiReset(){if(input.value!=='APAGAR TUDO')return;MeuTreinoWorkoutUI.resetAll({...preview,confirmed:true,confirmationText:input.value});}
+ function uiReset(){if(input.value!=='APAGAR TUDO')return;MeuTreinoWorkoutUI.resetAll({expectedRevision:preview.revision,expectedLegacyFingerprint:preview.legacyFingerprint,confirmed:true,confirmationText:input.value});}
 }
 function auditExportPending(){if(globalThis.MeuTreinoWorkoutUI?.active){
  let draft; if(typeof futureEditor!=='undefined'&&futureEditor){const text=document.getElementById('futureEditorText').value;draft=text.trim()===futureEditor.original.trim()?null:{ficha:futureEditor.ficha,exerciseId:futureEditor.exerciseId,day:futureEditor.day,id:futureEditor.id,text};}
