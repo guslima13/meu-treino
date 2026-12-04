@@ -19,7 +19,7 @@
       .sort((a,b)=>startDate(a.session)-startDate(b.session));
   }
   function checkForgottenWorkouts(){
-    if(typeof state==='undefined'||typeof finishWorkout!=='function'||clockUnsafe110())return;
+    if(globalThis.MeuTreinoStartupPending||typeof state==='undefined'||typeof finishWorkout!=='function'||clockUnsafe110())return;
     const now=new Date();
     for(const item of pendingSessions()){
       const started=startDate(item.session);

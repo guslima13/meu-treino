@@ -105,6 +105,7 @@
  function route(method,args,onCommit=null,undoMessage=null){
   if(!connected)return false;
   if(!allowed.has(method))throw Error('Operação ainda não integrada');
+  if(tabConflict)return true;
   if(!resetTerminal&&navigationActive&&inFlight&&!connected.blocked){if(!deferredAction)deferredAction=[method,args,onCommit,undoMessage];return true;}
   if(!resetTerminal&&!inFlight&&!connected.busy&&!connected.blocked&&!connected.pending()){const before=undoMessage?undoSnapshot(connected.confirmed()):null;afterCommit=()=>{if(onCommit)onCommit();if(before)showSavedUndo({before,after:undoSnapshot(connected.confirmed()),message:undoMessage,revision:connected.revision});};settle(connected,()=>connected[method](args));}
   return true;

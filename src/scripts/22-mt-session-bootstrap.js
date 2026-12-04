@@ -3,14 +3,23 @@
  const root=document.documentElement, gate=document.getElementById('mtSessionGate'), msg=document.getElementById('mtSessionMessage'), retry=document.getElementById('mtSessionRetry');
  const name='meu-treino-exclusive-session-v1'; // All paths on this origin share the same localStorage keys.
  let starting=false,started=false;
+ // Staged audit entry point only; the stable release is not published.
+ const cutover=new URLSearchParams(location.search).get('auditoria-indexeddb')==='1';
+ if(cutover)globalThis.MeuTreinoStartupPending=true;
+ function rescueButton(repository){
+  if(document.getElementById('mtSessionRescue'))return;
+  const b=document.createElement('button');b.type='button';b.id='mtSessionRescue';b.className='btn';b.textContent='Exportar dados para recuperação';b.style.marginTop='12px';
+  b.onclick=async()=>{try{const data=await MeuTreinoStorageSession.emergencyEvidence({repository,storage:localStorage});const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='meu-treino-evidencias-emergenciais-'+Date.now()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(_){msg.textContent+=' Não foi possível solicitar a exportação. Não limpe o armazenamento.';}};
+  retry.parentNode.append(b);
+ }
  function block(message,canRetry=true){
   root.classList.add('mt-session-pending');gate.dataset.blocked='true';gate.hidden=false;document.getElementById('mtSessionTitle').textContent=message.includes('já está aberto')?'APLICATIVO JÁ ABERTO':'MEU TREINO';msg.textContent=message;retry.hidden=!canRetry;retry.disabled=false;
   if(canRetry)retry.focus({preventScroll:true});
  }
- function boot(){
+ function boot(keepGate=false){
   // Classic scripts retain their original order and global lexical bindings.
   let failed=false;
-  gate.hidden=true;root.classList.remove('mt-session-pending');
+  if(!keepGate){gate.hidden=true;root.classList.remove('mt-session-pending');}
   const onError=()=>{failed=true;};
   window.addEventListener('error',onError);
   for(const old of document.querySelectorAll('script[type="text/x-meu-treino"]')){
@@ -20,8 +29,8 @@
    if(failed)break;
   }
   window.removeEventListener('error',onError);
-  if(failed){block('Não foi possível inicializar o aplicativo. Recarregue a página para tentar novamente.',true);retry.onclick=()=>location.reload();return;}
-  gate.hidden=true;root.classList.remove('mt-session-pending');
+  if(failed){block('Não foi possível inicializar o aplicativo. Recarregue a página para tentar novamente.',true);retry.onclick=()=>location.reload();return false;}
+  if(!keepGate){gate.hidden=true;root.classList.remove('mt-session-pending');}return true;
  }
  function acquire(manual=false){
   if(starting||started)return;
@@ -44,19 +53,36 @@
    // localStorage runtime over an existing IndexedDB base. The same Web
    // Lock covers this check and the entire application session.
    return (async()=>{
-    let repository;
+    let repository,retain=false;
     try{
      repository=await MeuTreinoIndexedDB.open();
      const current=await repository.readRaw();
+     if(cutover){
+      if(!boot(true))throw Error('BOOT_FAILED');
+      const result=await MeuTreinoStorageSession.open({repository,legacyStorage:localStorage,rules:MeuTreinoAppRules.create()});
+      const session=result.session;
+      if(session.storage.snapshot().values.smartWorkoutData==null)await session.mutate(session.confirmed().selectedDay,()=>{});
+      await session.initializeBackupReminder();
+      clockLastWrite110=Number(session.storage.snapshot().values.meuTreinoLastWriteAt)||0;
+      MeuTreinoWorkoutUI.attachForAudit(session);
+      retain=true;globalThis.MeuTreinoStartupPending=false;
+      openTodayWorkoutOnStartup();
+      gate.hidden=true;root.classList.remove('mt-session-pending');
+      auditScheduleStartupResume();
+      if(result.events.some(e=>e==='recovered'||e==='recovered-indexeddb'||e==='draft-preserved-for-rescue'||e==='interrupted-import'))showCatalogNotice('Dados recuperados','A última base válida foi recuperada. Alterações mais recentes podem não ter sido preservadas. Exporte um backup para sua segurança.');
+      return new Promise(()=>{});
+     }
      if(current!==null){
       block('Existe uma base IndexedDB do Meu Treino neste navegador. A abertura no modo anterior foi bloqueada para proteger os dados.',false);
       return new Promise(()=>{});
      }
-    }catch(_){
-     block('Não foi possível verificar o armazenamento do Meu Treino. Recarregue a página para tentar novamente.',true);
+    }catch(error){
+     console.warn('Inicialização bloqueada:',error?.code||error?.message);
+     if(cutover){globalThis.MeuTreinoStartupPending=true;retain=!!repository;block(error?.code==='NEWER_SCHEMA'?'Os dados pertencem a uma versão mais recente. Atualize o aplicativo. Nenhum dado foi alterado.':'Não foi possível inicializar com segurança. Os dados armazenados foram preservados. Não limpe o navegador.',true);if(repository)rescueButton(repository);}
+     else block('Não foi possível verificar o armazenamento do Meu Treino. Recarregue a página para tentar novamente.',true);
      retry.onclick=()=>location.reload();
      return new Promise(()=>{});
-    }finally{repository?.close();}
+    }finally{if(!retain)repository?.close();}
     boot();
     return new Promise(()=>{});
    })();

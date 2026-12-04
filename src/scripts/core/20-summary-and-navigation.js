@@ -10,7 +10,7 @@ function readUiState(){
   catch(_){ return {}; }
 }
 function persistUiState(){
-  if(tabConflict||workoutStorageReadBlocked)return;
+  if(globalThis.MeuTreinoStartupPending||tabConflict||workoutStorageReadBlocked)return;
   try {
     const summary=document.getElementById('summaryPage');
     const value={
