@@ -617,6 +617,18 @@ function showWorkoutStorageReadWarning(){
 }
 if(workoutStorageReadBlocked) setTimeout(showWorkoutStorageReadWarning,0);
 
+// Prepara o candidato sem publicar o resultado ou tocar no armazenamento.
+function prepareWorkoutForSave(state,selectedDay){
+ if(state.emptyNewLibrary&&Object.values(state.workouts).some(a=>a.length))delete state.emptyNewLibrary;
+ ensureUnits123(state);
+ state.selectedDay=selectedDay;state.progressVersion=2;state.appSchema=112;
+ if(state.sameDayReturn&&!clockUnsafe110()&&(state.sameDayReturn.date!==localDateKey()||Date.now()>=state.sameDayReturn.expiresAt))delete state.sameDayReturn;
+ for(const d of days){const session=state.sessions?.[d];if(!isWorkoutOpenStatus(session?.status))continue;const marks=state.weeklyChecks?.[session.week||weekKey()]||{};session.performedLoads||={};(state.workouts[d]||[]).forEach((e,i)=>{const loads=session.performedLoads[e.id]||={};(marks[d+'_'+i]||[]).forEach((done,j)=>{if(done===true){if(loads[j]===undefined&&validLoad110(e,j,state))loads[j]=String(e.loads?.[j]??'');}else delete loads[j];});});}
+ recordWeeklyPlan(state);
+ futurePrune(state);
+ return state;
+}
+
 function save(source='ordinary'){
  if(workoutStorageReadBlocked){hideUndo();showWorkoutStorageReadWarning();return false;}
  if(storageRollbackPending||tabConflict||unsaved110){hideUndo();return false;}
@@ -627,13 +639,7 @@ function save(source='ordinary'){
   const conflict=registrationChangeConflict(effectiveCatalog120(previous),effectiveCatalog120(state));
   if(conflict){state=previous;editingWorkout=!!state.editRollback;hideUndo();newExercisePickerSignatures.clear();for(const sig of state.newExercisePickerSignatures||[])newExercisePickerSignatures.add(sig);variationCollision(conflict);return false;}
  }
- if(state.emptyNewLibrary&&Object.values(state.workouts).some(a=>a.length))delete state.emptyNewLibrary;
- ensureUnits123(state);
- state.selectedDay=day;state.progressVersion=2;state.appSchema=112;
- if(state.sameDayReturn&&!clockUnsafe110()&&(state.sameDayReturn.date!==localDateKey()||Date.now()>=state.sameDayReturn.expiresAt))delete state.sameDayReturn;
- for(const d of days){const session=state.sessions?.[d];if(!isWorkoutOpenStatus(session?.status))continue;const marks=state.weeklyChecks?.[session.week||weekKey()]||{};session.performedLoads||={};(state.workouts[d]||[]).forEach((e,i)=>{const loads=session.performedLoads[e.id]||={};(marks[d+'_'+i]||[]).forEach((done,j)=>{if(done===true){if(loads[j]===undefined&&validLoad110(e,j))loads[j]=String(e.loads?.[j]??'');}else delete loads[j];});});}
- recordWeeklyPlan(state);
- futurePrune(state);
+ prepareWorkoutForSave(state,day);
  try{
   if(!persistWorkoutTransaction(state))throw Error('Gravação não confirmada');
   if(pendingUndoEntry){const entry=pendingUndoEntry;entry.after=undoSnapshot(state);showSavedUndo(entry);}
