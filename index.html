@@ -13683,7 +13683,710 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
 .header-menu-item:focus-visible{outline:2px solid var(--accent,#d7ff00)!important;outline-offset:-2px!important}
 </style>
 <div id="mtSessionGate"><section role="status" aria-live="polite"><h1 id="mtSessionTitle">MEU TREINO</h1><p id="mtSessionMessage">Verificando a proteção dos dados...</p><button type="button" id="mtSessionRetry" hidden>Tentar novamente</button></section></div>
-<script id="mt-session-bootstrap">
+<script id="mt-session-bootstrap">/* Meu Treino — camada IndexedDB em auditoria. Ainda não ligada à aplicação.
+ * O chamador deve manter Web Locks e validar o domínio antes de gravar.
+ * Nenhuma operação escreve ou remove localStorage.
+ */
+(function(root){
+ 'use strict';
+ const STORE='snapshots', SLOT='current', FORMAT=1;
+ class Conflict extends Error{constructor(){super('Revisão desatualizada; nenhuma alteração gravada.');this.name='StorageConflictError';}}
+ const validKey=k=>typeof k==='string'&&/^(smartWorkout|meuTreino)[A-Za-z0-9_-]+$/.test(k);
+ function copyValues(input){
+  if(!input||typeof input!=='object'||Array.isArray(input))throw TypeError('Dados de armazenamento inválidos');
+  const values={};
+  for(const [k,v] of Object.entries(input)){
+   if(!validKey(k)||!(v===null||typeof v==='string'))throw TypeError('Chave ou valor inválido: '+k);
+   values[k]=v;
+  }
+  return values;
+ }
+ function validateEnvelope(x){
+  if(!x||x.format!==FORMAT||!Number.isSafeInteger(x.revision)||x.revision<1||x.migrated!==true)throw Error('Metadados IndexedDB inconsistentes');
+  copyValues(x.values);
+  return x;
+ }
+ function open({name='meu-treino-storage-v1',factory=root.indexedDB}={}){
+  return new Promise((resolve,reject)=>{
+   if(!factory){reject(Error('IndexedDB indisponível'));return;}
+   let rejected=false;
+   const req=factory.open(name,1);
+   req.onupgradeneeded=()=>{req.result.createObjectStore(STORE);};
+   req.onerror=()=>reject(req.error||Error('Não foi possível abrir IndexedDB'));
+   req.onblocked=()=>{rejected=true;reject(Error('Abertura do IndexedDB bloqueada'));};
+   req.onsuccess=()=>{
+    const db=req.result;
+    if(rejected){db.close();return;}
+    db.onversionchange=()=>db.close();
+    resolve(new Repository(db));
+   };
+  });
+ }
+ class Repository{
+  constructor(db){this.db=db;}
+  close(){this.db.close();}
+  read(){return this.readRaw().then(x=>x===null?null:validateEnvelope(x));}
+  // Read-only rescue access even if envelope metadata cannot be validated.
+  readRaw(){
+   return new Promise((resolve,reject)=>{
+    const tx=this.db.transaction(STORE,'readonly'),req=tx.objectStore(STORE).get(SLOT);
+    tx.onabort=()=>reject(tx.error||Error('Leitura abortada'));
+    tx.oncomplete=()=>{try{resolve(req.result===undefined?null:req.result);}catch(e){reject(e);}};
+   });
+  }
+  // source is a validated snapshot gathered under the app lock. Keep the
+  // legacy source until integration and downgrade policy are approved.
+  migrate(source){
+   const values=copyValues(source);
+   return this.change(current=>{
+    if(current!==null)return {next:null,result:{created:false,snapshot:current}};
+    const next={format:FORMAT,revision:1,migrated:true,values};
+    return {next,result:{created:true,snapshot:next}};
+   });
+  }
+  // Atomic compare-and-swap. null values remove the corresponding logical
+  // key; absent patch keys preserve prior values. No success before complete.
+  commit(expectedRevision,patch){
+   if(!Number.isSafeInteger(expectedRevision)||expectedRevision<1)throw TypeError('Revisão inválida');
+   const values=copyValues(patch);
+   return this.change(current=>{
+    if(current===null||current.revision!==expectedRevision)throw new Conflict();
+    if(current.revision===Number.MAX_SAFE_INTEGER)throw Error('Limite de revisão');
+    const merged={...current.values};
+    for(const [k,v] of Object.entries(values)){if(v===null)delete merged[k];else merged[k]=v;}
+    const next={...current,revision:current.revision+1,values:merged};
+    return {next,result:next};
+   });
+  }
+  change(transform){
+   return new Promise((resolve,reject)=>{
+    const tx=this.db.transaction(STORE,'readwrite'),store=tx.objectStore(STORE),req=store.get(SLOT);
+    let result,reason;
+    tx.onabort=()=>reject(reason||tx.error||Error('Transação abortada'));
+    tx.oncomplete=()=>resolve(result);
+    req.onsuccess=()=>{
+     try{
+      const current=req.result===undefined?null:validateEnvelope(req.result);
+      const change=transform(current);result=change.result;
+      if(change.next!==null)store.put(validateEnvelope(change.next),SLOT);
+     }catch(e){reason=e;tx.abort();}
+    };
+   });
+  }
+ }
+ root.MeuTreinoIndexedDB=Object.freeze({open,Conflict});
+})(globalThis);
+/* Migration planner for the audit branch. No production startup hook yet.
+ * Must run under the existing exclusive application Web Lock. The caller
+ * supplies domain validation from the current app (including schema checks).
+ * Neither the planner nor the repository mutates the legacy source.
+ */
+(function(root){
+ 'use strict';
+ const DATA='smartWorkoutData',RECOVERY='smartWorkoutRecoveryV2',ORIGINAL='meuTreinoRecoveryOriginal',JOURNAL='smartWorkoutImportJournalV2',DRAFT='smartWorkoutFutureDraftV1';
+ const SETTINGS=['smartWorkoutNewExercisePickerSignatures','smartWorkoutUiState_v1','meuTreinoHistoryReviewAtV1'];
+ const FINGERPRINT='meuTreinoMigrationSourceFingerprintV1',RESET='meuTreinoResetPendingV1';
+ const PROFILE='smartWorkoutProfileV1',DRAFT_ORIGINAL='meuTreinoRecoveryDraftOriginalV1';
+ const KEYS=Object.freeze([DATA,RECOVERY,ORIGINAL,JOURNAL,DRAFT,PROFILE,...SETTINGS,'smartWorkoutUndoHistory','meuTreinoLastWriteAt','meuTreinoLastExport','meuTreinoBackupSnooze','meuTreinoBackupFirstUse','meuTreinoStorageAlertAt','meuTreinoMenuDescriptionsExpanded','meuTreinoStoragePersistenceRequestedV1']);
+ const journalKeys=new Set([DATA,PROFILE,...SETTINGS]);
+ class MigrationError extends Error{constructor(code){super(code);this.name='MigrationError';this.code=code;}}
+ function capture(storage){return Object.fromEntries(KEYS.map(k=>[k,storage.getItem(k)]));}
+ function equal(a,b){return KEYS.every(k=>(a[k]??null)===(b[k]??null));}
+ async function fingerprint(source){
+  const bytes=new TextEncoder().encode(JSON.stringify(KEYS.map(k=>source[k]??null)));
+  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+ }
+ function classify(raw,validateWorkout){
+  if(raw===null||raw===undefined)return 'missing';
+  try{const parsed=JSON.parse(raw);if(Number(parsed?.appSchema||0)>112)return 'newer';return validateWorkout(parsed);}catch(e){return 'invalid';}
+ }
+ function plan(source,{validateWorkout,validateMetadata}){
+  if(typeof validateWorkout!=='function'||typeof validateMetadata!=='function')throw TypeError('Validadores obrigatórios');
+  const values={...source},events=[];
+  if(values[JOURNAL]!==null){
+   let journal;
+   try{journal=JSON.parse(values[JOURNAL]);}catch(e){throw new MigrationError('JOURNAL_INVALID');}
+   if(!journal||typeof journal!=='object'||Array.isArray(journal)||!Object.hasOwn(journal,DATA)||Object.entries(journal).some(([k,v])=>!journalKeys.has(k)||(v!==null&&typeof v!=='string')))throw new MigrationError('JOURNAL_INVALID');
+   Object.assign(values,journal);values[JOURNAL]=null;events.push('interrupted-import');
+  }
+  const primary=classify(values[DATA],validateWorkout);
+  if(primary==='newer')throw new MigrationError('NEWER_SCHEMA');
+  if(primary==='conflict')throw new MigrationError('HISTORY_CONFLICT');
+  if(primary!=='valid'){
+   const recovery=classify(values[RECOVERY],validateWorkout);
+   if(primary==='missing'&&recovery==='missing'&&values[ORIGINAL]===null&&values[DRAFT]===null){
+    events.push('empty');
+   }else{
+    if(recovery!=='valid')throw new MigrationError(recovery==='newer'?'NEWER_SCHEMA':'NO_VALID_RECOVERY');
+    if(values[DATA]!==null&&values[ORIGINAL]!==null&&values[ORIGINAL]!==values[DATA])throw new MigrationError('MULTIPLE_ORIGINALS');
+    if(values[DATA]!==null)values[ORIGINAL]=values[DATA];
+    values[DATA]=values[RECOVERY];events.push('recovered');
+   }
+  }
+  // Validate profile, preferences and draft; never silently erase a bad value.
+  if(validateMetadata(values)!==true)throw new MigrationError('METADATA_INVALID');
+  return {values,events};
+ }
+ // Reset is the sole explicitly authorized exception to preserving legacy data.
+ // Cross-store erasure is not atomic: commit a durable deletion intent first.
+ // Only hashes are retained, so interrupted erasure can resume without
+ // deleting new or changed legacy data that appeared after confirmation.
+ async function valueHash(value){
+  const bytes=new TextEncoder().encode(JSON.stringify(value??null));
+  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+ }
+ async function resetPreview({repository,storage}){
+  const current=await repository.read(),source=capture(storage);
+  return {revision:current?.revision??null,legacyFingerprint:await fingerprint(source)};
+ }
+ async function finishReset(repository,storage,current){
+  let intent;
+  try{intent=JSON.parse(current.values[RESET]);}catch(_){throw new MigrationError('RESET_INTENT_INVALID');}
+  if(!intent||intent.version!==1||!intent.hashes||Object.keys(intent.hashes).length!==KEYS.length||KEYS.some(k=>typeof intent.hashes[k]!=='string'||!/^[a-f0-9]{64}$/.test(intent.hashes[k]))||Object.keys(current.values).some(k=>k!==RESET))throw new MigrationError('RESET_INTENT_INVALID');
+  const source=capture(storage);
+  // Validate all remaining entries before deleting any of them.
+  for(const k of KEYS)if(source[k]!=null&&await valueHash(source[k])!==intent.hashes[k])throw new MigrationError('RESET_LEGACY_CHANGED');
+  if(!equal(source,capture(storage)))throw new MigrationError('RESET_LEGACY_CHANGED');
+  for(const k of KEYS)if(source[k]!=null){
+   if(storage.getItem(k)!==source[k])throw new MigrationError('RESET_LEGACY_CHANGED');
+   storage.removeItem(k);
+   if(storage.getItem(k)!==null)throw new MigrationError('RESET_LEGACY_INCOMPLETE');
+  }
+  const empty=capture(storage);
+  if(KEYS.some(k=>empty[k]!==null))throw new MigrationError('RESET_LEGACY_INCOMPLETE');
+  const hash=await fingerprint(empty);
+  if(!equal(empty,capture(storage)))throw new MigrationError('RESET_LEGACY_CHANGED');
+  const done=await repository.commit(current.revision,{[RESET]:null,[FINGERPRINT]:hash});
+  const reread=await repository.read();
+  if(!reread||reread.revision!==done.revision||Object.keys(reread.values).length!==1||reread.values[FINGERPRINT]!==hash||!equal(empty,capture(storage)))throw new MigrationError('RESET_VERIFY_FAILED');
+  return {created:false,snapshot:reread,events:['reset-completed']};
+ }
+ async function reset({repository,storage,expectedRevision,expectedLegacyFingerprint,confirmed=false,confirmationText=''}){
+  if(confirmed!==true||confirmationText!=='APAGAR TUDO')throw new MigrationError('RESET_CONFIRMATION_REQUIRED');
+  const current=await repository.read(),source=capture(storage);
+  if(current?.values[RESET]!=null)throw new MigrationError('RESET_ALREADY_PENDING');
+  if((current?.revision??null)!==expectedRevision||await fingerprint(source)!==expectedLegacyFingerprint)throw new MigrationError('RESET_PREVIEW_STALE');
+  const hashes=Object.fromEntries(await Promise.all(KEYS.map(async k=>[k,await valueHash(source[k])])));
+  if(!equal(source,capture(storage)))throw new MigrationError('RESET_PREVIEW_STALE');
+  const marker=JSON.stringify({version:1,hashes});
+  let committed;
+  if(current===null){
+   const created=await repository.migrate({[RESET]:marker});
+   if(!created.created)throw new MigrationError('RESET_PREVIEW_STALE');
+   committed=created.snapshot;
+  }else{
+   const patch=Object.fromEntries(Object.keys(current.values).map(k=>[k,null]));patch[RESET]=marker;
+   committed=await repository.commit(current.revision,patch);
+  }
+  return finishReset(repository,storage,committed);
+ }
+ // Recovery never substitutes a backup for a newer schema or a conflicting history.
+ async function recoverExisting(repository,current,validateWorkout,validateMetadata){
+  const v=current.values,primary=classify(v[DATA],validateWorkout),recovery=classify(v[RECOVERY],validateWorkout);
+  if(primary==='newer')throw new MigrationError('NEWER_SCHEMA');
+  if(primary==='conflict')throw new MigrationError('HISTORY_CONFLICT');
+  if(recovery!=='valid')throw new MigrationError(recovery==='newer'?'NEWER_SCHEMA':'EXISTING_INVALID');
+  if(v[JOURNAL]!=null)throw new MigrationError('EXISTING_INVALID');
+  if(v[DATA]!=null&&v[ORIGINAL]!=null&&v[ORIGINAL]!==v[DATA])throw new MigrationError('MULTIPLE_ORIGINALS');
+  const patch={[DATA]:v[RECOVERY]},events=['recovered-indexeddb'];
+  if(v[DATA]!=null)patch[ORIGINAL]=v[DATA];
+  // A sidecar tied to the lost generation cannot safely be applied to
+  // another snapshot. Keep its exact raw bytes for emergency rescue.
+  if(v[DRAFT]!=null){
+   let compatible=false;
+   try{const overlay=JSON.parse(v[DRAFT]),base=JSON.parse(v[RECOVERY]);compatible=!!overlay&&typeof base.auditDraftGeneration138==='string'&&overlay.generation===base.auditDraftGeneration138&&validateMetadata({...v,[DATA]:v[RECOVERY]})===true;}catch(_){}
+   if(!compatible){
+    if(v[DRAFT_ORIGINAL]!=null&&v[DRAFT_ORIGINAL]!==v[DRAFT])throw new MigrationError('MULTIPLE_ORIGINAL_DRAFTS');
+    patch[DRAFT_ORIGINAL]=v[DRAFT];patch[DRAFT]=null;events.push('draft-preserved-for-rescue');
+   }
+  }
+  if(validateMetadata({...v,...patch})!==true)throw new MigrationError('METADATA_INVALID');
+  const saved=await repository.commit(current.revision,patch);
+  const reread=await repository.read();
+  if(!reread||reread.revision!==saved.revision||Object.entries(patch).some(([k,val])=>(reread.values[k]??null)!==val))throw new MigrationError('VERIFY_FAILED');
+  return {created:false,snapshot:reread,events};
+ }
+ // This is evidence, NOT an importable backup. It remains read-only and
+ // never copies storage belonging to unrelated applications.
+ async function emergencyEvidence({repository,storage,pending=null}){
+  let indexedDB=null,readError=null,legacy=null,legacyError=null;
+  try{indexedDB=await repository.readRaw();}catch(e){readError=String(e?.message||e);}
+  try{legacy=capture(storage);}catch(e){legacyError=String(e?.message||e);}
+  return {format:'meu-treino-emergency-evidence-v1',exportedAt:new Date().toISOString(),indexedDB,legacy,pending,readError,legacyError};
+ }
+ async function migrate({repository,storage,validateWorkout,validateMetadata}){
+  const current=await repository.read();
+  if(current!==null){
+   if(current.values[RESET]!=null)return finishReset(repository,storage,current);
+   // Do not consult or restore localStorage over an already migrated snapshot.
+   // Existing DB corruption or unsupported schema must be handled by the caller.
+   // Until a cutover policy exists, detect legacy changes instead of silently ignoring them.
+   if(current.values[FINGERPRINT]!==await fingerprint(capture(storage)))throw new MigrationError('LEGACY_DIVERGED');
+   const status=classify(current.values[DATA],validateWorkout);
+   if(status!=='valid'&&!(status==='missing'&&current.values[RECOVERY]==null&&current.values[ORIGINAL]==null&&current.values[DRAFT]==null&&current.values[DRAFT_ORIGINAL]==null))return recoverExisting(repository,current,validateWorkout,validateMetadata);
+   if(current.values[JOURNAL]!=null||validateMetadata(current.values)!==true)throw new MigrationError('EXISTING_INVALID');
+   return {created:false,snapshot:current,events:[]};
+  }
+  const before=capture(storage),prepared=plan(before,{validateWorkout,validateMetadata});
+  prepared.values[FINGERPRINT]=await fingerprint(before);
+  if(!equal(before,capture(storage)))throw new MigrationError('SOURCE_CHANGED');
+  const result=await repository.migrate(prepared.values);
+  if(!result.created)throw new MigrationError('CONCURRENT_MIGRATION');
+  const confirmed=await repository.read();
+  if(!confirmed||confirmed.revision!==result.snapshot.revision||!equal(confirmed.values,prepared.values)||confirmed.values[FINGERPRINT]!==prepared.values[FINGERPRINT])throw new MigrationError('VERIFY_FAILED');
+  if(!equal(before,capture(storage)))throw new MigrationError('SOURCE_CHANGED_AFTER_COMMIT');
+  return {created:true,snapshot:confirmed,events:prepared.events};
+ }
+ root.MeuTreinoMigration=Object.freeze({migrate,plan,emergencyEvidence,resetPreview,reset,keys:KEYS,MigrationError});
+})(globalThis);
+/* Async workout persistence adapter. Audit branch only, not yet wired to UI.
+ * A confirmed snapshot is the only source of truth. The caller holds Web Locks.
+ * Every operation is awaited; concurrent requests fail instead of overwriting.
+ */
+(function(root){
+ 'use strict';
+ const DATA='smartWorkoutData',RECOVERY='smartWorkoutRecoveryV2',DRAFT='smartWorkoutFutureDraftV1',CLOCK='meuTreinoLastWriteAt';
+ class Pending extends Error{constructor(){super('Aguarde a confirmação da gravação anterior.');this.name='StoragePendingError';}}
+ class Unresolved extends Error{constructor(){super('Confirme ou descarte a alteração pendente antes de continuar.');this.name='StorageUnresolvedError';}}
+ const clone=x=>structuredClone(x);
+ const value=(x,k)=>x.values[k]??null;
+ const equalPatch=(x,patch)=>Object.entries(patch).every(([k,v])=>value(x,k)===v);
+ class WorkoutStorage{
+  constructor({repository,snapshot,validateWorkout,validateDraft,newGeneration}){
+   if(!snapshot||!Number.isSafeInteger(snapshot.revision)||typeof validateWorkout!=='function'||typeof validateDraft!=='function'||typeof newGeneration!=='function')throw TypeError('Adaptador não inicializado');
+   this.repository=repository;this.confirmed=clone(snapshot);this.validateWorkout=validateWorkout;this.validateDraft=validateDraft;this.newGeneration=newGeneration;
+   this.busy=false;this.pending=null;this.blocked=false;
+  }
+  get revision(){return this.confirmed.revision;}
+  snapshot(){return clone(this.confirmed);}
+  pendingSnapshot(){return this.pending?clone(this.pending):null;}
+  guard(){
+   if(this.busy)throw new Pending();
+   if(this.blocked||this.pending)throw new Unresolved();
+  }
+  checkWorkout(candidate){if(this.validateWorkout(clone(candidate))!==true)throw Error('Dados de treino inconsistentes');}
+  async commitWorkout(candidate,{clock=null,clearUndo=false,compactRecovery=false}={}){
+   this.guard();
+   const next=clone(candidate);this.checkWorkout(next);
+   const previous=value(this.confirmed,DATA);
+   if(previous!==null)this.checkWorkout(JSON.parse(previous));
+   const generation=this.newGeneration();
+   if(typeof generation!=='string'||!generation||generation===next.auditDraftGeneration138)throw Error('Geração de rascunho inválida');
+   next.auditDraftGeneration138=generation;
+   // Match the legacy full-save semantics: a candidate may include a valid
+   // protected draft. Clearing the sidecar must not erase that draft.
+   if(next.futureDraft!=null&&this.validateDraft(clone(next),clone(next.futureDraft))!==true)throw Error('Rascunho inconsistente');
+   this.checkWorkout(next);
+   const patch={[DATA]:JSON.stringify(next),[DRAFT]:null};
+   if(compactRecovery===true)patch[RECOVERY]=patch[DATA];
+   else if(previous!==null)patch[RECOVERY]=previous;
+   if(clearUndo===true)patch.smartWorkoutUndoHistory=null;
+   if(clock!==null){
+    const last=Number(value(this.confirmed,CLOCK)||0);
+    if(!Number.isFinite(clock)||clock<last)throw Error('Relógio inconsistente');
+    patch[CLOCK]=String(clock);
+   }
+   return this.begin(patch,'workout');
+  }
+  async commitRestore(candidate,metadata={}){
+   this.guard();
+   const next=clone(candidate);
+   if(next.futureDraft!=null&&this.validateDraft(clone(next),clone(next.futureDraft))!==true)throw Error('Rascunho inconsistente');
+   const generation=this.newGeneration();
+   if(typeof generation!=='string'||!generation||generation===next.auditDraftGeneration138)throw Error('Geração inválida');
+   next.auditDraftGeneration138=generation;this.checkWorkout(next);
+   const allowed=new Set(['smartWorkoutProfileV1','smartWorkoutNewExercisePickerSignatures','smartWorkoutUiState_v1','meuTreinoHistoryReviewAtV1']);
+   for(const [k,v] of Object.entries(metadata))if(!allowed.has(k)||!(v===null||typeof v==='string'))throw Error('Configuração inválida');
+   const patch={...metadata,[DATA]:JSON.stringify(next),[DRAFT]:null,smartWorkoutUndoHistory:null,smartWorkoutImportJournalV2:null};
+   const previous=value(this.confirmed,DATA);
+   if(previous!==null){this.checkWorkout(JSON.parse(previous));patch[RECOVERY]=previous;}
+   return this.begin(patch,'restore');
+  }
+  async commitDraft(desired){
+   this.guard();
+   const raw=value(this.confirmed,DATA);
+   if(raw===null)throw Error('Salve a base antes de proteger o rascunho.');
+   const base=JSON.parse(raw),generation=base.auditDraftGeneration138;
+   this.checkWorkout(base);
+   if(typeof generation!=='string'||!generation||this.validateDraft(clone(base),clone(desired))!==true)throw Error('Rascunho inconsistente');
+   const patch={[DRAFT]:JSON.stringify({generation,draft:desired})};
+   return this.begin(patch,'draft');
+  }
+  async begin(patch,kind){
+   this.guard();
+   this.pending={expected:this.revision,patch:clone(patch),kind};
+   return this.attempt();
+  }
+  async attempt(){
+   if(this.busy)throw new Pending();
+   if(this.blocked||!this.pending)throw new Unresolved();
+   const operation=this.pending;this.busy=true;
+   try{
+    const saved=await this.repository.commit(operation.expected,operation.patch);
+    if(saved.revision!==operation.expected+1||!equalPatch(saved,operation.patch)){
+     this.blocked=true;throw Error('Confirmação de gravação inconsistente');
+    }
+    this.confirmed=clone(saved);this.pending=null;return this.snapshot();
+   }catch(e){
+    // On failure keep the candidate and the last known committed snapshot.
+    // A conflicting revision must never be retried over a newer state.
+    if(e?.name==='StorageConflictError')this.blocked=true;
+    throw e;
+   }finally{this.busy=false;}
+  }
+  async retry(){
+   if(this.busy)throw new Pending();
+   if(this.blocked||!this.pending)throw new Unresolved();
+   const operation=this.pending;this.busy=true;
+   try{
+    const actual=await this.repository.read();
+    if(!actual||actual.revision!==operation.expected||!equalPatch(actual,this.confirmed.values)){
+     // No assumption that an identical newer write belongs to this operation.
+     this.blocked=true;throw new Unresolved();
+    }
+   }finally{this.busy=false;}
+   return this.attempt();
+  }
+  async discard(){
+   if(this.busy)throw new Pending();
+   if(!this.pending||this.blocked)throw new Unresolved();
+   this.busy=true;
+   try{
+    const actual=await this.repository.read();
+    if(!actual||actual.revision!==this.revision||!equalPatch(actual,this.confirmed.values)){
+     this.blocked=true;throw new Unresolved();
+    }
+    this.pending=null;return this.snapshot();
+   }finally{this.busy=false;}
+  }
+ }
+ root.MeuTreinoWorkoutStorage=Object.freeze({WorkoutStorage,Pending,Unresolved});
+})(globalThis);
+/* Integration boundary for the real domain rules, in audit only.
+ * The application Web Lock must already be held. There is deliberately
+ * no automatic legacy/IndexedDB dual-write or partial production cutover.
+ */
+(function(root){
+ 'use strict';
+ const DATA='smartWorkoutData',DRAFT='smartWorkoutFutureDraftV1';
+ class Session{
+  constructor(storage,rules,legacyStorage){this.storage=storage;this.rules=rules;this.legacyStorage=legacyStorage;this.resetClosed=false;}
+  get busy(){return this.storage.busy;}
+  get blocked(){return this.storage.blocked;}
+  get revision(){return this.storage.revision;}
+  pending(){return this.storage.pendingSnapshot();}
+  confirmed(){
+   if(this.resetClosed)throw Error('Sessão encerrada; reabra o aplicativo após a redefinição');
+   const snapshot=this.storage.snapshot(),raw=snapshot.values[DATA];
+   const state=raw==null?this.rules.fresh():this.rules.normalize(JSON.parse(raw));
+   if(snapshot.values[DRAFT]!=null){
+    const overlay=JSON.parse(snapshot.values[DRAFT]);
+    if(overlay.generation===state.auditDraftGeneration138){
+     if(!this.rules.validateDraft(state,overlay.draft))throw Error('Rascunho inconsistente');
+     if(overlay.draft===null)delete state.futureDraft;else state.futureDraft=structuredClone(overlay.draft);
+    }
+   }
+   return state;
+  }
+  async mutate(selectedDay,apply){
+   this.storage.guard();
+   if(this.rules.clockUnsafe())throw Error('Relógio inconsistente');
+   const candidate=this.confirmed(),now=this.rules.now();
+   const changed=apply(candidate);
+   if(changed===false)return this.confirmed();
+   this.rules.prepare(candidate,selectedDay??candidate.selectedDay);
+   await this.storage.commitWorkout(candidate,{clock:now});
+   return this.confirmed();
+  }
+  async start({targetDay,selectedDay=targetDay}){
+   return this.mutate(selectedDay,x=>this.rules.start(x,targetDay));
+  }
+  async mark({targetDay,index,set,done,selectedDay=targetDay}){
+   return this.mutate(selectedDay,x=>{this.rules.mark(x,targetDay,index,set,done);});
+  }
+  async changeLoad({targetDay,index,set,value,selectedDay=targetDay}){
+   return this.mutate(selectedDay,x=>{
+    const s=x.sessions?.[targetDay];
+    if(!s||!this.rules.isOpen(s.status)||x.buildMode||x.editRollback)throw Error('Treino indisponível');
+    const cutoff=new Date(s.startedAt);cutoff.setHours(23,59,0,0);
+    if(!Number.isFinite(+cutoff)||this.rules.now()>=+cutoff)throw Error('Treino indisponível');
+    return this.rules.changeLoad(x,targetDay,index,set,value);
+   });
+  }
+  async registerExercise({exercise,selectedDay}){
+   if(!exercise||typeof exercise!=='object')throw Error('Exercício inválido');
+   return this.mutate(selectedDay,x=>{this.rules.registerExercise(x,exercise);});
+  }
+  async libraryAction({action,id=null,confirmed=false,selectedDay}){
+   if(confirmed!==true)throw Error('Confirmação da ficha obrigatória');
+   this.storage.guard();
+   if(this.rules.clockUnsafe())throw Error('Relógio inconsistente');
+   const prior=this.confirmed(),now=this.rules.now();
+   const candidate=this.rules.libraryAction(prior,{action,id},selectedDay??prior.selectedDay);
+   this.rules.libraryCommit(prior,candidate);
+   this.rules.prepare(candidate,candidate.selectedDay);
+   await this.storage.commitWorkout(candidate,{clock:now,clearUndo:true});
+   return this.confirmed();
+  }
+  async editCard({targetDay,exercise,adding=false,index=null,confirmed=false,selectedDay=targetDay}){
+   if(confirmed!==true||!exercise||typeof exercise!=='object')throw Error('Confirmação de edição obrigatória');
+   return this.mutate(selectedDay,x=>{this.rules.fichaCard(x,targetDay,exercise,{adding,index});});
+  }
+  async fichaStructure({action,targetDay,index,exerciseId,sourceDay,sourceIndex,toIndex,confirmed=false,selectedDay=targetDay}){
+   if(confirmed!==true)throw Error('Confirmação obrigatória');
+   return this.mutate(selectedDay,x=>{
+    if(action==='replace')return this.rules.replaceCard(x,targetDay,index,exerciseId);
+    if(action==='swap')return this.rules.swapCards(x,targetDay,index,sourceDay,sourceIndex);
+    if(action==='delete')return this.rules.deleteCard(x,targetDay,index);
+    if(action==='move')return this.rules.moveCard(x,sourceDay,index,targetDay);
+    if(action==='reorder')return this.rules.reorderCards(x,targetDay,index,toIndex);
+    throw Error('Operação estrutural inválida');
+   });
+  }
+  async deleteCatalogExercise({signature,confirmed=false,selectedDay}){
+   if(confirmed!==true||typeof signature!=='string')throw Error('Confirmação de exclusão obrigatória');
+   return this.mutate(selectedDay,x=>this.rules.deleteCatalogExercise(x,signature));
+  }
+  async catalogAttribute({action,category,value,newValue,unit=null,preposition=null,replacements={},confirmed=false,selectedDay}){
+   if(confirmed!==true)throw Error('Confirmação obrigatória');
+   return this.mutate(selectedDay,x=>{
+    if(action==='add')return this.rules.addAttribute(x,category,value,unit,preposition);
+    if(action==='edit')return this.rules.editAttribute(x,category,value,newValue,unit);
+    if(action==='delete')return this.rules.deleteAttribute(x,category,value,replacements);
+    throw Error('Operação inválida');
+   });
+  }
+  async renameCatalogExercise({signature,newName,variation=null,confirmed=false,selectedDay}){
+   if(confirmed!==true)throw Error('Confirmação obrigatória');
+   return this.mutate(selectedDay,x=>this.rules.renameExercise(x,signature,newName,variation));
+  }
+  async futureAction(operation){
+   this.storage.guard();
+   const candidate=this.confirmed();
+   this.rules.futureAction(candidate,operation);
+   // Unlike a ficha save, legacy futureCommit does not prune or change
+   // weekly progress or selected day. Preserve the exact domain behavior.
+   const now=this.rules.now();
+   await this.storage.commitWorkout(candidate,{clock:this.rules.clockUnsafe()?null:now});
+   return this.confirmed();
+  }
+  async protectFutureDraft(desired){
+   this.storage.guard();
+   const candidate=this.confirmed();
+   if(this.rules.validateDraft(candidate,desired)!==true)throw Error('Rascunho inconsistente');
+   if(desired!==null&&!this.rules.currentFutureTarget(candidate,desired))throw Error('Ficha indisponível');
+   const raw=this.storage.snapshot().values[DATA];
+   // First protection on an old/empty base creates a durable generation.
+   if(raw==null||!JSON.parse(raw).auditDraftGeneration138){
+    if(desired===null)delete candidate.futureDraft;else candidate.futureDraft=structuredClone(desired);
+    await this.storage.commitWorkout(candidate);
+   }else await this.storage.commitDraft(desired);
+   return this.confirmed();
+  }
+  reminderDue({busy=false}={}){
+   return this.rules.backupReminderDue(this.storage.snapshot().values,this.rules.now(),busy||this.busy||this.blocked||!!this.pending());
+  }
+  async initializeBackupReminder(){
+   this.storage.guard();
+   const values=this.storage.snapshot().values;
+   if(Number(values.meuTreinoBackupFirstUse)>0)return this.reminderDue();
+   await this.storage.begin({meuTreinoBackupFirstUse:String(this.rules.now())},'backup-first-use');
+   return this.reminderDue();
+  }
+  async postponeBackupReminder(){
+   this.storage.guard();
+   await this.storage.begin({meuTreinoBackupSnooze:String(this.rules.now()+7*86400000)},'backup-snooze');
+  }
+  async requestBackupExport(requestDownload){
+   this.storage.guard();
+   // The callback must request the download and report synchronous failure.
+   // No claim is made that the browser actually saved the file.
+   if(typeof requestDownload!=='function')throw Error('Exportação indisponível');
+   const payload=this.backupPayload(),revision=this.revision;
+   const requested=requestDownload(JSON.stringify(payload,null,2));
+   if(requested!==true)return false;
+   if(this.revision!==revision)throw Error('Base alterada durante exportação');
+   await this.storage.begin({meuTreinoLastExport:payload.backupExportedAt,meuTreinoBackupSnooze:null},'backup-requested');
+   return true;
+  }
+  async storageAlert({estimate=null,busy=false}={}){
+   if(estimate===null){try{estimate=await navigator.storage.estimate();}catch(_){estimate={};}}
+   return this.rules.storageAlertPolicy(estimate,this.storage.snapshot().values,this.rules.now(),busy||this.busy||this.blocked||!!this.pending());
+  }
+  async postponeStorageAlert(estimate){
+   this.storage.guard();
+   const policy=await this.storageAlert({estimate});
+   if(!policy.known||policy.level==='normal')return false;
+   await this.storage.begin({meuTreinoStorageAlertAt:String(this.rules.now()+policy.snoozeDays*86400000)},'storage-snooze');
+   return true;
+  }
+  previewHistoryCleanup(){
+   this.storage.guard();
+   const x=this.confirmed();
+   if(x.buildMode||x.editRollback||Object.values(x.sessions||{}).some(s=>this.rules.isOpen(s?.status)||this.rules.protectedSession(s)))throw Error('Conclua o treino ou a edição antes da limpeza');
+   const {candidate,...preview}=this.rules.historyCleanupPlan(x,new Date(this.rules.now()));
+   return {...preview,revision:this.revision};
+  }
+  async cleanupHistory({expectedRevision,expectedCutoff,confirmed=false,estimate=null}){
+   if(confirmed!==true||expectedRevision!==this.revision)throw Error('Confirme a limpeza novamente');
+   const alert=await this.storageAlert({estimate});
+   if(!alert.known||alert.level==='normal')throw Error('Limpeza não indicada pela capacidade');
+   const preview=this.previewHistoryCleanup();
+   if(preview.revision!==expectedRevision||preview.cutoff!==expectedCutoff)throw Error('Prévia desatualizada');
+   if(!preview.count)return this.confirmed();
+   const x=this.confirmed(),plan=this.rules.historyCleanupPlan(x,new Date(this.rules.now()));
+   if(this.rules.clockUnsafe())throw Error('Relógio inconsistente');
+   // Explicit cleanup atomically updates both valid copies, without erasing
+   // independent corruption evidence or the legacy source during audit.
+   await this.storage.commitWorkout(plan.candidate,{clock:this.rules.now(),clearUndo:true,compactRecovery:true});
+   return this.confirmed();
+  }
+  async previewReset(){
+   this.storage.guard();
+   const x=this.confirmed();
+   if(x.buildMode||x.editRollback||Object.values(x.sessions||{}).some(s=>this.rules.isOpen(s?.status)||this.rules.protectedSession(s)))throw Error('Conclua o treino ou a edição antes de redefinir');
+   const preview=await root.MeuTreinoMigration.resetPreview({repository:this.storage.repository,storage:this.legacyStorage});
+   if(preview.revision!==this.revision)throw Error('Base alterada; reabra o aplicativo');
+   return preview;
+  }
+  async resetAll({expectedRevision,expectedLegacyFingerprint,confirmed=false,confirmationText=''}){
+   if(confirmed!==true||confirmationText!=='APAGAR TUDO')throw Error('Confirmação reforçada obrigatória');
+   const preview=await this.previewReset();
+   if(preview.revision!==expectedRevision||preview.legacyFingerprint!==expectedLegacyFingerprint)throw Error('Confirme a redefinição novamente');
+   this.storage.guard();
+   // Do not allow stale in-memory data to be written after a partial or
+   // successful reset. Reopening resolves any persisted deletion intent.
+   this.storage.busy=true;
+   try{
+    return await root.MeuTreinoMigration.reset({repository:this.storage.repository,storage:this.legacyStorage,expectedRevision,expectedLegacyFingerprint,confirmed,confirmationText});
+   }finally{
+    this.resetClosed=true;this.storage.blocked=true;this.storage.busy=false;this.storage.repository.close();
+   }
+  }
+  backupPayload(){
+   const snapshot=this.storage.snapshot(),x=this.confirmed();
+   const profile=JSON.parse(snapshot.values.smartWorkoutProfileV1??'null');
+   const settings=Object.fromEntries(['smartWorkoutNewExercisePickerSignatures','smartWorkoutUiState_v1','meuTreinoHistoryReviewAtV1'].map(k=>[k,snapshot.values[k]??null]));
+   settings.smartWorkoutNewExercisePickerSignatures=JSON.stringify(x.newExercisePickerSignatures||JSON.parse(settings.smartWorkoutNewExercisePickerSignatures||'[]'));
+   return this.rules.backupPayload(x,profile,settings,new Date(this.rules.now()));
+  }
+  previewBackup(raw){
+   const x=this.confirmed(),markers=x.newExercisePickerSignatures||JSON.parse(this.storage.snapshot().values.smartWorkoutNewExercisePickerSignatures||'[]');
+   return this.rules.backupImport(raw,markers);
+  }
+  async restoreBackup({raw,choices={},expectedRevision,confirmed=false}){
+   if(confirmed!==true||expectedRevision!==this.revision)throw Error('Confirme a substituição dos dados novamente');
+   this.storage.guard();
+   const local=this.confirmed();
+   if(local.buildMode||local.editRollback||Object.values(local.sessions||{}).some(s=>this.rules.isOpen(s?.status)||this.rules.protectedSession(s)))throw Error('Conclua o treino ou a edição antes de importar');
+   // Validate again at confirmation; no editable preview is trusted.
+   const preview=this.previewBackup(raw);
+   const {imported,metadata}=this.rules.backupRestore(preview,local,choices);
+   if(this.rules.validateMetadata({...this.storage.snapshot().values,...metadata,smartWorkoutData:JSON.stringify(imported),smartWorkoutFutureDraftV1:null})!==true)throw Error('Configuração inválida');
+   await this.storage.commitRestore(imported,metadata);
+   return this.confirmed();
+  }
+  async fichaMode({action,confirmed=false,confirmedLoss=false,selectedDay}){
+   if(confirmed!==true)throw Error('Confirmação da operação obrigatória');
+   this.storage.guard();
+   if(this.rules.clockUnsafe())throw Error('Relógio inconsistente');
+   const prior=this.confirmed(),now=this.rules.now();
+   let candidate=structuredClone(prior);
+   switch(action){
+    case 'begin-edit': this.rules.beginEdit(candidate,selectedDay??prior.selectedDay);break;
+    case 'finish-edit': this.rules.finishEdit(candidate,confirmedLoss===true);break;
+    case 'cancel-edit': candidate=this.rules.cancelEdit(candidate);break;
+    case 'finish-build': candidate=this.rules.finishBuild(candidate);this.rules.libraryCommit(prior,candidate);break;
+    case 'cancel-build': candidate=this.rules.cancelBuild(candidate);this.rules.libraryCommit(prior,candidate,true);break;
+    default: throw Error('Operação de ficha inválida');
+   }
+   this.rules.prepare(candidate,candidate.selectedDay);
+   await this.storage.commitWorkout(candidate,{clock:now,clearUndo:action!=='begin-edit'});
+   return this.confirmed();
+  }
+  async reopen({targetDay,kind,expectedFinishedAt,confirmed=false,selectedDay=targetDay}){
+   if(confirmed!==true||typeof expectedFinishedAt!=='string')throw Error('Confirmação de reabertura obrigatória');
+   return this.mutate(selectedDay,x=>this.rules.reopen(x,targetDay,kind,expectedFinishedAt));
+  }
+  async finish({targetDay,automatic=false,finishedAt=null,confirmedCancellation=false,selectedDay=targetDay}){
+   this.storage.guard();
+   const candidate=this.confirmed();
+   const session=candidate.sessions?.[targetDay];
+   if(!session||!this.rules.isOpen(session.status)||candidate.buildMode||candidate.editRollback)throw Error('Treino não está disponível para finalização');
+   if(this.rules.clockUnsafe())throw Error('Relógio inconsistente');
+   const cutoff=new Date(session.startedAt);cutoff.setHours(23,59,0,0);
+   if(!Number.isFinite(+cutoff))throw Error('Data de início inválida');
+   const now=this.rules.now();
+   if(now>=+cutoff){automatic=true;finishedAt=cutoff.toISOString();}
+   const marks=candidate.weeklyChecks?.[session.week]||{};
+   const hasMarks=(candidate.workouts[targetDay]||[]).some((e,i)=>(marks[targetDay+'_'+i]||[]).slice(0,Number(e.sets)||1).some(v=>v===true));
+   if(!hasMarks){
+    if(!automatic&&confirmedCancellation!==true)throw Error('Confirmação de cancelamento obrigatória');
+    this.rules.cancel(candidate,targetDay,{automatic});
+   }else this.rules.finish(candidate,targetDay,{automatic},finishedAt);
+   this.rules.prepare(candidate,selectedDay);
+   await this.storage.commitWorkout(candidate,{clock:now});
+   return this.confirmed();
+  }
+  async retry(){await this.storage.retry();return this.confirmed();}
+  async discard(){await this.storage.discard();return this.confirmed();}
+  close(){if(this.busy)throw Error('Gravação pendente');this.storage.repository.close();}
+ }
+ async function open({repository,legacyStorage,rules}){
+  const migrated=await root.MeuTreinoMigration.migrate({repository,storage:legacyStorage,validateWorkout:rules.classifyWorkout,validateMetadata:rules.validateMetadata});
+  const adapter=new root.MeuTreinoWorkoutStorage.WorkoutStorage({repository,snapshot:migrated.snapshot,validateWorkout:rules.validateWorkout,validateDraft:rules.validateDraft,newGeneration:rules.newGeneration});
+  const session=new Session(adapter,rules,legacyStorage);
+  session.confirmed(); // Fail closed if the committed data cannot be hydrated.
+  return {session,created:migrated.created,events:migrated.events};
+ }
+ root.MeuTreinoStorageSession=Object.freeze({open,emergencyEvidence:options=>root.MeuTreinoMigration.emergencyEvidence(options),resetPreview:options=>root.MeuTreinoMigration.resetPreview(options),reset:options=>root.MeuTreinoMigration.reset(options)});
+})(globalThis);
+/* Real application rule bindings. Loaded by the generated application.
+ * Call only after the classic application scripts have initialized.
+ * No DOM or storage writes are performed by the factory.
+ */
+(function(root){
+ 'use strict';
+ const DATA='smartWorkoutData',PROFILE='smartWorkoutProfileV1',DRAFT='smartWorkoutFutureDraftV1';
+ function create(){
+  return {
+   classifyWorkout(x){
+    if(!isValidWorkoutData(x))return 'invalid';
+    try{auditDeduplicate138(x);}catch(_){return 'conflict';}
+    try{const y=normalizeState(x);return isValidWorkoutData(y)&&!auditIntegrity138(y).length?'valid':'conflict';}catch(_){return 'invalid';}
+   },
+   validateMetadata(v){
+    try{
+     if(v[PROFILE]!=null)validateBackupProfile(JSON.parse(v[PROFILE]));
+     validateBackupSettings(Object.fromEntries(backupSettingKeys().map(k=>[k,v[k]??null])));
+     if(v[DRAFT]!=null){
+      const o=JSON.parse(v[DRAFT]);
+      if(!o||typeof o.generation!=='string'||!Object.hasOwn(o,'draft'))return false;
+      if(v[DATA]!=null){const x=normalizeState(JSON.parse(v[DATA]));if(o.generation===x.auditDraftGeneration138&&!auditDraftValid138(x,o.draft))return false;}
+     }
+     return true;
+    }catch(_){return false;}
+   },
+   validateWorkout:x=>isValidWorkoutData(x)&&!auditIntegrity138(x).length,
+   validateDraft:(x,d)=>auditDraftValid138(x,d),newGeneration:()=>newExerciseId('draft-base'),
+   fresh:()=>freshWorkoutState(),normalize:x=>normalizeState(x),isOpen:isWorkoutOpenStatus,
+   start:prepareStartedWorkout,mark:prepareSetMark,changeLoad:prepareLoadChange,finish:prepareFinishedWorkout,
+   cancel:prepareCancelledWorkout,reopen:prepareReopenedWorkout,
+   registerExercise:prepareCatalogRegistration,libraryAction:prepareLibraryAction,libraryCommit:prepareLibraryCommit,
+   beginEdit:prepareBeginEditing,finishEdit:prepareConcludeEditing,cancelEdit:prepareRestoreEditing,
+   finishBuild:prepareConcludeBuild,cancelBuild:prepareCancelBuild,fichaCard:prepareFichaCard,
+   replaceCard:prepareFichaReplace,swapCards:prepareFichaSwap,deleteCard:prepareFichaDelete,moveCard:prepareFichaMove,reorderCards:prepareFichaReorder,
+   deleteCatalogExercise:prepareCatalogDelete,addAttribute:prepareCatalogAttributeAdd,editAttribute:prepareCatalogAttributeEdit,
+   deleteAttribute:prepareCatalogAttributeDelete,renameExercise:prepareCatalogExerciseRename,
+   futureAction:prepareFutureAction,currentFutureTarget:(x,t)=>futureCurrent(x)?.meta.id===t.ficha&&futureTargetValid(x,t),
+   backupPayload:prepareBackupPayload,backupImport:prepareBackupImport,backupRestore:prepareBackupRestore,
+   backupReminderDue,storageAlertPolicy,historyCleanupPlan,
+   protectedSession:s=>actionDeadline(s)>Date.now(),prepare:prepareWorkoutForSave,clockUnsafe:clockUnsafe110,now:()=>Date.now()
+  };
+ }
+ root.MeuTreinoAppRules=Object.freeze({create});
+})(globalThis);
+
 (()=>{
  const root=document.documentElement, gate=document.getElementById('mtSessionGate'), msg=document.getElementById('mtSessionMessage'), retry=document.getElementById('mtSessionRetry');
  const name='meu-treino-exclusive-session-v1'; // All paths on this origin share the same localStorage keys.
@@ -13725,8 +14428,26 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
    started=true;
    // Never release on visibilitychange: an inactive/minimized workout still owns the session.
    // The browser releases the lock when this document is destroyed.
-   boot();
-   return new Promise(()=>{});
+   // While migration remains in audit, refuse to start the synchronous
+   // localStorage runtime over an existing IndexedDB base. The same Web
+   // Lock covers this check and the entire application session.
+   return (async()=>{
+    let repository;
+    try{
+     repository=await MeuTreinoIndexedDB.open();
+     const current=await repository.readRaw();
+     if(current!==null){
+      block('Existe uma base IndexedDB do Meu Treino neste navegador. A abertura no modo anterior foi bloqueada para proteger os dados.',false);
+      return new Promise(()=>{});
+     }
+    }catch(_){
+     block('Não foi possível verificar o armazenamento do Meu Treino. Recarregue a página para tentar novamente.',true);
+     retry.onclick=()=>location.reload();
+     return new Promise(()=>{});
+    }finally{repository?.close();}
+    boot();
+    return new Promise(()=>{});
+   })();
   }).catch(error=>{
    clearTimeout(timer);starting=false;
    block(controller?.signal.aborted&&error?.name==='AbortError'?occupied:'Não foi possível obter a proteção de armazenamento. Tente novamente.');
