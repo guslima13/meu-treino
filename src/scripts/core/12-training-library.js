@@ -2,10 +2,10 @@
 // MENU IMPORTAR / EXPORTAR
 // ========================================
 
-function libraryMissing(ex){
- const missing=[]; const master=state.exerciseCatalog||[];
- for(const k of ['muscle','equipment','execution','grip']){const v=comparisonKey(ex[k]);if(v&&v!=='-'&&!(state.catalogs[k]||[]).some(x=>comparisonKey(x)===v)&&!master.some(x=>comparisonKey(x[k])===v))missing.push(k);}
- if(!master.some(x=>exerciseVariationSignature(x)===exerciseVariationSignature(ex)||Array.isArray((state.editRollback||state.buildRollback)?.cardCatalogDrafts)&&x.id===ex.id)&&!missing.length)missing.push('exercise');
+function libraryMissing(ex,source=state){
+ const missing=[]; const master=source.exerciseCatalog||[];
+ for(const k of ['muscle','equipment','execution','grip']){const v=comparisonKey(ex[k]);if(v&&v!=='-'&&!(source.catalogs[k]||[]).some(x=>comparisonKey(x)===v)&&!master.some(x=>comparisonKey(x[k])===v))missing.push(k);}
+ if(!master.some(x=>exerciseVariationSignature(x)===exerciseVariationSignature(ex)||Array.isArray((source.editRollback||source.buildRollback)?.cardCatalogDrafts)&&x.id===ex.id)&&!missing.length)missing.push('exercise');
  return missing;
 }
 function libraryExerciseWarning(ex,i){const m=libraryMissing(ex);if(!m.length)return '';return `<div class="library-warning">${m.includes('exercise')?'Exercício excluído do catálogo':m.map(k=>esc(catalogLabels[k]||k)+(['execution','grip'].includes(k)?' excluída: ':' excluído: ')+esc(ex[k])).join(' · ')} <button class="btn" ${hasWorkoutInProgress()?'disabled':''} onclick="${m.includes('exercise')?'replaceExercise':'editExercise'}(${i})">${m.includes('exercise')?'Substituir exercício':'Substituir atributo'}</button></div>`;}
