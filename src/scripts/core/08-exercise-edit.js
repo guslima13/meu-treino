@@ -254,7 +254,7 @@ function updateCanonicalExerciseFromAdd(selectedVariant,updatedExercise){
  for(const d of days)(state.workouts[d]||[]).forEach((item,i)=>{if(sameExercise(item,old)){const previous=Number(item.sets)||1;for(const k of ['id','name','muscle','equipment','execution','grip'])if(!Array.isArray((state.editRollback||state.buildRollback)?.cardCatalogDrafts)||!eq(old[k],e[k]))item[k]=e[k];if(noteChanged)item.note=e.note;if(countChanged)item.sets=e.sets;const len=Number(item.sets)||1;item.loads=Array.from({length:len},(_,j)=>isAerobicExercise(item)!==isAerobicExercise(e)?item.loads?.[j]??'':loadChanged(j)||j>=previous?e.loads?.[j]??'':item.loads?.[j]??'');if(previous!==Number(item.sets))resizeRuleChecks(d,i,item.sets);}});return true;
 }
 
-function getCatalogValues(category,includeDash=false){
+function getCatalogValues(category,includeDash=false,source=state){
   const unique=new Map();
   const add=value=>{
     const item=String(value??'').trim();
@@ -262,9 +262,9 @@ function getCatalogValues(category,includeDash=false){
     const key=comparisonKey(item);
     if(!unique.has(key)) unique.set(key,item);
   };
-  (state.catalogs?.[category]||[]).forEach(add);
-  Object.values(state.workouts||{}).flat().forEach(ex=>{if(!libraryMissing(ex).includes(category))add(ex?.[category]);});
-  (state.exerciseCatalog||[]).forEach(ex=>add(ex?.[category]));
+  (source.catalogs?.[category]||[]).forEach(add);
+  Object.values(source.workouts||{}).flat().forEach(ex=>{if(!libraryMissing(ex,source).includes(category))add(ex?.[category]);});
+  (source.exerciseCatalog||[]).forEach(ex=>add(ex?.[category]));
   if(includeDash) add('-');
   return [...unique.values()].sort((a,b)=>a==='-'?-1:b==='-'?1:a.localeCompare(b,'pt-BR'));
 }
