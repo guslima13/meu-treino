@@ -1,0 +1,44 @@
+// Real workout UI routing in isolated audit mode; no startup cutover.
+const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
+const playwright=require('playwright'),engine=process.argv[2]||'chromium',root=path.resolve(__dirname,'..');
+const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+(req.url==='/'?'/index.html':new URL(req.url,'http://localhost').pathname));if(!file.startsWith(root+path.sep))return res.writeHead(403).end();try{res.writeHead(200,{'Content-Type':file.endsWith('.html')?'text/html; charset=utf-8':file.endsWith('.js')?'text/javascript':'application/octet-stream'});res.end(fs.readFileSync(file));}catch{res.writeHead(404).end();}});
+(async()=>{
+ let browser;
+ try{
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));browser=await playwright[engine].launch();
+ const ctx=await browser.newContext({serviceWorkers:'block',timezoneId:'UTC'});
+ try{
+ const p=await ctx.newPage();await p.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));await p.goto('http://127.0.0.1:'+server.address().port+'/');await p.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
+ const initial=await p.evaluate(async()=>{
+  day='Segunda';
+  if(!futureCommit(x=>{const e={id:'integration-a',name:'Supino integração',muscle:'Peitoral',equipment:'Barra',execution:'Bilateral',grip:'Pronada',note:'',sets:2,loads:['20','25']};x.exerciseCatalog=[e];x.workouts=Object.fromEntries(days.map(d=>[d,[]]));x.workouts.Segunda=[structuredClone(e)];x.selectedDay=day;delete x.emptyNewLibrary;x.futureAdjustments=[];}))throw Error('Ficha inicial');
+  const repository=await MeuTreinoIndexedDB.open({name:'workout-ui-audit'});
+  const {session}=await MeuTreinoStorageSession.open({repository,legacyStorage:localStorage,rules:MeuTreinoAppRules.create()});
+  window.testWorkoutSession=session;
+  MeuTreinoWorkoutUI.attachForAudit(session);
+  return localStorage.getItem('smartWorkoutData');
+ });
+ const settled=()=>p.waitForFunction(()=>!MeuTreinoWorkoutUI.busy);
+ const read=()=>p.evaluate(()=>({status:state.sessions.Segunda.status,marks:state.weeklyChecks[weekKey()]?.Segunda_0||[],history:state.completedWorkouts,legacy:localStorage.getItem('smartWorkoutData'),revision:testWorkoutSession.revision}));
+ await p.locator('#startWorkoutBtn').click();await settled();
+ assert.equal((await read()).status,'active');
+ await p.evaluate(()=>{window.originalPut=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(...args){const request=window.originalPut.apply(this,args);this.transaction.abort();return request;};document.querySelector('#exerciseList .set-done-btn').click();});
+ await settled();
+ await p.locator('#auditIndexedDBSaveFailure').waitFor({state:'visible'});
+ assert.equal((await read()).marks[0]===true,false);
+ await p.evaluate(()=>{IDBObjectStore.prototype.put=window.originalPut;});
+ await p.locator('#auditIndexedDBSaveFailure').getByRole('button',{name:'Tentar novamente'}).click();await settled();
+ assert.equal((await read()).marks[0],true);
+ await p.evaluate(()=>changeLoad(0,1,'35'));await settled();
+ await p.evaluate(()=>document.querySelector('#exerciseList .exercise-done-btn').click());await settled();
+ assert.deepEqual((await read()).marks.slice(0,2),[true,true]);
+ await p.locator('#finishWorkoutBtn').click();await settled();
+ const final=await read();assert.equal(final.status,'finished');assert.equal(final.history.length,1);assert.deepEqual(final.history[0].exercises[0].loads,['20','35']);
+ assert.equal(final.legacy,initial);
+ const persisted=await p.evaluate(async()=>{const s=await testWorkoutSession.storage.repository.read();return JSON.parse(s.values.smartWorkoutData);});
+ assert.equal(persisted.completedWorkouts.length,1);
+ assert.deepEqual(persisted.completedWorkouts[0].exercises[0].loads,['20','35']);
+ console.log(JSON.stringify({engine,realUI:true,start:true,mark:true,load:true,bulk:true,finish:true,retry:true,legacyUntouched:true}));
+ }finally{await ctx.close();}
+ }finally{await browser?.close();server.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});
