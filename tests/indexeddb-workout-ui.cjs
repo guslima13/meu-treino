@@ -239,5 +239,40 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+(req
   assert.equal((await attrs()).legacy,fixture.legacy);
   console.log(JSON.stringify({engine,realAttributeUI:true,masterEdit:true,attributeAdd:true,preposition:true,rename:true,dependencyDelete:true,undo:true,unitChange:true,historyPreserved:true,legacyUntouched:true}));
  }finally{await catalogCtx.close();}
+ const futureCtx=await browser.newContext({serviceWorkers:'block',timezoneId:'UTC'});
+ try{
+  const p=await futureCtx.newPage();await p.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));await p.goto('http://127.0.0.1:'+server.address().port+'/');await p.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
+  const fixture=await p.evaluate(async()=>{
+   day='Segunda';
+   if(!futureCommit(x=>{const e={id:'future-ui-a',name:'Supino futuro',muscle:'Peitoral',equipment:'Barra',execution:'Bilateral',grip:'Pronada',sets:2,loads:['20','25'],note:''};x.exerciseCatalog=[e];x.workouts=Object.fromEntries(days.map(d=>[d,[]]));x.workouts.Segunda=[structuredClone(e)];x.selectedDay=day;delete x.emptyNewLibrary;x.futureAdjustments=[];}))throw Error('Fixture');
+   const legacy=localStorage.getItem('smartWorkoutData'),draftLegacy=localStorage.getItem('smartWorkoutFutureDraftV1');
+   const repository=await MeuTreinoIndexedDB.open({name:'future-ui-audit'});const {session}=await MeuTreinoStorageSession.open({repository,legacyStorage:localStorage,rules:MeuTreinoAppRules.create()});window.testFutureSession=session;MeuTreinoWorkoutUI.attachForAudit(session);openFuturePage();futureGoDay('Segunda');
+   return {legacy,draftLegacy,ficha:state.trainingLibrary.current.id};
+  });
+  const settled=()=>p.waitForFunction(()=>!MeuTreinoWorkoutUI.busy);
+  const read=()=>p.evaluate(()=>({notes:state.futureAdjustments,draft:state.futureDraft||null,revision:testFutureSession.revision,legacy:localStorage.getItem('smartWorkoutData'),draftLegacy:localStorage.getItem('smartWorkoutFutureDraftV1'),badge:document.getElementById('futureMenuCount').textContent,editor:!document.getElementById('futureEditor').hidden}));
+  const open=async(exerciseId=null,id=null)=>p.evaluate(({exerciseId,id})=>{const n=id?state.futureAdjustments.find(t=>t.id===id):null;futureOpenEditor(n||futureTarget(exerciseId?state.exerciseCatalog.find(e=>e.id===exerciseId):null),n);},{exerciseId,id});
+  const type=async(texts)=>{await p.evaluate(texts=>{const el=document.getElementById('futureEditorText');for(const text of texts){el.value=text;el.dispatchEvent(new Event('input',{bubbles:true}));}},texts);await settled();};
+  const save=async()=>{await p.evaluate(()=>futureSaveEditor());await settled();};
+  await open('future-ui-a');await type(['A','Ajuste','Ajuste completo']);assert.equal((await read()).draft.text,'Ajuste completo');assert.equal((await read()).notes.length,0);
+  // The stored overlay is independently readable, and reopening the editor recovers the latest text.
+  const persisted=await p.evaluate(async()=>{const repo=await MeuTreinoIndexedDB.open({name:'future-ui-audit'});const {session}=await MeuTreinoStorageSession.open({repository:repo,legacyStorage:localStorage,rules:MeuTreinoAppRules.create()});const result=session.confirmed().futureDraft;session.close();return result;});
+  assert.equal(persisted.text,'Ajuste completo');
+  await p.evaluate(()=>{futureHideEditor();closeFuturePage();openFuturePage();});assert.equal(await p.locator('#futureEditorText').inputValue(),'Ajuste completo');
+  await p.evaluate(()=>{window.originalPut=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(...args){const request=window.originalPut.apply(this,args);this.transaction.abort();return request;};const el=document.getElementById('futureEditorText');el.value='Rascunho após falha';el.dispatchEvent(new Event('input',{bubbles:true}));});
+  await p.locator('#auditIndexedDBSaveFailure').waitFor({state:'visible'});assert.equal((await read()).draft.text,'Ajuste completo');assert.equal(await p.locator('#futureEditorText').inputValue(),'Rascunho após falha');
+  await p.evaluate(()=>{IDBObjectStore.prototype.put=window.originalPut;});await p.locator('#auditIndexedDBSaveFailure').getByRole('button',{name:'Tentar novamente'}).click();await settled();assert.equal((await read()).draft.text,'Rascunho após falha');
+  await save();const first=await read();assert.equal(first.notes.length,1);assert.equal(first.notes[0].text,'Rascunho após falha');assert.equal(first.draft,null);assert.equal(first.editor,false);
+  await open(null,first.notes[0].id);await type(['Edição confirmada']);await save();assert.equal((await read()).notes[0].text,'Edição confirmada');
+  await open(null,first.notes[0].id);await type(['Edição descartada']);await p.evaluate(()=>futureCloseEditor());await p.locator('#ruleConfirmation .primary').click();await settled();assert.equal((await read()).draft,null);assert.equal((await read()).notes[0].text,'Edição confirmada');
+  await p.evaluate(()=>futureGoDay('Segunda'));await open();await type(['Ajuste geral']);await save();
+  const toggle=async id=>{await p.evaluate(id=>{const n=state.futureAdjustments.find(t=>t.id===id);futureDay=futureDayFor(n)||'Segunda';futureExpanded.add(futureKey(n));renderFuturePage();const box=[...document.querySelectorAll('[data-note-check]')].find(e=>e.dataset.noteCheck===id);box.checked=!box.checked;box.dispatchEvent(new Event('change',{bubbles:true}));},id);await settled();};
+  await toggle(first.notes[0].id);assert.equal((await read()).notes.find(t=>t.id===first.notes[0].id).done,true);assert.equal((await read()).badge,'1');
+  await toggle(first.notes[0].id);assert.equal((await read()).notes.find(t=>t.id===first.notes[0].id).done,false);
+  await toggle(first.notes[0].id);await p.evaluate(()=>futureDeleteCompleted());await p.locator('#ruleConfirmation .primary').click();await settled();assert.deepEqual((await read()).notes.map(t=>t.text),['Ajuste geral']);
+  const remaining=(await read()).notes[0].id;await p.evaluate(id=>futureDeleteNote(id),remaining);await p.locator('#ruleConfirmation .primary').click();await settled();
+  const final=await read();assert.equal(final.notes.length,0);assert.equal(final.draft,null);assert.equal(final.legacy,fixture.legacy);assert.equal(final.draftLegacy,fixture.draftLegacy);
+  console.log(JSON.stringify({engine,realFutureUI:true,create:true,edit:true,discard:true,toggle:true,delete:true,deleteCompleted:true,draftRecovery:true,latestInput:true,retry:true,legacyUntouched:true}));
+ }finally{await futureCtx.close();}
  }finally{await browser?.close();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

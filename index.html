@@ -12847,7 +12847,8 @@ const futureIcons={note:'<path d="M12 20H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h12a2 2 
 function futureSvg(k,cls=''){return `<svg viewBox="0 0 24 24" class="${cls}" aria-hidden="true">${futureIcons[k]}</svg>`;}
 function futurePageNotes(x=state){const p=futureCurrent(x);return p?(x.futureAdjustments||[]).filter(t=>t.ficha===p.meta.id&&futureTargetValid(x,t)):[];}
 function futureRefreshMenu(){const badge=document.getElementById('futureMenuCount');if(!badge)return;const n=futurePageNotes().filter(t=>!t.done).length;badge.hidden=!n;badge.textContent=n>99?'99+':String(n);badge.setAttribute('aria-label',n+' ajustes pendentes');}
-function futureCommit(update,quiet=false){if(workoutStorageReadBlocked||tabConflict||unsaved110||storageRollbackPending){if(!quiet)showCatalogNotice('Salvamento indisponível','Resolva a pendência de armazenamento antes de alterar as anotações.');return false;}const candidate=structuredClone(state);candidate.futureAdjustments||=[];try{update(candidate);if(!persistWorkoutTransaction(candidate))return false;state=candidate;futureRefreshMenu();return true;}catch(e){console.warn(e);if(!quiet)showCatalogNotice('Falha no salvamento','Não foi possível salvar a anotação. Tente novamente. Nenhuma alteração foi confirmada.');return false;}}
+function futureCommit(update,quiet=false){if(globalThis.MeuTreinoWorkoutUI?.active)return false; // Do not bypass the IndexedDB session.
+if(workoutStorageReadBlocked||tabConflict||unsaved110||storageRollbackPending){if(!quiet)showCatalogNotice('Salvamento indisponível','Resolva a pendência de armazenamento antes de alterar as anotações.');return false;}const candidate=structuredClone(state);candidate.futureAdjustments||=[];try{update(candidate);if(!persistWorkoutTransaction(candidate))return false;state=candidate;futureRefreshMenu();return true;}catch(e){console.warn(e);if(!quiet)showCatalogNotice('Falha no salvamento','Não foi possível salvar a anotação. Tente novamente. Nenhuma alteração foi confirmada.');return false;}}
 // Shared future-note operations. Only the current ficha is editable.
 function prepareFutureAction(x,operation){
  const p=futureCurrent(x);if(!p||!operation)throw Error('Ficha indisponível');
@@ -12917,13 +12918,14 @@ window.addEventListener('resize',futureFitEditor);
 window.visualViewport?.addEventListener('resize',futureFitEditor);
 window.visualViewport?.addEventListener('scroll',futureFitEditor);
 function futureOpenEditor(t,n=null,recovered=null){if(!futureTargetValid(state,t)||t.ficha!==futureCurrent().meta.id)return;futureEditor={ficha:t.ficha,exerciseId:t.exerciseId,day:t.day,id:n?n.id:null,original:n?n.text:'',returnFocus:document.activeElement};const el=document.getElementById('futureEditorText');el.value=recovered===null?futureEditor.original:recovered;document.getElementById('futureEditorTitle').textContent=n?'Editar ajuste':'Adicionar ajuste';document.getElementById('futureEditorContext').textContent=futureContext(t).toUpperCase();document.getElementById('futureEditorSave').textContent=n?'Salvar':'Adicionar';document.getElementById('futureEditorError').textContent='';document.getElementById('futureEditor').hidden=false;futureEditorUpdate(false);futureFitEditor();el.focus({preventScroll:true});requestAnimationFrame(futureFitEditor);}
-function futureEditorUpdate(persist=true){if(!futureEditor)return;const text=document.getElementById('futureEditorText').value,changed=text.trim()!==futureEditor.original.trim();document.getElementById('futureEditorSave').disabled=!text.trim()||!changed;if(!persist)return;const editor=futureEditor;const desired=changed?{ficha:editor.ficha,exerciseId:editor.exerciseId,day:editor.day,id:editor.id,text}:null;const ok=auditDraftWrite138(desired);document.getElementById('futureEditorError').textContent=ok?'':'Não foi possível proteger o rascunho. Mantenha a janela aberta e tente salvar.';}
+function futureEditorUpdate(persist=true){if(!futureEditor)return;const text=document.getElementById('futureEditorText').value,changed=text.trim()!==futureEditor.original.trim();const save=document.getElementById('futureEditorSave');save.disabled=!text.trim()||!changed||!!globalThis.MeuTreinoWorkoutUI?.draftBusy;if(!persist)return;const editor=futureEditor;const desired=changed?{ficha:editor.ficha,exerciseId:editor.exerciseId,day:editor.day,id:editor.id,text}:null;const report=ok=>{if(futureEditor!==editor)return;document.getElementById('futureEditorError').textContent=ok?'':'Não foi possível proteger o rascunho. Mantenha a janela aberta e tente salvar.';futureEditorUpdate(false);};if(globalThis.MeuTreinoWorkoutUI?.protectDraft(desired,report)){save.disabled=true;return;}report(auditDraftWrite138(desired));}
 function futureHideEditor(){const previous=futureEditor?.returnFocus;futureEditor=null;const overlay=document.getElementById('futureEditor');document.getElementById('futureEditorText').blur();overlay.hidden=true;requestAnimationFrame(()=>{if(futureEditor||document.getElementById('futurePage').hidden)return;const target=previous?.isConnected&&previous.getClientRects().length?previous:document.querySelector('#futurePage [data-fday].active');target?.focus({preventScroll:true});});}
-function futureCloseEditor(){if(!futureEditor)return;const changed=document.getElementById('futureEditorText').value.trim()!==futureEditor.original.trim();const close=()=>{if(state.futureDraft&&!futureCommit(x=>prepareFutureAction(x,{action:'discard-draft',confirmed:true})))return;futureHideEditor();};if(changed)ruleConfirm('Descartar alterações','As alterações realizadas nesta anotação serão descartadas.',close);else close();}
-function futureSaveEditor(){const ed=futureEditor;if(!ed||!futureTargetValid(state,ed))return;const text=document.getElementById('futureEditorText').value.trim();if(!text||text===ed.original.trim())return;const ok=futureCommit(x=>prepareFutureAction(x,{action:'save',target:ed,text}));if(ok){futureExpanded.add(futureKey(ed));futureHideEditor();if(!ed.id&&futureFilter==='done')futureFilter='pending';renderFuturePage();}}
-function futureDeleteNote(id){ruleConfirm('Excluir ajuste','A anotação selecionada será excluída definitivamente.',()=>{if(futureCommit(x=>prepareFutureAction(x,{action:'delete',id,confirmed:true})))renderFuturePage();});}
-function futureDeleteCompleted(){const ficha=futureCurrent().meta.id;ruleConfirm('Excluir ajustes realizados','Todos os ajustes realizados da ficha atual serão excluídos definitivamente. Os ajustes pendentes serão preservados.',()=>{if(futureCommit(x=>prepareFutureAction(x,{action:'delete-completed',ficha,confirmed:true})))renderFuturePage();});}
-(function initFuture(){const page=document.getElementById('futurePage');document.getElementById('futureEditor').addEventListener('keydown',e=>{if(e.key!=='Tab'||!futureEditor)return;const list=[...e.currentTarget.querySelectorAll('textarea,button:not([disabled])')].filter(el=>el.getClientRects().length);const i=list.indexOf(document.activeElement);if(list.length&&(i<0||e.shiftKey&&i===0||!e.shiftKey&&i===list.length-1)){e.preventDefault();list[e.shiftKey?list.length-1:0].focus({preventScroll:true});}});document.getElementById('futureEditorText').addEventListener('input',()=>futureEditorUpdate());page.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;if(b.dataset.fday)futureGoDay(b.dataset.fday);else if(b.dataset.filter)futureSetFilter(b.dataset.filter);else if(b.dataset.add!==undefined){const g=futureGroups()[Number(b.dataset.add)];if(g)futureOpenEditor(g.t);}else if(b.dataset.noteEdit){const n=futurePageNotes().find(t=>t.id===b.dataset.noteEdit);if(n)futureOpenEditor(n,n);}else if(b.dataset.noteDelete)futureDeleteNote(b.dataset.noteDelete);});page.addEventListener('change',ev=>{const id=ev.target.dataset.noteCheck;if(!id)return;const checked=ev.target.checked;if(!futureCommit(x=>prepareFutureAction(x,{action:'toggle',id,done:checked})))ev.target.checked=!checked;else renderFuturePage();});let start=null;page.addEventListener('touchstart',ev=>{if(ev.touches.length===1&&!ev.target.closest('button,input,textarea'))start=[ev.touches[0].clientX,ev.touches[0].clientY];else start=null;},{passive:true});page.addEventListener('touchend',ev=>{if(!start)return;const t=ev.changedTouches[0],dx=t.clientX-start[0],dy=t.clientY-start[1];start=null;if(Math.abs(dx)>65&&Math.abs(dx)>Math.abs(dy)*1.4){const i=days.indexOf(futureDay)+(dx<0?1:-1);if(days[i])futureGoDay(days[i]);}},{passive:true});futureRefreshMenu();})();
+function futureApply(operation,onCommit){if(globalThis.MeuTreinoWorkoutUI?.route('futureAction',operation,onCommit))return; if(futureCommit(x=>prepareFutureAction(x,operation)))onCommit();}
+function futureCloseEditor(){if(!futureEditor||globalThis.MeuTreinoWorkoutUI?.busy)return;const changed=document.getElementById('futureEditorText').value.trim()!==futureEditor.original.trim();const close=()=>{if(state.futureDraft){futureApply({action:'discard-draft',confirmed:true},futureHideEditor);return;}futureHideEditor();};if(changed)ruleConfirm('Descartar alterações','As alterações realizadas nesta anotação serão descartadas.',close);else close();}
+function futureSaveEditor(){const ed=futureEditor;if(!ed||globalThis.MeuTreinoWorkoutUI?.busy||!futureTargetValid(state,ed))return;const text=document.getElementById('futureEditorText').value.trim();if(!text||text===ed.original.trim())return;const target={ficha:ed.ficha,exerciseId:ed.exerciseId,day:ed.day,id:ed.id};futureApply({action:'save',target,text},()=>{futureExpanded.add(futureKey(ed));futureHideEditor();if(!ed.id&&futureFilter==='done')futureFilter='pending';renderFuturePage();});}
+function futureDeleteNote(id){ruleConfirm('Excluir ajuste','A anotação selecionada será excluída definitivamente.',()=>{futureApply({action:'delete',id,confirmed:true},renderFuturePage);});}
+function futureDeleteCompleted(){const ficha=futureCurrent().meta.id;ruleConfirm('Excluir ajustes realizados','Todos os ajustes realizados da ficha atual serão excluídos definitivamente. Os ajustes pendentes serão preservados.',()=>{futureApply({action:'delete-completed',ficha,confirmed:true},renderFuturePage);});}
+(function initFuture(){const page=document.getElementById('futurePage');document.getElementById('futureEditor').addEventListener('keydown',e=>{if(e.key!=='Tab'||!futureEditor)return;const list=[...e.currentTarget.querySelectorAll('textarea,button:not([disabled])')].filter(el=>el.getClientRects().length);const i=list.indexOf(document.activeElement);if(list.length&&(i<0||e.shiftKey&&i===0||!e.shiftKey&&i===list.length-1)){e.preventDefault();list[e.shiftKey?list.length-1:0].focus({preventScroll:true});}});document.getElementById('futureEditorText').addEventListener('input',()=>futureEditorUpdate());page.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;if(b.dataset.fday)futureGoDay(b.dataset.fday);else if(b.dataset.filter)futureSetFilter(b.dataset.filter);else if(b.dataset.add!==undefined){const g=futureGroups()[Number(b.dataset.add)];if(g)futureOpenEditor(g.t);}else if(b.dataset.noteEdit){const n=futurePageNotes().find(t=>t.id===b.dataset.noteEdit);if(n)futureOpenEditor(n,n);}else if(b.dataset.noteDelete)futureDeleteNote(b.dataset.noteDelete);});page.addEventListener('change',ev=>{const id=ev.target.dataset.noteCheck;if(!id)return;const checked=ev.target.checked;ev.target.checked=!checked;futureApply({action:'toggle',id,done:checked},renderFuturePage);});let start=null;page.addEventListener('touchstart',ev=>{if(ev.touches.length===1&&!ev.target.closest('button,input,textarea'))start=[ev.touches[0].clientX,ev.touches[0].clientY];else start=null;},{passive:true});page.addEventListener('touchend',ev=>{if(!start)return;const t=ev.changedTouches[0],dx=t.clientX-start[0],dy=t.clientY-start[1];start=null;if(Math.abs(dx)>65&&Math.abs(dx)>Math.abs(dy)*1.4){const i=days.indexOf(futureDay)+(dx<0?1:-1);if(days[i])futureGoDay(days[i]);}},{passive:true});futureRefreshMenu();})();
 </script>
 
 <style id="approved-review-style">
@@ -14470,8 +14472,8 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
  */
 (function(root){
  'use strict';
- let connected=null,inFlight=null,afterCommit=null;
- const allowed=new Set(['start','mark','markExercise','changeLoad','finish','reopen','libraryAction','renameFicha','fichaMode','editCard','fichaStructure','undoAction','registerExercise','renameCatalogExercise','deleteCatalogExercise','clearCatalogMarker','catalogAttribute','editCatalogExercise']);
+ let connected=null,inFlight=null,afterCommit=null,draftActive=false,draftQueued=null,draftCallback=null;
+ const allowed=new Set(['start','mark','markExercise','changeLoad','finish','reopen','libraryAction','renameFicha','fichaMode','editCard','fichaStructure','undoAction','registerExercise','renameCatalogExercise','deleteCatalogExercise','clearCatalogMarker','catalogAttribute','editCatalogExercise','futureAction']);
  function publish(session){
   const next=session.confirmed();
   const reopened=Object.entries(next.sessions||{}).some(([d,s])=>s?.status==='active'&&s.actionRecovery&&state.sessions?.[d]?.status==='finished');
@@ -14506,15 +14508,36 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
  }
  function settle(session,operation,discard=false){
   if(inFlight)return;
+  let success=false;
   const task=(async()=>{
    try{await operation();}
    catch(_){failed(session);return;}
+   success=true;
    const done=afterCommit;afterCommit=null;
-   if(!discard)hideUndo();
+   if(!discard&&!draftActive)hideUndo();
    publish(session);
    if(!discard&&done)done();
   })();
-  inFlight=task;task.finally(()=>{if(inFlight===task)inFlight=null;});
+  inFlight=task;task.finally(()=>{
+   if(inFlight===task)inFlight=null;
+   if(draftActive&&!session.pending()){
+    draftActive=false;
+    if(discard||!success||session.blocked){draftQueued=null;const notify=draftCallback;draftCallback=null;notify?.(false);}
+    else if(!draftQueued){const notify=draftCallback;draftCallback=null;notify?.(true);}
+   }
+   drainDraft();
+  });
+ }
+ function drainDraft(){
+  if(!connected||inFlight||draftActive||connected.busy||connected.pending()||!draftQueued)return;
+  if(connected.blocked){draftQueued=null;const notify=draftCallback;draftCallback=null;notify?.(false);return;}
+  const {desired}=draftQueued;draftQueued=null;draftActive=true;afterCommit=null;
+  settle(connected,()=>connected.protectFutureDraft(desired));
+ }
+ function protectDraft(desired,onResult){
+  if(!connected)return false;
+  draftCallback=onResult;draftQueued={desired:structuredClone(desired)};
+  drainDraft();return true;
  }
  function attachForAudit(session){
   if(connected||!session||session.busy||session.blocked||session.pending())throw Error('Sessão indisponível');
@@ -14526,7 +14549,7 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
   if(!inFlight&&!connected.busy&&!connected.blocked&&!connected.pending()){const before=undoMessage?undoSnapshot(connected.confirmed()):null;afterCommit=()=>{if(onCommit)onCommit();if(before)showSavedUndo({before,after:undoSnapshot(connected.confirmed()),message:undoMessage,revision:connected.revision});};settle(connected,()=>connected[method](args));}
   return true;
  }
- root.MeuTreinoWorkoutUI=Object.freeze({attachForAudit,route,get active(){return !!connected;},get busy(){return !!inFlight;}});
+ root.MeuTreinoWorkoutUI=Object.freeze({attachForAudit,route,protectDraft,get active(){return !!connected;},get busy(){return !!inFlight||!!draftQueued;},get draftBusy(){return draftActive||!!draftQueued;}});
 })(globalThis);
 
 (()=>{

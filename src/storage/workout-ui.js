@@ -3,8 +3,8 @@
  */
 (function(root){
  'use strict';
- let connected=null,inFlight=null,afterCommit=null;
- const allowed=new Set(['start','mark','markExercise','changeLoad','finish','reopen','libraryAction','renameFicha','fichaMode','editCard','fichaStructure','undoAction','registerExercise','renameCatalogExercise','deleteCatalogExercise','clearCatalogMarker','catalogAttribute','editCatalogExercise']);
+ let connected=null,inFlight=null,afterCommit=null,draftActive=false,draftQueued=null,draftCallback=null;
+ const allowed=new Set(['start','mark','markExercise','changeLoad','finish','reopen','libraryAction','renameFicha','fichaMode','editCard','fichaStructure','undoAction','registerExercise','renameCatalogExercise','deleteCatalogExercise','clearCatalogMarker','catalogAttribute','editCatalogExercise','futureAction']);
  function publish(session){
   const next=session.confirmed();
   const reopened=Object.entries(next.sessions||{}).some(([d,s])=>s?.status==='active'&&s.actionRecovery&&state.sessions?.[d]?.status==='finished');
@@ -39,15 +39,36 @@
  }
  function settle(session,operation,discard=false){
   if(inFlight)return;
+  let success=false;
   const task=(async()=>{
    try{await operation();}
    catch(_){failed(session);return;}
+   success=true;
    const done=afterCommit;afterCommit=null;
-   if(!discard)hideUndo();
+   if(!discard&&!draftActive)hideUndo();
    publish(session);
    if(!discard&&done)done();
   })();
-  inFlight=task;task.finally(()=>{if(inFlight===task)inFlight=null;});
+  inFlight=task;task.finally(()=>{
+   if(inFlight===task)inFlight=null;
+   if(draftActive&&!session.pending()){
+    draftActive=false;
+    if(discard||!success||session.blocked){draftQueued=null;const notify=draftCallback;draftCallback=null;notify?.(false);}
+    else if(!draftQueued){const notify=draftCallback;draftCallback=null;notify?.(true);}
+   }
+   drainDraft();
+  });
+ }
+ function drainDraft(){
+  if(!connected||inFlight||draftActive||connected.busy||connected.pending()||!draftQueued)return;
+  if(connected.blocked){draftQueued=null;const notify=draftCallback;draftCallback=null;notify?.(false);return;}
+  const {desired}=draftQueued;draftQueued=null;draftActive=true;afterCommit=null;
+  settle(connected,()=>connected.protectFutureDraft(desired));
+ }
+ function protectDraft(desired,onResult){
+  if(!connected)return false;
+  draftCallback=onResult;draftQueued={desired:structuredClone(desired)};
+  drainDraft();return true;
  }
  function attachForAudit(session){
   if(connected||!session||session.busy||session.blocked||session.pending())throw Error('Sessão indisponível');
@@ -59,5 +80,5 @@
   if(!inFlight&&!connected.busy&&!connected.blocked&&!connected.pending()){const before=undoMessage?undoSnapshot(connected.confirmed()):null;afterCommit=()=>{if(onCommit)onCommit();if(before)showSavedUndo({before,after:undoSnapshot(connected.confirmed()),message:undoMessage,revision:connected.revision});};settle(connected,()=>connected[method](args));}
   return true;
  }
- root.MeuTreinoWorkoutUI=Object.freeze({attachForAudit,route,get active(){return !!connected;},get busy(){return !!inFlight;}});
+ root.MeuTreinoWorkoutUI=Object.freeze({attachForAudit,route,protectDraft,get active(){return !!connected;},get busy(){return !!inFlight||!!draftQueued;},get draftBusy(){return draftActive||!!draftQueued;}});
 })(globalThis);
