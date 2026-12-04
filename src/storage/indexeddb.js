@@ -40,11 +40,13 @@
  class Repository{
   constructor(db){this.db=db;}
   close(){this.db.close();}
-  read(){
+  read(){return this.readRaw().then(x=>x===null?null:validateEnvelope(x));}
+  // Read-only rescue access even if envelope metadata cannot be validated.
+  readRaw(){
    return new Promise((resolve,reject)=>{
     const tx=this.db.transaction(STORE,'readonly'),req=tx.objectStore(STORE).get(SLOT);
     tx.onabort=()=>reject(tx.error||Error('Leitura abortada'));
-    tx.oncomplete=()=>{try{resolve(req.result===undefined?null:validateEnvelope(req.result));}catch(e){reject(e);}};
+    tx.oncomplete=()=>{try{resolve(req.result===undefined?null:req.result);}catch(e){reject(e);}};
    });
   }
   // source is a validated snapshot gathered under the app lock. Keep the
