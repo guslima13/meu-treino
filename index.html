@@ -6222,19 +6222,19 @@ return session;
 
 }
 
-function getNextOpenWorkoutMidnight(fromDate=new Date()){
+function getNextOpenWorkoutMidnight(fromDate=new Date(),source=state){
   // Procura a próxima data de treino ainda em aberto (segunda a sábado).
   const weekdayNames={1:'Segunda',2:'Terça',3:'Quarta',4:'Quinta',5:'Sexta',6:'Sábado'};
   for(let offset=1;offset<=21;offset++){
     const candidate=new Date(fromDate.getFullYear(),fromDate.getMonth(),fromDate.getDate()+offset,0,0,0,0);
     const workoutDay=weekdayNames[candidate.getDay()];
     if(!workoutDay) continue;
-    if(!(state.workouts[workoutDay]||[]).length) continue;
+    if(!(source.workouts[workoutDay]||[]).length) continue;
     const candidateWeekStart=new Date(candidate.getFullYear(),candidate.getMonth(),candidate.getDate());
     candidateWeekStart.setDate(candidateWeekStart.getDate()-candidateWeekStart.getDay());
     const candidateWeekKey=candidateWeekStart.getFullYear()+'-'+String(candidateWeekStart.getMonth()+1).padStart(2,'0')+'-'+String(candidateWeekStart.getDate()).padStart(2,'0');
-    const status=candidateWeekKey===weekKey()?getWorkoutStatusForDay(workoutDay):'idle';
-    if(status==='idle' && !isDayWorkoutCompleted(workoutDay)) return candidate.getTime();
+    const status=candidateWeekKey===weekKey()?getWorkoutStatusForDay(workoutDay,source):'idle';
+    if(status==='idle' && !isDayWorkoutCompleted(workoutDay,source)) return candidate.getTime();
   }
   // Fallback seguro: próxima meia-noite, caso não haja treino aberto na janela.
   return new Date(fromDate.getFullYear(),fromDate.getMonth(),fromDate.getDate()+1,0,0,0,0).getTime();
@@ -6285,7 +6285,19 @@ if(state.buildMode||editingWorkout)return;
     return;
   }
 
-  const weeklyProgress=weekData();
+  prepareStartedWorkout(state,day);
+  save();
+  render();
+}
+
+// Shared domain mutation: start without publishing a state or writing storage.
+function prepareStartedWorkout(state,day){
+  if(!days.includes(day)||state.buildMode||state.editRollback||days.some(d=>actionDeadline(state.sessions?.[d])>Date.now()))throw Error('Treino indisponível');
+  const cutoff=new Date();cutoff.setHours(23,59,0,0);
+  if(Date.now()>=+cutoff||clockUnsafe110()||!(state.workouts[day]||[]).length||duplicateLinks(state.workouts).length||(state.workouts[day]||[]).some(e=>libraryMissing(e,state).length))throw Error('Treino indisponível');
+  if(getWorkoutStatusForDay(day,state)!=='idle'||days.some(d=>d!==day&&isWorkoutOpenStatus(getWorkoutStatusForDay(d,state))))throw Error('Já existe treino em andamento ou concluído');
+  const session=state.sessions[day];
+  const weeklyProgress=(state.weeklyChecks||={})[weekKey()]||={};
   const dayProgressSnapshot={};
   Object.keys(weeklyProgress).filter(key=>key.startsWith(day+'_')).forEach(key=>{
     dayProgressSnapshot[key]=structuredClone(weeklyProgress[key]);
@@ -6306,9 +6318,8 @@ if(state.buildMode||editingWorkout)return;
   const todayName={1:'Segunda',2:'Terça',3:'Quarta',4:'Quinta',5:'Sexta',6:'Sábado'}[new Date().getDay()];
   // Iniciar o treino de hoje mantém o aviso durante toda a sessão.
   // Iniciar outro dia adia o próximo aviso até a meia-noite do próximo treino em aberto.
-  if(day!==todayName) state.todayNoticeResumeAt=getNextOpenWorkoutMidnight(new Date());
-  save();
-  render();
+  if(day!==todayName) state.todayNoticeResumeAt=getNextOpenWorkoutMidnight(new Date(),state);
+  return state;
 }
 
 const ACTION_DIALOG_MAX_MS=60000;
@@ -6437,13 +6448,13 @@ function isDayWorkoutCompleted(targetDay, source=state){
   });
 }
 
-function getWorkoutStatusForDay(targetDay){
-state.sessions=state.sessions||{};
+function getWorkoutStatusForDay(targetDay,source=state){
+source.sessions=source.sessions||{};
 const currentWeek=weekKey();
-let session=state.sessions[targetDay];
+let session=source.sessions[targetDay];
 if(!session || (session.week!==currentWeek && !isWorkoutOpenStatus(session.status))){
 session={status:'idle',startedAt:null,finishedAt:null,resetExpiresAt:null,restartCount:0,week:currentWeek,cancelOpportunityConsumed:false,cancelAvailableUntil:null,preStartSnapshot:null};
-state.sessions[targetDay]=session;
+source.sessions[targetDay]=session;
 }
 return session.status;
 }
@@ -7076,6 +7087,26 @@ function allowWorkoutMarks122(){
  }
  return true;
 }
+// Shared set mutation, retaining the session's original week and performed load.
+function prepareSetMark(source,targetDay,i,j,v){
+ const e=source.workouts[targetDay]?.[i],session=source.sessions?.[targetDay];
+ if(!e||!Number.isInteger(i)||!Number.isInteger(j)||j<0||j>=Number(e.sets||1)||typeof v!=='boolean'||!isWorkoutOpenStatus(session?.status)||source.buildMode||source.editRollback)throw Error('Série indisponível');
+ const cutoff=new Date(session.startedAt);cutoff.setHours(23,59,0,0);
+ if(!Number.isFinite(+cutoff)||Date.now()>=+cutoff||clockUnsafe110()||(v&&!validLoad110(e,j,source)))throw Error('Série indisponível');
+ const weeks=source.weeklyChecks||={},current=weekKey(),data=weeks[current]||={};
+ const target=session.week!==current?(weeks[session.week]||={}):data;
+ const key=targetDay+'_'+i;if(!Array.isArray(target[key]))target[key]=[];
+ const a=target[key],wasDone=a[j]===true;a[j]=v;
+ if(wasDone!==v){session.performedLoads||={};const values=session.performedLoads[e.id]||={};if(v)values[j]=String(e.loads?.[j]??'');else delete values[j];}
+ return wasDone;
+}
+function prepareLoadChange(source,targetDay,i,j,v){
+ const e=source.workouts[targetDay]?.[i];
+ if(!e||!Number.isInteger(i)||!Number.isInteger(j)||j<0||j>=Number(e.sets||1)||typeof v!=='string')throw Error('Carga indisponível');
+ if((e.loads||[])[j]===v)return false;
+ e.loads||=[];e.loads[j]=v;return true;
+}
+
 function toggleSet(i,j,v){
 if(clockUnsafe110()||tabConflict||workoutStorageReadBlocked||unsaved110)return;
 if(!allowWorkoutMarks122())return;
@@ -7089,8 +7120,7 @@ const a=checksFor(day,i);
 const wasDone=a[j]===true;
 const motionProgress=motionProgressCapture128();
 const motionBefore=motionCapture128();
-a[j]=v;
-if(wasDone!==v)rememberPerformedLoad(state.workouts[day][i],j,v);
+prepareSetMark(state,day,i,j,v);
 // A marcação é provisória; a carga só entra no histórico ao finalizar o treino.
 
 save();
@@ -7250,11 +7280,7 @@ function adjustLoadStep(i,j,direction,button){
 
 function changeLoad(i,j,v){
 
-const e=state.workouts[day][i];
-if((e.loads||[])[j]===v) return;
-e.loads=e.loads||[];
-
-e.loads[j]=v;
+if(!prepareLoadChange(state,day,i,j,v))return;
 
 save();
 
@@ -9109,10 +9135,10 @@ function addCatalogValue(category){
 // MENU IMPORTAR / EXPORTAR
 // ========================================
 
-function libraryMissing(ex){
- const missing=[]; const master=state.exerciseCatalog||[];
- for(const k of ['muscle','equipment','execution','grip']){const v=comparisonKey(ex[k]);if(v&&v!=='-'&&!(state.catalogs[k]||[]).some(x=>comparisonKey(x)===v)&&!master.some(x=>comparisonKey(x[k])===v))missing.push(k);}
- if(!master.some(x=>exerciseVariationSignature(x)===exerciseVariationSignature(ex)||Array.isArray((state.editRollback||state.buildRollback)?.cardCatalogDrafts)&&x.id===ex.id)&&!missing.length)missing.push('exercise');
+function libraryMissing(ex,source=state){
+ const missing=[]; const master=source.exerciseCatalog||[];
+ for(const k of ['muscle','equipment','execution','grip']){const v=comparisonKey(ex[k]);if(v&&v!=='-'&&!(source.catalogs[k]||[]).some(x=>comparisonKey(x)===v)&&!master.some(x=>comparisonKey(x[k])===v))missing.push(k);}
+ if(!master.some(x=>exerciseVariationSignature(x)===exerciseVariationSignature(ex)||Array.isArray((source.editRollback||source.buildRollback)?.cardCatalogDrafts)&&x.id===ex.id)&&!missing.length)missing.push('exercise');
  return missing;
 }
 function libraryExerciseWarning(ex,i){const m=libraryMissing(ex);if(!m.length)return '';return `<div class="library-warning">${m.includes('exercise')?'Exercício excluído do catálogo':m.map(k=>esc(catalogLabels[k]||k)+(['execution','grip'].includes(k)?' excluída: ':' excluído: ')+esc(ex[k])).join(' · ')} <button class="btn" ${hasWorkoutInProgress()?'disabled':''} onclick="${m.includes('exercise')?'replaceExercise':'editExercise'}(${i})">${m.includes('exercise')?'Substituir exercício':'Substituir atributo'}</button></div>`;}
