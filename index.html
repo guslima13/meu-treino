@@ -7625,19 +7625,29 @@ function preserveExerciseDropdownValues(exercise,source=state){
   });
 }
 
-function upsertExerciseCatalog(exercise,oldExercise=null){
- const copy=structuredClone(exercise);copy.id=oldExercise?.id||copy.id||identityForNew(copy,state);
- const index=state.exerciseCatalog.findIndex(e=>e.id===copy.id||oldExercise&&exerciseVariationSignature(e)===exerciseVariationSignature(oldExercise));
- if(index>=0){markExerciseEditedIfChanged(state,oldExercise||state.exerciseCatalog[index],copy);state.exerciseCatalog[index]=copy;}else state.exerciseCatalog.push(copy);exercise.id=copy.id;preserveExerciseDropdownValues(copy);return true;
+function upsertExerciseCatalog(exercise,oldExercise=null,source=state){
+ const copy=structuredClone(exercise);copy.id=oldExercise?.id||copy.id||identityForNew(copy,source);
+ const index=source.exerciseCatalog.findIndex(e=>e.id===copy.id||oldExercise&&exerciseVariationSignature(e)===exerciseVariationSignature(oldExercise));
+ if(index>=0){markExerciseEditedIfChanged(source,oldExercise||source.exerciseCatalog[index],copy);source.exerciseCatalog[index]=copy;}else source.exerciseCatalog.push(copy);exercise.id=copy.id;preserveExerciseDropdownValues(copy,source);return true;
 }
 
-function updateCanonicalExerciseFromAdd(selectedVariant,updatedExercise){
- if(!selectedVariant||!updatedExercise)return false;const old=state.exerciseCatalog.find(e=>e.id===selectedVariant.id)||selectedVariant;const e={...updatedExercise,id:old.id||identityForNew(old,state)};
- const conflict=duplicateVariation(e,old);if(conflict){variationCollision(conflict);return false;}
+function prepareCatalogExerciseEdit(x,id,input){
+ const old=x.exerciseCatalog.find(e=>e.id===id);
+ if(!old||!input||input.id!==id||!String(input.name||'').trim()||!Number.isInteger(input.sets)||input.sets<1||input.sets>Math.max(5,Number(old.sets)||1)||!Array.isArray(input.loads)||input.loads.length>input.sets||input.loads.some(v=>String(v).trim()&&!validUnitValue123(v,exerciseUnit123(input,x))))throw Error('Exercício inválido');
+ const e={...structuredClone(input),id:old.id};
+ const linked=Object.values(x.workouts).flat().some(v=>sameExercise(v,old));
+ if(linked&&catalogProtected(x)&&(e.name!==old.name||e.sets!==Number(old.sets)||e.note!==(old.note||'')||exerciseVariationSignature(e)!==exerciseVariationSignature(old)))throw Error('Treino protegido');
+ const candidates=[...(x.exerciseCatalog||[]),...Object.values(x.workouts).flat(),...cardDrafts120(x)];
+ const conflict=registrationConflictIn(candidates,e,old);if(conflict||muscleCorrectionNameConflict(e,old,candidates))throw Error('Variação incompatível: '+(conflict||'muscle'));
  const countChanged=Number(old.sets)!==Number(e.sets),noteChanged=String(old.note||'')!==String(e.note||'');
- const loadChanged=j=>isAerobicExercise(old)!==isAerobicExercise(e)||String(old.loads?.[j]??'')!==String(e.loads?.[j]??'');
- upsertExerciseCatalog(e,old);updatedExercise.id=e.id;
- for(const d of days)(state.workouts[d]||[]).forEach((item,i)=>{if(sameExercise(item,old)){const previous=Number(item.sets)||1;for(const k of ['id','name','muscle','equipment','execution','grip'])if(!Array.isArray((state.editRollback||state.buildRollback)?.cardCatalogDrafts)||!eq(old[k],e[k]))item[k]=e[k];if(noteChanged)item.note=e.note;if(countChanged)item.sets=e.sets;const len=Number(item.sets)||1;item.loads=Array.from({length:len},(_,j)=>isAerobicExercise(item)!==isAerobicExercise(e)?item.loads?.[j]??'':loadChanged(j)||j>=previous?e.loads?.[j]??'':item.loads?.[j]??'');if(previous!==Number(item.sets))resizeRuleChecks(d,i,item.sets);}});return true;
+ const loadChanged=j=>isAerobicExercise(old,x)!==isAerobicExercise(e,x)||String(old.loads?.[j]??'')!==String(e.loads?.[j]??'');
+ preserveExerciseDropdownValues(old,x);upsertExerciseCatalog(e,old,x);
+ for(const d of days)(x.workouts[d]||[]).forEach((item,i)=>{if(sameExercise(item,old)){const previous=Number(item.sets)||1;for(const k of ['id','name','muscle','equipment','execution','grip'])if(!Array.isArray((x.editRollback||x.buildRollback)?.cardCatalogDrafts)||!eq(old[k],e[k]))item[k]=e[k];if(noteChanged)item.note=e.note;if(countChanged)item.sets=e.sets;const len=Number(item.sets)||1;item.loads=Array.from({length:len},(_,j)=>isAerobicExercise(item,x)!==isAerobicExercise(e,x)?item.loads?.[j]??'':loadChanged(j)||j>=previous?e.loads?.[j]??'':item.loads?.[j]??'');if(previous!==Number(item.sets)){const data=weekData(x),key=d+'_'+i;if(Array.isArray(data[key]))data[key]=Array.from({length:item.sets},(_,j)=>data[key][j]===true);}}});
+ return x;
+}
+function updateCanonicalExerciseFromAdd(selectedVariant,updatedExercise){
+ if(!selectedVariant||!updatedExercise)return false;
+ try{prepareCatalogExerciseEdit(state,selectedVariant.id,updatedExercise);return true;}catch(e){if(e.message.startsWith('Variação incompatível: '))variationCollision(e.message.slice(22));else showCatalogNotice('Editar exercício',e.message);return false;}
 }
 
 function getCatalogValues(category,includeDash=false,source=state){
@@ -8972,7 +8982,9 @@ function saveCatalogDependencyChanges(){
   const replacements=new Map(rows.map(row=>[row.dataset.dependencySignature,row.value]));
   const proposed=ex=>replacements.has(exerciseVariationSignature(ex))?{...ex,[pending.category]:replacements.get(exerciseVariationSignature(ex))}:ex;
   if(!validateCatalogTransform(proposed))return;
-  recordUndo(`${catalogLabels[pending.category]} ${['execution','grip'].includes(pending.category)?'substituída e excluída':'substituído e excluído'} do cadastro`);
+  const message=`${catalogLabels[pending.category]} ${['execution','grip'].includes(pending.category)?'substituída e excluída':'substituído e excluído'} do cadastro`;
+  if(globalThis.MeuTreinoWorkoutUI?.route('catalogAttribute',{action:'delete',category:pending.category,value:pending.value,replacements:Object.fromEntries(replacements),confirmed:true,selectedDay:day},()=>{closeCatalogDependencyDialog();auditRefreshCatalog();document.getElementById('catalogFeedback').textContent=`Opção "${pending.value}" excluída com sucesso.`;},message))return;
+  recordUndo(message);
   const category=pending.category,value=pending.value;
   prepareCatalogAttributeDelete(state,category,value,Object.fromEntries(replacements));
   closeCatalogDependencyDialog();
@@ -9001,7 +9013,9 @@ function performDeleteCatalogValue(category,value,skipUndo=false){
   const normalized=comparisonKey(value);
   if(!normalized) return;
   if(workoutEditProtected()&&Object.values(state.workouts).flat().some(e=>comparisonKey(e[category])===normalized)){ruleBusy();return;}
-  if(!skipUndo) recordUndo(`${catalogLabels[category]} ${['execution','grip'].includes(category)?'excluída':'excluído'} do cadastro`);
+  const message=`${catalogLabels[category]} ${['execution','grip'].includes(category)?'excluída':'excluído'} do cadastro`;
+  if(globalThis.MeuTreinoWorkoutUI?.route('catalogAttribute',{action:'delete',category,value,confirmed:true,selectedDay:day},()=>{auditRefreshCatalog();document.getElementById('catalogFeedback').textContent=`Opção "${value}" excluída com sucesso.`;},skipUndo?null:message))return;
+  if(!skipUndo) recordUndo(message);
   prepareCatalogAttributeDelete(state,category,value);
   if(!save())return;renderAllCatalogLists();refreshAllStyledSelects();render();
   document.getElementById('catalogFeedback').textContent=`Opção "${value}" excluída com sucesso.`;
@@ -9083,7 +9097,7 @@ function saveCatalogEdit(confirmed=false){
    if(!name){showCatalogNotice('Nome obrigatório','Digite um nome para continuar.');return;}
    if(!validMeasureType123(unit)){showCatalogNotice('Tipo de registro obrigatório','Selecione KG, Tempo ou KG + Texto.');return;}
    if(getCatalogValues('muscle',true).some(v=>comparisonKey(v)===comparisonKey(name))){showCatalogNotice('Opção já cadastrada','Já existe um grupo muscular com esse nome.');return;}
-   if(finishAddCatalogValue('muscle',name,unit))closeCatalogEdit();
+   if(finishAddCatalogValue('muscle',name,unit,null,closeCatalogEdit))closeCatalogEdit();
    return;
   }
   const {category,value:oldValue}=pendingCatalogEdit;
@@ -9100,6 +9114,7 @@ function saveCatalogEdit(confirmed=false){
   if(!validateCatalogTransform(ex=>comparisonKey(ex[category])===comparisonKey(oldValue)?{...ex,[category]:newValue}:ex))return;
   if(!confirmed&&unitChanged){ruleConfirm('Alterar tipo de registro',`Alterar “${oldValue}” para “${newValue}” (${measureTypeLabel123(oldUnit)} → ${measureTypeLabel123(newUnit)}). As fichas atuais e arquivadas serão atualizadas. Valores incompatíveis serão limpos, sem conversão. Treinos realizados e suas médias serão preservados.`,()=>saveCatalogEdit(true));return;}
   if(!confirmed&&oldValue!==newValue){ruleConfirm('Renomear opção',`Alterar “${oldValue}” para “${newValue}”. A alteração será aplicada ao Cadastro geral, às fichas atuais e arquivadas e aos registros históricos. Utilize para corrigir ou padronizar nomenclaturas.`,()=>saveCatalogEdit(true));return;}
+  if(globalThis.MeuTreinoWorkoutUI?.route('catalogAttribute',{action:'edit',category,value:oldValue,newValue,unit:newUnit,confirmed:true,selectedDay:day},()=>{closeCatalogEdit();auditRefreshCatalog();document.getElementById('catalogFeedback').textContent=`${catalogLabels[category]} ${['execution','grip'].includes(category)?'atualizada':'atualizado'} para "${newValue}".`;}))return;
   hideUndo();
   prepareCatalogAttributeEdit(state,category,oldValue,newValue,newUnit);
   closeCatalogEdit();if(!save())return;renderAllCatalogLists();refreshAllStyledSelects();render();
@@ -9122,6 +9137,7 @@ function saveSharedCatalogExercise(){
  const conflict=duplicateVariation(e,old);
  if(conflict==='muscle'&&exerciseNameKey(e)!==exerciseNameKey(old)){requestDistinctExerciseName(e,old,name=>{fName.value=name;window.__acceptedExerciseName=name;saveSharedCatalogExercise();});return;}
  if(conflict){variationCollision(conflict);return;}if(!validFormAttributes(old,e,()=>saveSharedCatalogExercise()))return;
+ if(globalThis.MeuTreinoWorkoutUI?.route('editCatalogExercise',{id:old.id,exercise:e,confirmed:true,selectedDay:day},()=>{closeModal();auditRefreshCatalog();renderEquipmentOptions();}))return;
  hideUndo();preserveExerciseDropdownValues(old);
  if(!updateCanonicalExerciseFromAdd(old,e))return;
  if(!save('direct-exercise'))return;closeModal();renderAllCatalogLists();refreshAllStyledSelects();renderEquipmentOptions();render();
@@ -9223,9 +9239,10 @@ function closeEquipmentPrepositionDialog(){
 }
 function saveEquipmentPreposition(){
   if(!pendingEquipmentPrepositionValue) return;
+  const value=pendingEquipmentPrepositionValue,preposition=document.getElementById('equipmentPrepositionChoice').value;
+  if(globalThis.MeuTreinoWorkoutUI?.active){finishAddCatalogValue('equipment',value,null,preposition,closeEquipmentPrepositionDialog);return;}
   state.equipmentPrepositions=state.equipmentPrepositions||{};
-  state.equipmentPrepositions[pendingEquipmentPrepositionValue]=document.getElementById('equipmentPrepositionChoice').value;
-  const value=pendingEquipmentPrepositionValue;
+  state.equipmentPrepositions[value]=preposition;
   closeEquipmentPrepositionDialog();
   finishAddCatalogValue('equipment',value);
 }
@@ -9240,13 +9257,12 @@ function prepareCatalogAttributeAdd(x,category,value,unit=null,preposition=null)
  return x;
 }
 
-function finishAddCatalogValue(category,value,selectedUnit=null){
+function finishAddCatalogValue(category,value,selectedUnit=null,preposition=null,onCommit=null){
   const inputIds={muscle:'newMuscle',equipment:'newEquipment',execution:'newExecution',grip:'newGrip'};
   const input=document.getElementById(inputIds[category]);
-  state.catalogs=state.catalogs||{muscle:[],equipment:[],execution:[],grip:[]};
-  state.catalogs[category]=state.catalogs[category]||[];
   const unit=category==='muscle'?selectedUnit:null;
   if(category==='muscle'&&(!validMeasureType123(unit)||reservedCategory123(state,value)&&categoryUnit123(value,state)!==unit)){showCatalogNotice('Tipo de registro incompatível','Selecione um tipo válido. Categorias ainda presentes em fichas arquivadas devem conservar sua classificação.');return;}
+  if(globalThis.MeuTreinoWorkoutUI?.route('catalogAttribute',{action:'add',category,value,unit,preposition,confirmed:true,selectedDay:day},()=>{if(input)input.value='';document.getElementById('catalogFeedback').textContent=`${catalogLabels[category]} "${value}" cadastrado com sucesso.`;auditRefreshCatalog();if(onCommit)onCommit();}))return;
   prepareCatalogAttributeAdd(state,category,value,unit);
   if(!save())return;
   if(input) input.value='';
@@ -14203,6 +14219,10 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
    if(confirmed!==true||typeof signature!=='string')throw Error('Confirmação de exclusão obrigatória');
    return this.mutate(selectedDay,x=>this.rules.deleteCatalogExercise(x,signature),'ordinary');
   }
+  async editCatalogExercise({id,exercise,confirmed=false,selectedDay}){
+   if(confirmed!==true||!exercise||typeof exercise!=='object')throw Error('Confirmação obrigatória');
+   return this.mutate(selectedDay,x=>this.rules.editCatalogExercise(x,id,exercise),'direct-exercise');
+  }
   async catalogAttribute({action,category,value,newValue,unit=null,preposition=null,replacements={},confirmed=false,selectedDay}){
    if(confirmed!==true)throw Error('Confirmação obrigatória');
    return this.mutate(selectedDay,x=>{
@@ -14210,7 +14230,7 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
     if(action==='edit')return this.rules.editAttribute(x,category,value,newValue,unit);
     if(action==='delete')return this.rules.deleteAttribute(x,category,value,replacements);
     throw Error('Operação inválida');
-   });
+   },'ordinary');
   }
   async renameCatalogExercise({signature,newName,variation=null,confirmed=false,selectedDay}){
    if(confirmed!==true)throw Error('Confirmação obrigatória');
@@ -14435,7 +14455,7 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
    beginEdit:prepareBeginEditing,finishEdit:prepareConcludeEditing,cancelEdit:prepareRestoreEditing,exitEdit:prepareExitUnchangedEditing,
    finishBuild:prepareConcludeBuild,cancelBuild:prepareCancelBuild,fichaCard:prepareFichaCard,
    replaceCard:prepareFichaReplace,swapCards:prepareFichaSwap,deleteCard:prepareFichaDelete,moveCard:prepareFichaMove,reorderCards:prepareFichaReorder,
-   deleteCatalogExercise:prepareCatalogDelete,addAttribute:prepareCatalogAttributeAdd,editAttribute:prepareCatalogAttributeEdit,
+   editCatalogExercise:prepareCatalogExerciseEdit,deleteCatalogExercise:prepareCatalogDelete,addAttribute:prepareCatalogAttributeAdd,editAttribute:prepareCatalogAttributeEdit,
    deleteAttribute:prepareCatalogAttributeDelete,renameExercise:prepareCatalogExerciseRename,
    futureAction:prepareFutureAction,currentFutureTarget:(x,t)=>futureCurrent(x)?.meta.id===t.ficha&&futureTargetValid(x,t),
    backupPayload:prepareBackupPayload,backupImport:prepareBackupImport,backupRestore:prepareBackupRestore,
@@ -14451,7 +14471,7 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
 (function(root){
  'use strict';
  let connected=null,inFlight=null,afterCommit=null;
- const allowed=new Set(['start','mark','markExercise','changeLoad','finish','reopen','libraryAction','renameFicha','fichaMode','editCard','fichaStructure','undoAction','registerExercise','renameCatalogExercise','deleteCatalogExercise','clearCatalogMarker']);
+ const allowed=new Set(['start','mark','markExercise','changeLoad','finish','reopen','libraryAction','renameFicha','fichaMode','editCard','fichaStructure','undoAction','registerExercise','renameCatalogExercise','deleteCatalogExercise','clearCatalogMarker','catalogAttribute','editCatalogExercise']);
  function publish(session){
   const next=session.confirmed();
   const reopened=Object.entries(next.sessions||{}).some(([d,s])=>s?.status==='active'&&s.actionRecovery&&state.sessions?.[d]?.status==='finished');

@@ -439,7 +439,9 @@ function saveCatalogDependencyChanges(){
   const replacements=new Map(rows.map(row=>[row.dataset.dependencySignature,row.value]));
   const proposed=ex=>replacements.has(exerciseVariationSignature(ex))?{...ex,[pending.category]:replacements.get(exerciseVariationSignature(ex))}:ex;
   if(!validateCatalogTransform(proposed))return;
-  recordUndo(`${catalogLabels[pending.category]} ${['execution','grip'].includes(pending.category)?'substituída e excluída':'substituído e excluído'} do cadastro`);
+  const message=`${catalogLabels[pending.category]} ${['execution','grip'].includes(pending.category)?'substituída e excluída':'substituído e excluído'} do cadastro`;
+  if(globalThis.MeuTreinoWorkoutUI?.route('catalogAttribute',{action:'delete',category:pending.category,value:pending.value,replacements:Object.fromEntries(replacements),confirmed:true,selectedDay:day},()=>{closeCatalogDependencyDialog();auditRefreshCatalog();document.getElementById('catalogFeedback').textContent=`Opção "${pending.value}" excluída com sucesso.`;},message))return;
+  recordUndo(message);
   const category=pending.category,value=pending.value;
   prepareCatalogAttributeDelete(state,category,value,Object.fromEntries(replacements));
   closeCatalogDependencyDialog();
@@ -468,7 +470,9 @@ function performDeleteCatalogValue(category,value,skipUndo=false){
   const normalized=comparisonKey(value);
   if(!normalized) return;
   if(workoutEditProtected()&&Object.values(state.workouts).flat().some(e=>comparisonKey(e[category])===normalized)){ruleBusy();return;}
-  if(!skipUndo) recordUndo(`${catalogLabels[category]} ${['execution','grip'].includes(category)?'excluída':'excluído'} do cadastro`);
+  const message=`${catalogLabels[category]} ${['execution','grip'].includes(category)?'excluída':'excluído'} do cadastro`;
+  if(globalThis.MeuTreinoWorkoutUI?.route('catalogAttribute',{action:'delete',category,value,confirmed:true,selectedDay:day},()=>{auditRefreshCatalog();document.getElementById('catalogFeedback').textContent=`Opção "${value}" excluída com sucesso.`;},skipUndo?null:message))return;
+  if(!skipUndo) recordUndo(message);
   prepareCatalogAttributeDelete(state,category,value);
   if(!save())return;renderAllCatalogLists();refreshAllStyledSelects();render();
   document.getElementById('catalogFeedback').textContent=`Opção "${value}" excluída com sucesso.`;
@@ -550,7 +554,7 @@ function saveCatalogEdit(confirmed=false){
    if(!name){showCatalogNotice('Nome obrigatório','Digite um nome para continuar.');return;}
    if(!validMeasureType123(unit)){showCatalogNotice('Tipo de registro obrigatório','Selecione KG, Tempo ou KG + Texto.');return;}
    if(getCatalogValues('muscle',true).some(v=>comparisonKey(v)===comparisonKey(name))){showCatalogNotice('Opção já cadastrada','Já existe um grupo muscular com esse nome.');return;}
-   if(finishAddCatalogValue('muscle',name,unit))closeCatalogEdit();
+   if(finishAddCatalogValue('muscle',name,unit,null,closeCatalogEdit))closeCatalogEdit();
    return;
   }
   const {category,value:oldValue}=pendingCatalogEdit;
@@ -567,6 +571,7 @@ function saveCatalogEdit(confirmed=false){
   if(!validateCatalogTransform(ex=>comparisonKey(ex[category])===comparisonKey(oldValue)?{...ex,[category]:newValue}:ex))return;
   if(!confirmed&&unitChanged){ruleConfirm('Alterar tipo de registro',`Alterar “${oldValue}” para “${newValue}” (${measureTypeLabel123(oldUnit)} → ${measureTypeLabel123(newUnit)}). As fichas atuais e arquivadas serão atualizadas. Valores incompatíveis serão limpos, sem conversão. Treinos realizados e suas médias serão preservados.`,()=>saveCatalogEdit(true));return;}
   if(!confirmed&&oldValue!==newValue){ruleConfirm('Renomear opção',`Alterar “${oldValue}” para “${newValue}”. A alteração será aplicada ao Cadastro geral, às fichas atuais e arquivadas e aos registros históricos. Utilize para corrigir ou padronizar nomenclaturas.`,()=>saveCatalogEdit(true));return;}
+  if(globalThis.MeuTreinoWorkoutUI?.route('catalogAttribute',{action:'edit',category,value:oldValue,newValue,unit:newUnit,confirmed:true,selectedDay:day},()=>{closeCatalogEdit();auditRefreshCatalog();document.getElementById('catalogFeedback').textContent=`${catalogLabels[category]} ${['execution','grip'].includes(category)?'atualizada':'atualizado'} para "${newValue}".`;}))return;
   hideUndo();
   prepareCatalogAttributeEdit(state,category,oldValue,newValue,newUnit);
   closeCatalogEdit();if(!save())return;renderAllCatalogLists();refreshAllStyledSelects();render();
@@ -589,6 +594,7 @@ function saveSharedCatalogExercise(){
  const conflict=duplicateVariation(e,old);
  if(conflict==='muscle'&&exerciseNameKey(e)!==exerciseNameKey(old)){requestDistinctExerciseName(e,old,name=>{fName.value=name;window.__acceptedExerciseName=name;saveSharedCatalogExercise();});return;}
  if(conflict){variationCollision(conflict);return;}if(!validFormAttributes(old,e,()=>saveSharedCatalogExercise()))return;
+ if(globalThis.MeuTreinoWorkoutUI?.route('editCatalogExercise',{id:old.id,exercise:e,confirmed:true,selectedDay:day},()=>{closeModal();auditRefreshCatalog();renderEquipmentOptions();}))return;
  hideUndo();preserveExerciseDropdownValues(old);
  if(!updateCanonicalExerciseFromAdd(old,e))return;
  if(!save('direct-exercise'))return;closeModal();renderAllCatalogLists();refreshAllStyledSelects();renderEquipmentOptions();render();
@@ -690,9 +696,10 @@ function closeEquipmentPrepositionDialog(){
 }
 function saveEquipmentPreposition(){
   if(!pendingEquipmentPrepositionValue) return;
+  const value=pendingEquipmentPrepositionValue,preposition=document.getElementById('equipmentPrepositionChoice').value;
+  if(globalThis.MeuTreinoWorkoutUI?.active){finishAddCatalogValue('equipment',value,null,preposition,closeEquipmentPrepositionDialog);return;}
   state.equipmentPrepositions=state.equipmentPrepositions||{};
-  state.equipmentPrepositions[pendingEquipmentPrepositionValue]=document.getElementById('equipmentPrepositionChoice').value;
-  const value=pendingEquipmentPrepositionValue;
+  state.equipmentPrepositions[value]=preposition;
   closeEquipmentPrepositionDialog();
   finishAddCatalogValue('equipment',value);
 }
@@ -707,13 +714,12 @@ function prepareCatalogAttributeAdd(x,category,value,unit=null,preposition=null)
  return x;
 }
 
-function finishAddCatalogValue(category,value,selectedUnit=null){
+function finishAddCatalogValue(category,value,selectedUnit=null,preposition=null,onCommit=null){
   const inputIds={muscle:'newMuscle',equipment:'newEquipment',execution:'newExecution',grip:'newGrip'};
   const input=document.getElementById(inputIds[category]);
-  state.catalogs=state.catalogs||{muscle:[],equipment:[],execution:[],grip:[]};
-  state.catalogs[category]=state.catalogs[category]||[];
   const unit=category==='muscle'?selectedUnit:null;
   if(category==='muscle'&&(!validMeasureType123(unit)||reservedCategory123(state,value)&&categoryUnit123(value,state)!==unit)){showCatalogNotice('Tipo de registro incompatível','Selecione um tipo válido. Categorias ainda presentes em fichas arquivadas devem conservar sua classificação.');return;}
+  if(globalThis.MeuTreinoWorkoutUI?.route('catalogAttribute',{action:'add',category,value,unit,preposition,confirmed:true,selectedDay:day},()=>{if(input)input.value='';document.getElementById('catalogFeedback').textContent=`${catalogLabels[category]} "${value}" cadastrado com sucesso.`;auditRefreshCatalog();if(onCommit)onCommit();}))return;
   prepareCatalogAttributeAdd(state,category,value,unit);
   if(!save())return;
   if(input) input.value='';

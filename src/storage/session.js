@@ -106,6 +106,10 @@
    if(confirmed!==true||typeof signature!=='string')throw Error('Confirmação de exclusão obrigatória');
    return this.mutate(selectedDay,x=>this.rules.deleteCatalogExercise(x,signature),'ordinary');
   }
+  async editCatalogExercise({id,exercise,confirmed=false,selectedDay}){
+   if(confirmed!==true||!exercise||typeof exercise!=='object')throw Error('Confirmação obrigatória');
+   return this.mutate(selectedDay,x=>this.rules.editCatalogExercise(x,id,exercise),'direct-exercise');
+  }
   async catalogAttribute({action,category,value,newValue,unit=null,preposition=null,replacements={},confirmed=false,selectedDay}){
    if(confirmed!==true)throw Error('Confirmação obrigatória');
    return this.mutate(selectedDay,x=>{
@@ -113,7 +117,7 @@
     if(action==='edit')return this.rules.editAttribute(x,category,value,newValue,unit);
     if(action==='delete')return this.rules.deleteAttribute(x,category,value,replacements);
     throw Error('Operação inválida');
-   });
+   },'ordinary');
   }
   async renameCatalogExercise({signature,newName,variation=null,confirmed=false,selectedDay}){
    if(confirmed!==true)throw Error('Confirmação obrigatória');

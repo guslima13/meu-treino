@@ -226,6 +226,18 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+(req
   await p.evaluate(()=>{const ex=state.exerciseCatalog.find(e=>e.id==='catalog-ui-a');performDeleteExerciseFromGlobalCatalog(exerciseVariationSignature(ex),ex.name);});await settled();assert.ok((await read()).catalog.some(e=>e.id==='catalog-ui-a'));
   const final=await read();assert.deepEqual(final.history,fixture.history);assert.equal(final.legacy,fixture.legacy);
   console.log(JSON.stringify({engine,realCatalogUI:true,registration:true,rename:true,delete:true,linkedProtection:true,marker:true,undo:true,retry:true,historyPreserved:true,legacyUntouched:true}));
+  await p.evaluate(()=>{closeCatalogNotice();const i=getAllExerciseVariants().findIndex(e=>e.id==='catalog-ui-a');openExerciseCatalogEdit(i);fNote.value='Nota do cadastro';saveSharedCatalogExercise();});await settled();
+  assert.equal((await read()).catalog.find(e=>e.id==='catalog-ui-a').note,'Nota do cadastro');assert.equal((await read()).workouts.Segunda[0].note,'Nota do cadastro');
+  const attrs=()=>p.evaluate(()=>({catalogs:state.catalogs,units:state.muscleUnits123,prepositions:state.equipmentPrepositions,history:state.completedWorkouts,workouts:state.workouts,legacy:localStorage.getItem('smartWorkoutData')}));
+  await p.evaluate(()=>{askEquipmentPreposition('Halter auditoria');document.getElementById('equipmentPrepositionChoice').value='com';saveEquipmentPreposition();});await settled();assert.equal((await attrs()).prepositions['Halter auditoria'],'com');
+  await p.evaluate(()=>{openCatalogEdit('equipment','Halter auditoria');document.getElementById('catalogEditInput').value='Halter renomeado';saveCatalogEdit();});await p.locator('#ruleConfirmation .primary').click();await settled();assert.equal((await attrs()).prepositions['Halter renomeado'],'com');
+  await p.evaluate(()=>{deleteCatalogValue('equipment','Barra');for(const el of document.querySelectorAll('#catalogDependencyList select'))el.value='Halter renomeado';saveCatalogDependencyChanges();});await settled();assert.equal((await read()).workouts.Segunda[0].equipment,'Halter renomeado');assert.ok(!(await attrs()).catalogs.equipment.includes('Barra'));
+  await p.evaluate(()=>undoLastAction());await settled();assert.equal((await read()).workouts.Segunda[0].equipment,'Barra');
+  await p.evaluate(()=>{openNewMuscle124('Aeróbico auditoria');document.getElementById('catalogEditInput').value='Aeróbico auditoria';document.getElementById('catalogEditUnit123').value='time';saveCatalogEdit();});await settled();assert.ok((await attrs()).catalogs.muscle.includes('Aeróbico auditoria'));
+  await p.evaluate(()=>{openCatalogEdit('muscle','Peitoral');document.getElementById('catalogEditUnit123').value='time';saveCatalogEdit();});await p.locator('#ruleConfirmation .primary').click();await settled();
+  assert.equal(await p.evaluate(()=>categoryUnit123('Peitoral',state)),'time');assert.ok((await read()).workouts.Segunda[0].loads.every(v=>!v));assert.deepEqual((await attrs()).history,fixture.history);
+  assert.equal((await attrs()).legacy,fixture.legacy);
+  console.log(JSON.stringify({engine,realAttributeUI:true,masterEdit:true,attributeAdd:true,preposition:true,rename:true,dependencyDelete:true,undo:true,unitChange:true,historyPreserved:true,legacyUntouched:true}));
  }finally{await catalogCtx.close();}
  }finally{await browser?.close();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
