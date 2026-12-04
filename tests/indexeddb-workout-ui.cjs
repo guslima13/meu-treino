@@ -1,14 +1,14 @@
 // Real workout UI routing in isolated audit mode; no startup cutover.
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
 const playwright=require('playwright'),engine=process.argv[2]||'chromium',root=path.resolve(__dirname,'..');
-const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+(req.url==='/'?'/index.html':new URL(req.url,'http://localhost').pathname));if(!file.startsWith(root+path.sep))return res.writeHead(403).end();try{res.writeHead(200,{'Content-Type':file.endsWith('.html')?'text/html; charset=utf-8':file.endsWith('.js')?'text/javascript':'application/octet-stream'});res.end(fs.readFileSync(file));}catch{res.writeHead(404).end();}});
+const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+(new URL(req.url,'http://localhost').pathname==='/'?'/index.html':new URL(req.url,'http://localhost').pathname));if(!file.startsWith(root+path.sep))return res.writeHead(403).end();try{res.writeHead(200,{'Content-Type':file.endsWith('.html')?'text/html; charset=utf-8':file.endsWith('.js')?'text/javascript':'application/octet-stream'});res.end(fs.readFileSync(file));}catch{res.writeHead(404).end();}});
 (async()=>{
  let browser;
  try{
  await new Promise(r=>server.listen(0,'127.0.0.1',r));browser=await playwright[engine].launch();
  const ctx=await browser.newContext({serviceWorkers:'block',timezoneId:'UTC'});
  try{
- const p=await ctx.newPage();await p.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));await p.goto('http://127.0.0.1:'+server.address().port+'/');await p.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
+ const p=await ctx.newPage();await p.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));await p.goto('http://127.0.0.1:'+server.address().port+'/?auditoria-legado=1');await p.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
  const initial=await p.evaluate(async()=>{
   day='Segunda';
   if(!futureCommit(x=>{const e={id:'integration-a',name:'Supino integração',muscle:'Peitoral',equipment:'Barra',execution:'Bilateral',grip:'Pronada',note:'',sets:2,loads:['20','25']};x.exerciseCatalog=[e];x.workouts=Object.fromEntries(days.map(d=>[d,[]]));x.workouts.Segunda=[structuredClone(e)];x.selectedDay=day;delete x.emptyNewLibrary;x.futureAdjustments=[];}))throw Error('Ficha inicial');
@@ -66,7 +66,7 @@ assert.equal(finishedAgain.status,'finished');assert.equal(finishedAgain.history
  // Independent fixture: exercise the actual library confirmation UI with a saved history.
  const libraryCtx=await browser.newContext({serviceWorkers:'block',timezoneId:'UTC'});
  try{
-  const p=await libraryCtx.newPage();await p.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));await p.goto('http://127.0.0.1:'+server.address().port+'/');await p.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
+  const p=await libraryCtx.newPage();await p.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));await p.goto('http://127.0.0.1:'+server.address().port+'/?auditoria-legado=1');await p.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
   const fixture=await p.evaluate(async()=>{
    day='Segunda';
    if(!futureCommit(x=>{const e={id:'integration-library-a',name:'Supino integração',muscle:'Peitoral',equipment:'Barra',execution:'Bilateral',grip:'Pronada',note:'',sets:2,loads:['20','25']};x.exerciseCatalog=[e];x.workouts=Object.fromEntries(days.map(d=>[d,[]]));x.workouts.Segunda=[structuredClone(e)];x.selectedDay=day;delete x.emptyNewLibrary;x.futureAdjustments=[];}))throw Error('Ficha inicial');
@@ -168,7 +168,7 @@ assert.equal(finishedAgain.status,'finished');assert.equal(finishedAgain.history
  }finally{await libraryCtx.close();}
  const structureCtx=await browser.newContext({serviceWorkers:'block',timezoneId:'UTC'});
  try{
-  const p=await structureCtx.newPage();await p.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));await p.goto('http://127.0.0.1:'+server.address().port+'/');await p.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
+  const p=await structureCtx.newPage();await p.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));await p.goto('http://127.0.0.1:'+server.address().port+'/?auditoria-legado=1');await p.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
   const fixture=await p.evaluate(async()=>{
    day='Segunda';
    if(!futureCommit(x=>{const base={muscle:'Peitoral',equipment:'Barra',execution:'Bilateral',grip:'Pronada',note:'',sets:2,loads:['20','25']};x.exerciseCatalog=['a','b','c','d'].map(id=>({...base,id:'integration-'+id,name:'Exercício '+id}));x.workouts=Object.fromEntries(days.map(d=>[d,[]]));x.workouts.Segunda=x.exerciseCatalog.slice(0,2).map(e=>structuredClone(e));x.workouts.Terça=[structuredClone(x.exerciseCatalog[2])];x.selectedDay=day;delete x.emptyNewLibrary;x.futureAdjustments=[{id:'note-b',ficha:x.trainingLibrary.current.id,exerciseId:'integration-b',day:null,text:'Ajuste B',done:false}];}))throw Error('Fixture');
@@ -207,7 +207,7 @@ assert.equal(finishedAgain.status,'finished');assert.equal(finishedAgain.history
  }finally{await structureCtx.close();}
  const catalogCtx=await browser.newContext({serviceWorkers:'block',timezoneId:'UTC'});
  try{
-  const p=await catalogCtx.newPage();await p.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));await p.goto('http://127.0.0.1:'+server.address().port+'/');await p.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
+  const p=await catalogCtx.newPage();await p.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));await p.goto('http://127.0.0.1:'+server.address().port+'/?auditoria-legado=1');await p.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
   const fixture=await p.evaluate(async()=>{
    day='Segunda';
    if(!futureCommit(x=>{const e={id:'catalog-ui-a',name:'Supino teste',muscle:'Peitoral',equipment:'Barra',execution:'Bilateral',grip:'Pronada',sets:2,loads:['20','25'],note:''};x.exerciseCatalog=[e];x.workouts=Object.fromEntries(days.map(d=>[d,[]]));x.workouts.Segunda=[structuredClone(e)];x.selectedDay=day;delete x.emptyNewLibrary;x.futureAdjustments=[];x.newExercisePickerSignatures=[];}))throw Error('Fixture');
@@ -246,7 +246,7 @@ assert.equal(finishedAgain.status,'finished');assert.equal(finishedAgain.history
  }finally{await catalogCtx.close();}
  const futureCtx=await browser.newContext({serviceWorkers:'block',timezoneId:'UTC'});
  try{
-  const p=await futureCtx.newPage();await p.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));await p.goto('http://127.0.0.1:'+server.address().port+'/');await p.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
+  const p=await futureCtx.newPage();await p.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));await p.goto('http://127.0.0.1:'+server.address().port+'/?auditoria-legado=1');await p.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
   const fixture=await p.evaluate(async()=>{
    day='Segunda';
    if(!futureCommit(x=>{const e={id:'future-ui-a',name:'Supino futuro',muscle:'Peitoral',equipment:'Barra',execution:'Bilateral',grip:'Pronada',sets:2,loads:['20','25'],note:''};x.exerciseCatalog=[e];x.workouts=Object.fromEntries(days.map(d=>[d,[]]));x.workouts.Segunda=[structuredClone(e)];x.selectedDay=day;delete x.emptyNewLibrary;x.futureAdjustments=[];}))throw Error('Fixture');
@@ -281,7 +281,7 @@ assert.equal(finishedAgain.status,'finished');assert.equal(finishedAgain.history
  }finally{await futureCtx.close();}
  const backupCtx=await browser.newContext({serviceWorkers:'block',timezoneId:'UTC',acceptDownloads:true});
  try{
-  const p=await backupCtx.newPage();await p.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));await p.goto('http://127.0.0.1:'+server.address().port+'/');await p.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
+  const p=await backupCtx.newPage();await p.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));await p.goto('http://127.0.0.1:'+server.address().port+'/?auditoria-legado=1');await p.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
   const fixture=await p.evaluate(async()=>{
    day='Segunda';
    if(!futureCommit(x=>{const e={id:'backup-ui-a',name:'Supino backup',muscle:'Peitoral',equipment:'Barra',execution:'Bilateral',grip:'Pronada',sets:2,loads:['20','25'],note:''};x.exerciseCatalog=[e];x.workouts=Object.fromEntries(days.map(d=>[d,[]]));x.workouts.Segunda=[structuredClone(e)];x.selectedDay=day;delete x.emptyNewLibrary;x.futureAdjustments=[{id:'local-note',ficha:x.trainingLibrary.current.id,exerciseId:e.id,day:null,text:'Ajuste local',done:false}];}))throw Error('Fixture');
@@ -322,7 +322,7 @@ assert.equal(finishedAgain.status,'finished');assert.equal(finishedAgain.history
  }finally{await backupCtx.close();}
  const safetyCtx=await browser.newContext({serviceWorkers:'block',timezoneId:'UTC'});
  try{
-  const p=await safetyCtx.newPage();await p.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));await p.goto('http://127.0.0.1:'+server.address().port+'/');await p.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
+  const p=await safetyCtx.newPage();await p.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));await p.goto('http://127.0.0.1:'+server.address().port+'/?auditoria-legado=1');await p.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
   const fixture=await p.evaluate(async()=>{
    day='Segunda';
    if(!futureCommit(x=>{const e={id:'safety-ui-a',name:'Supino segurança',muscle:'Peitoral',equipment:'Barra',execution:'Bilateral',grip:'Pronada',sets:2,loads:['20','25'],note:''};x.exerciseCatalog=[e];x.workouts=Object.fromEntries(days.map(d=>[d,[]]));x.workouts.Segunda=[structuredClone(e)];x.selectedDay=day;delete x.emptyNewLibrary;x.futureAdjustments=[];}))throw Error('Fixture');
@@ -360,7 +360,7 @@ assert.equal(finishedAgain.status,'finished');assert.equal(finishedAgain.history
  }finally{await safetyCtx.close();}
  const rescueCtx=await browser.newContext({serviceWorkers:'block',timezoneId:'UTC',acceptDownloads:true});
  try{
-  const p=await rescueCtx.newPage();await p.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));await p.goto('http://127.0.0.1:'+server.address().port+'/');await p.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
+  const p=await rescueCtx.newPage();await p.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));await p.goto('http://127.0.0.1:'+server.address().port+'/?auditoria-legado=1');await p.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
   await p.evaluate(async()=>{
    day='Segunda';if(!futureCommit(x=>{const e={id:'rescue-ui-a',name:'Supino resgate',muscle:'Peitoral',equipment:'Barra',execution:'Bilateral',grip:'Pronada',sets:2,loads:['20','25'],note:''};x.exerciseCatalog=[e];x.workouts=Object.fromEntries(days.map(d=>[d,[]]));x.workouts.Segunda=[structuredClone(e)];x.selectedDay=day;delete x.emptyNewLibrary;x.futureAdjustments=[];}))throw Error('Fixture');
    localStorage.setItem('other-application','preserve');
@@ -387,7 +387,7 @@ assert.equal(finishedAgain.status,'finished');assert.equal(finishedAgain.history
  }finally{await rescueCtx.close();}
  const profileCtx=await browser.newContext({serviceWorkers:'block',timezoneId:'UTC'});
  try{
-  const p=await profileCtx.newPage();await p.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));await p.goto('http://127.0.0.1:'+server.address().port+'/');await p.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
+  const p=await profileCtx.newPage();await p.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));await p.goto('http://127.0.0.1:'+server.address().port+'/?auditoria-legado=1');await p.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
   const fixture=await p.evaluate(async()=>{
    day='Segunda';if(!futureCommit(x=>{const e={id:'profile-ui-a',name:'Supino perfil',muscle:'Peitoral',equipment:'Barra',execution:'Bilateral',grip:'Pronada',sets:2,loads:['20','25'],note:''};x.exerciseCatalog=[e];x.workouts=Object.fromEntries(days.map(d=>[d,[]]));x.workouts.Segunda=[structuredClone(e)];x.selectedDay=day;delete x.emptyNewLibrary;x.futureAdjustments=[];}))throw Error('Fixture');
    localStorage.setItem('smartWorkoutProfileV1',JSON.stringify({profileName:'Nome anterior',profileBirth:'01/01/1990',profileHeight:'1,70',profileWeight:'70'}));localStorage.setItem('meuTreinoMenuDescriptionsExpanded','0');
@@ -411,7 +411,7 @@ assert.equal(finishedAgain.status,'finished');assert.equal(finishedAgain.history
  }finally{await profileCtx.close();}
  const navCtx=await browser.newContext({serviceWorkers:'block',timezoneId:'UTC'});
  try{
-  const p=await navCtx.newPage();await p.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));await p.goto('http://127.0.0.1:'+server.address().port+'/');await p.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
+  const p=await navCtx.newPage();await p.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));await p.goto('http://127.0.0.1:'+server.address().port+'/?auditoria-legado=1');await p.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
   const fixture=await p.evaluate(async()=>{
    day='Segunda';if(!futureCommit(x=>{const e={id:'nav-ui-a',name:'Supino navegação',muscle:'Peitoral',equipment:'Barra',execution:'Bilateral',grip:'Pronada',sets:2,loads:['20','25'],note:''};x.exerciseCatalog=[e];x.workouts=Object.fromEntries(days.map(d=>[d,[]]));x.workouts.Segunda=[structuredClone(e)];x.selectedDay=day;delete x.emptyNewLibrary;x.futureAdjustments=[];}))throw Error('Fixture');
    const legacy=localStorage.getItem('smartWorkoutUiState_v1'),data=localStorage.getItem('smartWorkoutData');

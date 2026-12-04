@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 (async()=>{
  const server=http.createServer((req,res)=>{
-  const p=path.join(process.cwd(),req.url==='/'?'index.html':req.url.split('?')[0]);
+  const p=path.join(process.cwd(),new URL(req.url,'http://localhost').pathname==='/'?'index.html':req.url.split('?')[0]);
   fs.readFile(p,(err,data)=>{if(err){res.writeHead(404);return res.end()}res.setHeader('Content-Type',p.endsWith('.html')?'text/html; charset=utf-8':p.endsWith('.js')?'text/javascript':p.endsWith('.json')?'application/json':'application/octet-stream');res.end(data)});
  });
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
@@ -14,7 +14,7 @@ const path = require('node:path');
   for(const viewport of [{width:360,height:640},{width:390,height:844},{width:844,height:390},{width:1280,height:800}]){
    const page=await browser.newPage({viewport,serviceWorkers:'block',reducedMotion:'reduce'});
    const errors=[];page.on('pageerror',e=>errors.push(String(e)));
-   await page.goto('http://127.0.0.1:'+server.address().port+'/');
+   await page.goto('http://127.0.0.1:'+server.address().port+'/?auditoria-legado=1');
    await page.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
    assert.match(await page.locator('.menu-version').textContent(),/1\.1\.41/);
    const ids=await page.locator('.confirm-backdrop[id]').evaluateAll(ns=>ns.map(n=>n.id));
@@ -90,7 +90,7 @@ const path = require('node:path');
   for(const reducedMotion of ['no-preference','reduce']){
    const page=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block',reducedMotion});
    const errors=[];page.on('pageerror',e=>errors.push(String(e)));
-   await page.goto('http://127.0.0.1:'+server.address().port+'/');
+   await page.goto('http://127.0.0.1:'+server.address().port+'/?auditoria-legado=1');
    await page.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
    assert.equal(await page.evaluate(()=>motionAllowed128()),false,'No motion on initial load');
    await page.keyboard.press('Tab');
@@ -114,7 +114,7 @@ const path = require('node:path');
   for(const viewport of [{width:320,height:640},{width:360,height:640},{width:390,height:844},{width:844,height:390},{width:1280,height:800}]){
     const page=await browser.newPage({viewport,serviceWorkers:'block',reducedMotion:'reduce'});
     const errors=[];page.on('pageerror',e=>errors.push(String(e)));
-    await page.goto('http://127.0.0.1:'+server.address().port+'/');
+    await page.goto('http://127.0.0.1:'+server.address().port+'/?auditoria-legado=1');
     await page.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
     // Usa a própria função render() para criar os cards de teste, sem tocar em dados reais.
     await page.evaluate(()=>{
@@ -152,7 +152,7 @@ const path = require('node:path');
   // Exercita o mesmo gerador usado pelas duas visões de Minha Evolução.
   for(const width of [320,360,390,450,844,1280]){
    const page=await browser.newPage({viewport:{width,height:844},serviceWorkers:'block',reducedMotion:'reduce'});
-   await page.goto('http://127.0.0.1:'+server.address().port+'/');
+   await page.goto('http://127.0.0.1:'+server.address().port+'/?auditoria-legado=1');
    await page.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
    const bar=page.locator('#progressOverview > .progress-summary');
    const inspectBar=()=>bar.evaluate(e=>{const r=e.getBoundingClientRect(),cs=[...e.querySelectorAll('.stat, .stat b, .stat small, .summary-stat-icon, #progressOverviewToggle, #progressOverviewToggle svg, .progress-summary-divider')];return {height:r.height,scroll:e.scrollWidth,client:e.clientWidth,inside:cs.every(c=>{const b=c.getBoundingClientRect();return b.left>=r.left-1&&b.right<=r.right+1&&b.top>=r.top-1&&b.bottom<=r.bottom+1}),fit:cs.filter(c=>c.matches('.stat b,.stat small,.stat')).every(c=>c.scrollWidth<=c.clientWidth+1),icon:getComputedStyle(e.querySelector('.summary-stat-icon')).width,number:getComputedStyle(e.querySelector('.stat b')).fontSize,label:getComputedStyle(e.querySelector('.stat small')).fontSize,arrow:getComputedStyle(e.querySelector('#progressOverviewToggle svg')).width};});

@@ -5,7 +5,7 @@ const engine=process.argv[2]||'chromium';
 assert.ok(['chromium','firefox','webkit'].includes(engine));
 const root=path.resolve(__dirname,'..');
 const server=http.createServer((req,res)=>{
- const file=path.resolve(root,'.'+(req.url==='/'?'/index.html':new URL(req.url,'http://localhost').pathname));
+ const file=path.resolve(root,'.'+(new URL(req.url,'http://localhost').pathname==='/'?'/index.html':new URL(req.url,'http://localhost').pathname));
  if(!file.startsWith(root+path.sep))return res.writeHead(403).end();
  try{const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.json':'application/json','.svg':'image/svg+xml','.png':'image/png'};res.writeHead(200,{'Content-Type':mime[path.extname(file)]||'application/octet-stream'});res.end(fs.readFileSync(file));}catch{res.writeHead(404).end();}
 });
@@ -19,7 +19,7 @@ const server=http.createServer((req,res)=>{
   try{
    const page=await context.newPage();
    await page.clock.setFixedTime(new Date('2026-12-04T15:00:00Z'));
-   await page.goto('http://127.0.0.1:'+server.address().port+'/');
+   await page.goto('http://127.0.0.1:'+server.address().port+'/?auditoria-legado=1');
    await page.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
    const result=await page.evaluate(async ({years,scenario})=>{
     // Use application functions and native Storage. Each year = 52 weeks; synthetic

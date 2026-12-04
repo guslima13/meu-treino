@@ -12,14 +12,14 @@ const server=http.createServer((req,res)=>{
 });
 (async()=>{let browser;try{
  await new Promise(r=>server.listen(0,'127.0.0.1',r));browser=await playwright[engine].launch();const ctx=await browser.newContext({serviceWorkers:'block',timezoneId:'UTC'});try{
- const base='http://127.0.0.1:'+server.address().port+'/',url=base+'?auditoria-indexeddb=1';
- const legacy=await ctx.newPage();await legacy.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));await legacy.goto(base);await legacy.locator('#mtSessionGate').waitFor({state:'hidden'});
+ const base='http://127.0.0.1:'+server.address().port+'/',url=base,legacyUrl=base+'?auditoria-legado=1';
+ const legacy=await ctx.newPage();await legacy.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));await legacy.goto(legacyUrl);await legacy.locator('#mtSessionGate').waitFor({state:'hidden'});
  await legacy.evaluate(()=>{day='Quinta';if(!futureCommit(x=>{const e={id:'cutover-a',name:'Supino migração',muscle:'Peitoral',equipment:'Barra',execution:'Bilateral',grip:'Pronada',sets:2,loads:['20','25'],note:''};x.exerciseCatalog=[e];x.workouts=Object.fromEntries(days.map(d=>[d,[]]));x.workouts.Quinta=[structuredClone(e)];x.selectedDay=day;delete x.emptyNewLibrary;x.futureAdjustments=[];}))throw Error('Fixture');localStorage.setItem('smartWorkoutProfileV1',JSON.stringify({profileName:'Perfil migração',profileBirth:'01/01/1990',profileHeight:'1,70',profileWeight:'70'}));});
  await legacy.close();
  const p=await ctx.newPage();await p.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));await p.addInitScript(()=>{window.beforeLegacy=Object.fromEntries(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)]));});
  const ready=async()=>{await p.waitForFunction(()=>document.getElementById('mtSessionGate').hidden||document.getElementById('mtSessionGate').dataset.blocked==='true',{},{timeout:15000});const gate=await p.evaluate(()=>({hidden:document.getElementById('mtSessionGate').hidden,text:document.getElementById('mtSessionMessage').textContent,active:MeuTreinoWorkoutUI.active}));assert.equal(gate.hidden,true,JSON.stringify(gate));assert.equal(gate.active,true);await p.waitForFunction(()=>!MeuTreinoWorkoutUI.busy);};
  const read=()=>p.evaluate(async()=>{const repo=await MeuTreinoIndexedDB.open();const snap=await repo.read();repo.close();return {revision:snap.revision,values:snap.values,day,legacy:Object.fromEntries(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)])),before:window.beforeLegacy,active:MeuTreinoWorkoutUI.active};});
- await p.goto(url);await ready();const first=await read();assert.equal(first.day,'Quinta');assert.deepEqual(first.legacy,first.before);assert.equal(JSON.parse(first.values.smartWorkoutData).workouts.Quinta[0].id,'cutover-a');assert.equal(JSON.parse(first.values.smartWorkoutProfileV1).profileName,'Perfil migração');
+ await p.goto(url);await ready();assert.equal(new URL(p.url()).search,'');const first=await read();assert.equal(first.day,'Quinta');assert.deepEqual(first.legacy,first.before);assert.equal(JSON.parse(first.values.smartWorkoutData).workouts.Quinta[0].id,'cutover-a');assert.equal(JSON.parse(first.values.smartWorkoutProfileV1).profileName,'Perfil migração');
  await p.locator('#startWorkoutBtn').click();await p.waitForFunction(()=>!MeuTreinoWorkoutUI.busy);await p.evaluate(()=>document.querySelector('#exerciseList .set-done-btn').click());await p.waitForFunction(()=>!MeuTreinoWorkoutUI.busy);const marked=await read();assert.equal(JSON.parse(marked.values.smartWorkoutData).weeklyChecks['2026-11-29'].Quinta_0[0],true);assert.deepEqual(marked.legacy,first.legacy);
  await p.reload();await ready();const reopened=await read();assert.equal(JSON.parse(reopened.values.smartWorkoutData).sessions.Quinta.status,'active');assert.equal(JSON.parse(reopened.values.smartWorkoutData).weeklyChecks['2026-11-29'].Quinta_0[0],true);assert.deepEqual(reopened.legacy,first.legacy);assert.equal(reopened.values.meuTreinoMigrationSourceFingerprintV1,first.values.meuTreinoMigrationSourceFingerprintV1);
  // Recover the original session at the reminder boundary, persist its
@@ -62,7 +62,7 @@ const server=http.createServer((req,res)=>{
  await p.reload();await ready();await p.evaluate(()=>openFuturePage());await p.locator('#futureEditor').waitFor({state:'visible'});assert.equal(await p.locator('#futureEditorText').inputValue(),'Ajuste recuperado');await p.locator('#futureEditorSave').click();await settled();assert.equal(await p.evaluate(()=>state.futureAdjustments[0].text),'Ajuste recuperado');assert.equal(await p.evaluate(()=>state.futureDraft??null),null);
  assert.deepEqual((await read()).legacy,first.legacy);
  console.log(JSON.stringify({engine,automaticResume:true,forgottenNotice:true,expiredWorkout:true,noDuplicateHistory:true,editDraft:true,unchangedEdit:true,buildDraft:true,futureDraft:true,legacyUntouched:true}));
- await p.close();const oldMode=await ctx.newPage();await oldMode.goto(base);await oldMode.waitForFunction(()=>document.getElementById('mtSessionGate').dataset.blocked==='true');
+ await p.close();const oldMode=await ctx.newPage();await oldMode.goto(legacyUrl);await oldMode.waitForFunction(()=>document.getElementById('mtSessionGate').dataset.blocked==='true');
  // WebKit may release a destroyed document's native lock asynchronously.
  // Exercise the real explicit retry path rather than accepting a different
  // block reason as proof that the downgrade guard was reached.
@@ -163,7 +163,7 @@ const server=http.createServer((req,res)=>{
   });
   assert.equal(cached.controlled,true);assert.equal(cached.active,'activated');
   assert.equal(cached.html,fs.readFileSync(path.join(root,'index.html'),'utf8'));
-  const original=await rawRead(page);assert.ok(original.values[F]);assert.deepEqual(await sourceRead(page),before);
+  const original=await rawRead(page);assert.ok(original.values[F]);assert.deepEqual(await sourceRead(page),before);assert.equal(new URL(page.url()).search,'');
   const settle=()=>page.waitForFunction(()=>!MeuTreinoWorkoutUI.busy);
   await offlineCtx.setOffline(true);
   try{

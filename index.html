@@ -14701,8 +14701,10 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
  const root=document.documentElement, gate=document.getElementById('mtSessionGate'), msg=document.getElementById('mtSessionMessage'), retry=document.getElementById('mtSessionRetry');
  const name='meu-treino-exclusive-session-v1'; // All paths on this origin share the same localStorage keys.
  let starting=false,started=false;
- // Staged audit entry point only; the stable release is not published.
- const cutover=new URLSearchParams(location.search).get('auditoria-indexeddb')==='1';
+ // IndexedDB is the default on the audit branch. Only local automated
+ // migration fixtures can request the old runtime, and never over a migrated DB.
+ const legacyFixture=location.hostname==='127.0.0.1'&&new URLSearchParams(location.search).get('auditoria-legado')==='1';
+ const cutover=!legacyFixture;
  if(cutover)globalThis.MeuTreinoStartupPending=true;
  function rescueButton(repository){
   if(document.getElementById('mtSessionRescue'))return;

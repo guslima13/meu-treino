@@ -1,14 +1,14 @@
 // Integration test of migration using actual 1.1.41 domain validators.
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
 const playwright=require('playwright'),engine=process.argv[2]||'chromium',root=path.resolve(__dirname,'..');
-const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+(req.url==='/'?'/index.html':new URL(req.url,'http://localhost').pathname));if(!file.startsWith(root+path.sep))return res.writeHead(403).end();try{res.writeHead(200,{'Content-Type':file.endsWith('.html')?'text/html; charset=utf-8':file.endsWith('.js')?'text/javascript':'application/octet-stream'});res.end(fs.readFileSync(file));}catch{res.writeHead(404).end();}});
+const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+(new URL(req.url,'http://localhost').pathname==='/'?'/index.html':new URL(req.url,'http://localhost').pathname));if(!file.startsWith(root+path.sep))return res.writeHead(403).end();try{res.writeHead(200,{'Content-Type':file.endsWith('.html')?'text/html; charset=utf-8':file.endsWith('.js')?'text/javascript':'application/octet-stream'});res.end(fs.readFileSync(file));}catch{res.writeHead(404).end();}});
 (async()=>{
  let browser;
  try{
  await new Promise(r=>server.listen(0,'127.0.0.1',r));browser=await playwright[engine].launch();
  const ctx=await browser.newContext({serviceWorkers:'block'});
  try{
- const p=await ctx.newPage();await p.goto('http://127.0.0.1:'+server.address().port+'/');await p.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
+ const p=await ctx.newPage();await p.goto('http://127.0.0.1:'+server.address().port+'/?auditoria-legado=1');await p.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
  for(const name of ['indexeddb','migration'])await p.addScriptTag({path:path.join(root,'src/storage',name+'.js')});
  const results=await p.evaluate(async()=>{
   const api=MeuTreinoMigration,dbapi=MeuTreinoIndexedDB,K='smartWorkoutData',R='smartWorkoutRecoveryV2',J='smartWorkoutImportJournalV2',P='smartWorkoutProfileV1',D='smartWorkoutFutureDraftV1';

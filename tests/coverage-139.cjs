@@ -33,7 +33,7 @@ assert.deepEqual(executedRanges({functions:[{ranges:[{startOffset:0,endOffset:20
 (async()=>{
  let browser;
  try{
- await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port+'/';
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port+'/?auditoria-legado=1';
  browser=await chromium.launch({headless:true});
  const page=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block',timezoneId:'UTC'});
  await page.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));

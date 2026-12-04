@@ -10,7 +10,7 @@ const server=http.createServer((req,res)=>res.writeHead(200,{'Content-Type':'tex
  browser=await playwright[engine].launch();
  const context=await browser.newContext();
  try{
- const page=await context.newPage();await page.goto('http://127.0.0.1:'+server.address().port+'/');await page.addScriptTag({path:source});
+ const page=await context.newPage();await page.goto('http://127.0.0.1:'+server.address().port+'/?auditoria-legado=1');await page.addScriptTag({path:source});
  const result=await page.evaluate(async()=>{
   const api=MeuTreinoIndexedDB, name='storage-layer-test';
   const check=(condition,label)=>{if(!condition)throw Error(label);};
