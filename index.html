@@ -8101,6 +8101,31 @@ function closeDuplicateExerciseConfirm(){
   pendingDirectExerciseSwap=null;
 }
 
+// Structural operations are valid only in a protected ficha draft.
+function assertFichaStructure(x,targetDay,index){
+ if(!days.includes(targetDay)||!(x.buildMode||x.editRollback)||Object.values(x.sessions||{}).some(s=>isWorkoutOpenStatus(s?.status)||actionDeadline(s)>Date.now()))throw Error('Ficha indisponível');
+ const e=x.workouts[targetDay]?.[index];if(!Number.isInteger(index)||!e)throw Error('Exercício indisponível');
+ return e;
+}
+function prepareFichaReplace(x,targetDay,index,masterId){
+ assertFichaStructure(x,targetDay,index);
+ const master=x.exerciseCatalog.find(e=>e.id===masterId);
+ const selected=master&&x.buildMode?(cardDrafts120(x).find(e=>e.id===master.id)||master):master;
+ if(!selected||Object.values(x.workouts).flat().some(e=>sameExercise(e,selected)))throw Error('Exercício já vinculado ou indisponível');
+ x.workouts[targetDay][index]=structuredClone(selected);
+ if(isAerobicExercise(selected,x))x.workouts[targetDay][index].type='aerobico';
+ weekData(x)[targetDay+'_'+index]=[];
+ return x;
+}
+function prepareFichaSwap(x,targetDay,targetIndex,sourceDay,sourceIndex){
+ const target=assertFichaStructure(x,targetDay,targetIndex),source=assertFichaStructure(x,sourceDay,sourceIndex);
+ if(targetDay===sourceDay||duplicateLinks(x.workouts).length)throw Error('Troca indisponível');
+ x.workouts[targetDay][targetIndex]=structuredClone(source);
+ x.workouts[sourceDay][sourceIndex]=structuredClone(target);
+ const checks=weekData(x);delete checks[targetDay+'_'+targetIndex];delete checks[sourceDay+'_'+sourceIndex];
+ return x;
+}
+
 function confirmDirectExerciseSwap(){
   if(!structuralEditAllowed()) return;
   const pending=pendingDirectExerciseSwap;
@@ -8114,13 +8139,7 @@ function confirmDirectExerciseSwap(){
 
   if(duplicateLinks(state.workouts).length){showCatalogNotice('Exercícios vinculados mais de uma vez','Retire os vínculos repetidos antes de realizar esta troca.');return;}
   recordUndo('Exercícios trocados entre treinos');
-  state.workouts[targetDay][targetIndex]=JSON.parse(JSON.stringify(source));
-  state.workouts[sourceDay][sourceIndex]=JSON.parse(JSON.stringify(target));
-
-  // A conclusão pertence à sessão do dia, não ao exercício em outra sessão.
-  const checks=currentWeekData();
-  delete checks[targetDay+'_'+targetIndex];
-  delete checks[sourceDay+'_'+sourceIndex];
+  prepareFichaSwap(state,targetDay,targetIndex,sourceDay,sourceIndex);
 
   closeReplaceModal();
   save();
@@ -8176,9 +8195,7 @@ function chooseReplacement(index){
   }
 
   recordUndo('Exercício substituído');
-  state.workouts[day][i]=JSON.parse(JSON.stringify(selected));
-  if(isAerobicExercise(selected)) state.workouts[day][i].type='aerobico';
-  currentWeekData()[day+'_'+i]=[];
+  prepareFichaReplace(state,day,i,master.id);
   closeReplaceModal();
   save();
   render();
@@ -8205,6 +8222,35 @@ function closeDeleteDialog(){
   pendingDeleteIndex=null;
 }
 
+function assertFichaRemoval(x,targetDay,index){
+ const e=assertFichaStructure(x,targetDay,index);
+ if(x.editRollback&&!x.buildMode&&x.workouts[targetDay].length<=1)throw Error('Último exercício protegido');
+ return e;
+}
+function prepareFichaDelete(x,targetDay,index){
+ assertFichaRemoval(x,targetDay,index);
+ x.workouts[targetDay].splice(index,1);shiftChecksForDayAfterDelete(targetDay,index,x);
+ return x;
+}
+function prepareFichaMove(x,sourceDay,index,targetDay){
+ const e=assertFichaRemoval(x,sourceDay,index);
+ if(!days.includes(targetDay)||sourceDay===targetDay||days.some(d=>d!==sourceDay&&(x.workouts[d]||[]).some(v=>sameExercise(v,e))))throw Error('Movimentação indisponível');
+ x.workouts[sourceDay].splice(index,1);shiftChecksForDayAfterDelete(sourceDay,index,x);
+ const target=x.workouts[targetDay],n=target.length;target.push(e);delete weekData(x)[targetDay+'_'+n];
+ return x;
+}
+function prepareFichaReorder(x,targetDay,fromIndex,toIndex){
+ assertFichaStructure(x,targetDay,fromIndex);assertFichaStructure(x,targetDay,toIndex);
+ if(fromIndex===toIndex)return false;
+ const list=x.workouts[targetDay],checks=weekData(x);
+ const entries=list.map((_,i)=>Array.isArray(checks[targetDay+'_'+i])?checks[targetDay+'_'+i].slice():undefined);
+ const [e]=list.splice(fromIndex,1);list.splice(toIndex,0,e);
+ const [v]=entries.splice(fromIndex,1);entries.splice(toIndex,0,v);
+ Object.keys(checks).filter(k=>k.startsWith(targetDay+'_')).forEach(k=>delete checks[k]);
+ entries.forEach((v,i)=>{if(v!==undefined)checks[targetDay+'_'+i]=v;});
+ return x;
+}
+
 function confirmDeleteExercise(){
   if(!structuralEditAllowed()||lastExerciseProtected()){closeDeleteDialog();return;}
   const i=pendingDeleteIndex;
@@ -8212,8 +8258,7 @@ function confirmDeleteExercise(){
   closeDeleteDialog();
   if(!exercise) return;
   recordUndo('Exercício excluído');
-  state.workouts[day].splice(i,1);
-  shiftChecksAfterDelete(i);
+  prepareFichaDelete(state,day,i);
   save();
   render();
 }
@@ -8227,27 +8272,10 @@ function moveExerciseToPosition(fromIndex,toIndex){
 
   hideUndo();
 
-  // Move as marcações junto com o exercício correspondente.
-  const checks=currentWeekData();
-  const checkEntries=list.map((_,index)=>{
-    const value=checks[day+'_'+index];
-    return Array.isArray(value)?value.slice():undefined;
-  });
-
   const collapseEntries=list.map((_,index)=>exerciseCollapseOverrides.get(day+'_'+index));
   const [movedCollapse]=collapseEntries.splice(fromIndex,1);collapseEntries.splice(toIndex,0,movedCollapse);
   collapseEntries.forEach((value,index)=>{const key=day+'_'+index;if(value===undefined)exerciseCollapseOverrides.delete(key);else exerciseCollapseOverrides.set(key,value);});
-  const [exercise]=list.splice(fromIndex,1);
-  list.splice(toIndex,0,exercise);
-  const [movedChecks]=checkEntries.splice(fromIndex,1);
-  checkEntries.splice(toIndex,0,movedChecks);
-
-  Object.keys(checks).forEach(key=>{
-    if(key.startsWith(day+'_')) delete checks[key];
-  });
-  checkEntries.forEach((value,index)=>{
-    if(value!==undefined) checks[day+'_'+index]=value;
-  });
+  prepareFichaReorder(state,day,fromIndex,toIndex);
 
   save();
   render();
@@ -8478,15 +8506,7 @@ function moveExerciseToDay(targetDay){
   if(!exercise) return;
   if(days.some(d=>d!==day&&(state.workouts[d]||[]).some(e=>sameExercise(e,exercise)))){showCatalogNotice('Exercício já vinculado','Este exercício já está em um dia da ficha atual.');return;}
   hideUndo();
-  const checks=(currentWeekData()[day+'_'+index]||[]).slice();
-  source.splice(index,1);
-  shiftChecksAfterDelete(index);
-  const target=state.workouts[targetDay]||(state.workouts[targetDay]=[]);
-  const targetIndex=target.length;
-  target.push(exercise);
-  state.weeklyChecks=state.weeklyChecks||{};
-  state.weeklyChecks[weekKey()]=state.weeklyChecks[weekKey()]||{};
-  delete state.weeklyChecks[weekKey()][targetDay+'_'+targetIndex];
+  prepareFichaMove(state,day,index,targetDay);
   closeMoveDayDialog();
   save();
   render();
@@ -9082,8 +9102,8 @@ function saveExerciseCatalogRename(){
   closeCatalogEdit();pendingExerciseRename=null;if(!save())return;renderAllCatalogLists();refreshAllStyledSelects();render();
   document.getElementById('catalogFeedback').textContent=`Exercício renomeado para "${newName}".`;return true;
 }
-function shiftChecksForDayAfterDelete(dayName,index){
- const data=weekData();const next={};Object.keys(data).forEach(key=>{if(!key.startsWith(dayName+'_')){next[key]=data[key];return;}const n=Number(key.slice(dayName.length+1));if(!Number.isInteger(n)||n<index)next[key]=data[key];else if(n>index)next[dayName+'_'+(n-1)]=data[key];});state.weeklyChecks[weekKey()]=next;
+function shiftChecksForDayAfterDelete(dayName,index,source=state){
+ const data=weekData(source);const next={};Object.keys(data).forEach(key=>{if(!key.startsWith(dayName+'_')){next[key]=data[key];return;}const n=Number(key.slice(dayName.length+1));if(!Number.isInteger(n)||n<index)next[key]=data[key];else if(n>index)next[dayName+'_'+(n-1)]=data[key];});source.weeklyChecks[weekKey()]=next;
 }
 function deleteExerciseFromGlobalCatalog(indexValue){
   const variants=getAllExerciseVariants();
@@ -9093,20 +9113,26 @@ function deleteExerciseFromGlobalCatalog(indexValue){
   const label=getExerciseDisplayNames(variants)[index];
   requestCatalogDelete('exercise',{signature:exerciseVariationSignature(exercise),label});
 }
+// A catalog entry can be deleted only if not linked to the current or recoverable ficha.
+function prepareCatalogDelete(x,signature){
+ const master=x.exerciseCatalog.find(e=>exerciseVariationSignature(e)===signature);
+ if(!master)throw Error('Exercício indisponível');
+ const matches=e=>exerciseVariationSignature(e)===signature||e.id===master.id;
+ if(Object.values(x.workouts).flat().some(matches)||protectedRollbackExercises110(x).some(matches))throw Error('Exercício vinculado à ficha');
+ x.exerciseCatalog.filter(e=>exerciseVariationSignature(e)===signature).forEach(e=>{preserveExerciseDropdownValues(e,x);forgetCatalogEdited(x,'exercise',e.id);(x.exerciseIdentity.retired||={})[exerciseVariationSignature(e)]=e.id;});
+ x.exerciseCatalog=x.exerciseCatalog.filter(e=>exerciseVariationSignature(e)!==signature);
+ x.newExercisePickerSignatures=(x.newExercisePickerSignatures||[]).filter(s=>s!==signature);
+ return x;
+}
+
 function performDeleteExerciseFromGlobalCatalog(signature,label){
   if(!signature || ruleLinkedNotice(signature)) return;
   const master=state.exerciseCatalog.find(e=>exerciseVariationSignature(e)===signature);if(master&&Object.values(state.workouts).flat().some(e=>e.id===master.id)){showCatalogNotice('Excluir exercício','Este exercício está vinculado à ficha atual. Retire-o da ficha antes de excluí-lo do cadastro.');return;}
   if(protectedRollbackExercises110().some(e=>exerciseVariationSignature(e)===signature||master&&e.id===master.id)){showCatalogNotice("Excluir exercício","Este exercício está vinculado à ficha que poderá ser restaurada. Conclua ou cancele o modo em andamento antes de excluí-lo.");return;}
   recordUndo('Exercício excluído do cadastro geral');
-  const matches=ex=>exerciseVariationSignature(ex)===signature;
-  [...(state.exerciseCatalog||[]),...Object.values(state.workouts||{}).flat()].filter(matches).forEach(preserveExerciseDropdownValues);
-  state.exerciseCatalog.filter(matches).forEach(e=>{forgetCatalogEdited(state,'exercise',e.id);(state.exerciseIdentity.retired||={})[exerciseVariationSignature(e)]=e.id;});
-  state.exerciseCatalog=(state.exerciseCatalog||[]).filter(ex=>!matches(ex));
+  state.newExercisePickerSignatures=[...newExercisePickerSignatures];
+  prepareCatalogDelete(state,signature);
   newExercisePickerSignatures.delete(signature);persistNewExercisePickerSignatures(true);
-  days.forEach(dayName=>{
-    const list=state.workouts[dayName]||[];
-    for(let i=list.length-1;i>=0;i--) if(matches(list[i])){list.splice(i,1);shiftChecksForDayAfterDelete(dayName,i);}
-  });
   if(!save())return;renderAllCatalogLists();refreshAllStyledSelects();render();
   document.getElementById('catalogFeedback').textContent=`Exercício "${label||'variação'}" excluído com sucesso.`;
 }
