@@ -20,6 +20,9 @@ on:
       - 'tests/indexeddb-backup.cjs'
       - 'tests/indexeddb-reminders.cjs'
       - 'tests/indexeddb-history-cleanup.cjs'
+      - 'tests/indexeddb-workout-ui.cjs'
+      - 'src/storage/workout-ui.js'
+      - 'src/storage/app-rules.js'
       - 'src/scripts/14-audit-navigation.js'
       - 'src/scripts/05-history-review.js'
       - 'src/scripts/core/14-backup-export.js'
@@ -73,6 +76,7 @@ jobs:
       - run: node tests/indexeddb-backup.cjs ${{ matrix.browser }}
       - run: node tests/indexeddb-reminders.cjs ${{ matrix.browser }}
       - run: node tests/indexeddb-history-cleanup.cjs ${{ matrix.browser }}
+      - run: node tests/indexeddb-workout-ui.cjs ${{ matrix.browser }}
       - run: node tests/indexeddb-poc.cjs ${{ matrix.browser }}
       - uses: actions/upload-artifact@v4
         if: always()
