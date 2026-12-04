@@ -75,7 +75,10 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+(req
    const secondId=state.trainingLibrary.current.id,legacy=localStorage.getItem('smartWorkoutData');
    const repository=await MeuTreinoIndexedDB.open({name:'library-ui-audit'});
    const {session}=await MeuTreinoStorageSession.open({repository,legacyStorage:localStorage,rules:MeuTreinoAppRules.create()});
-   window.testLibrarySession=session;MeuTreinoWorkoutUI.attachForAudit(session);openBackupMenu();setLibraryTab('history');
+   window.testLibrarySession=session;
+   const libraryAction=session.libraryAction.bind(session);
+   session.libraryAction=async args=>{window.testLibraryOperationError=null;try{return await libraryAction(args);}catch(e){window.testLibraryOperationError={action:args.action,message:e.message};throw e;}};
+   MeuTreinoWorkoutUI.attachForAudit(session);openBackupMenu();setLibraryTab('history');
    return {firstId,secondId,legacy,history:structuredClone(state.completedWorkouts)};
   });
   const settled=()=>p.waitForFunction(()=>!MeuTreinoWorkoutUI.busy);
@@ -96,7 +99,21 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+(req
   await p.evaluate(()=>setLibraryTab('history'));await request('delete',fixture.secondId);await confirm();
   const deleted=await read();assert.ok(!deleted.archived.includes(fixture.secondId));assert.deepEqual(deleted.history,fixture.history);
   await p.evaluate(()=>setLibraryTab('current'));await request('new');await confirm();
-  const created=await read();assert.equal(created.build,true);assert.equal(created.rollback.current.id,fixture.firstId);assert.equal(created.menuHidden,true);assert.deepEqual(created.history,fixture.history);assert.equal(created.legacy,fixture.legacy);
+  const created=await read();
+  if(!created.build){
+   const diagnosis=await p.evaluate(()=>{
+    const s=testLibrarySession,raw=s.confirmed();
+    let candidate=null,error=null,valid=null,problems=null;
+    try{candidate=s.rules.libraryAction(raw,{action:'new',id:null},day);s.rules.libraryCommit(raw,candidate);s.rules.prepare(candidate,candidate.selectedDay);valid=isValidWorkoutData(candidate);problems=auditIntegrity138(candidate);}catch(e){error=e.message;}
+    return {day,selectedDay:raw.selectedDay,uiBuild:!!state.buildMode,savedBuild:!!s.confirmed().buildMode,revision:s.revision,blocked:s.blocked,busy:s.busy,pending:!!s.pending(),libraryLocked:libraryLocked(),clockUnsafe:clockUnsafe110(),dialog:document.getElementById('libraryConfirm').hidden,notices:[...document.querySelectorAll('.confirm-backdrop:not([hidden]) h2')].map(e=>e.textContent),candidate: candidate?{build:candidate.buildMode,valid,problems}:null,error,operationError:window.testLibraryOperationError||null};
+   });
+   console.error('Diagnóstico da criação de ficha: '+JSON.stringify(diagnosis));
+  }
+  assert.equal(created.build,true,'Criação deve confirmar modo de construção');
+  assert.equal(created.rollback.current.id,fixture.firstId,'Cópia da ficha anterior');
+  assert.equal(created.menuHidden,true,'Menu fechado após confirmação');
+  assert.deepEqual(created.history,fixture.history);
+  assert.equal(created.legacy,fixture.legacy);
   const persisted=await p.evaluate(async()=>JSON.parse((await testLibrarySession.storage.repository.read()).values.smartWorkoutData));
   assert.equal(persisted.buildMode,true);assert.equal(persisted.buildRollback.current.id,fixture.firstId);assert.deepEqual(persisted.completedWorkouts,fixture.history);
   console.log(JSON.stringify({engine,realLibraryUI:true,confirmation:true,activation:true,deletion:true,construction:true,retry:true,historyPreserved:true,legacyUntouched:true}));
