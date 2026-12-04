@@ -1,0 +1,58 @@
+// Test the actual async adapter with the existing app's domain validators and
+// a workout produced by the existing lifecycle, in disposable browser storage.
+const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
+const playwright=require('playwright'),engine=process.argv[2]||'chromium',root=path.resolve(__dirname,'..');
+const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+(req.url==='/'?'/index.html':new URL(req.url,'http://localhost').pathname));if(!file.startsWith(root+path.sep))return res.writeHead(403).end();try{res.writeHead(200,{'Content-Type':file.endsWith('.html')?'text/html; charset=utf-8':file.endsWith('.js')?'text/javascript':'application/octet-stream'});res.end(fs.readFileSync(file));}catch{res.writeHead(404).end();}});
+(async()=>{
+ let browser;
+ try{
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));browser=await playwright[engine].launch();
+ const ctx=await browser.newContext({serviceWorkers:'block',timezoneId:'UTC'});
+ try{
+ const p=await ctx.newPage();await p.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));await p.goto('http://127.0.0.1:'+server.address().port+'/');await p.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
+ for(const name of ['indexeddb','workout-storage'])await p.addScriptTag({path:path.join(root,'src/storage',name+'.js')});
+ const result=await p.evaluate(async()=>{
+  const K='smartWorkoutData',R='smartWorkoutRecoveryV2',D='smartWorkoutFutureDraftV1',C='meuTreinoLastWriteAt';
+  const check=(v,msg)=>{if(!v)throw Error(msg);};
+  const rejects=async(fn,name)=>{try{await fn();}catch(e){if(name)check(e.name===name,'Esperado '+name+' recebido '+e.name);return;}throw Error('Esperava falha');};
+  day='Segunda';check(futureCommit(x=>{const e={id:'persist-test-a',name:'Supino teste',muscle:'Peitoral',equipment:'Barra',execution:'Bilateral',grip:'Pronada',note:'',sets:2,loads:['20','25']};x.exerciseCatalog=[e];x.workouts=Object.fromEntries(days.map(d=>[d,[]]));x.workouts.Segunda=[structuredClone(e)];x.selectedDay=day;delete x.emptyNewLibrary;x.futureAdjustments=[];}),'Preparação');
+  startWorkout();toggleSet(0,0,true);
+  const started=structuredClone(state);check(isWorkoutOpenStatus(started.sessions.Segunda.status),'Treino iniciado');
+  finishWorkout({automatic:true});const finished=structuredClone(state);check(finished.sessions.Segunda.status==='finished'&&finished.completedWorkouts.length===1,'Treino finalizado na versão base');
+  const legacy=localStorage.getItem(K);
+  const repository=await MeuTreinoIndexedDB.open({name:'adapter-test'});
+  try{
+   const first=await repository.migrate({[K]:JSON.stringify(started),[C]:'0'});
+   const options={repository,snapshot:first.snapshot,validateWorkout:x=>isValidWorkoutData(x)&&!auditIntegrity138(x).length,validateDraft:(x,d)=>auditDraftValid138(x,d),newGeneration:()=>newExerciseId('draft-base')};
+   const adapter=new MeuTreinoWorkoutStorage.WorkoutStorage(options);
+   const actualCommit=repository.commit.bind(repository);
+   let release;repository.commit=(...args)=>new Promise((resolve,reject)=>{release=()=>actualCommit(...args).then(resolve,reject);});
+   const writing=adapter.commitWorkout(finished,{clock:Date.now()});
+   check(adapter.busy&&adapter.revision===1&&JSON.parse(adapter.snapshot().values[K]).sessions.Segunda.status!=='finished','Não confirmar antes da transação');
+   await rejects(()=>adapter.commitWorkout(finished),'StoragePendingError');
+   release();const saved=await writing;repository.commit=actualCommit;
+   check(saved.revision===2&&JSON.parse(saved.values[K]).completedWorkouts.length===1&&JSON.parse(saved.values[R]).sessions.Segunda.status===started.sessions.Segunda.status,'Treino confirmado');
+   check(finished.auditDraftGeneration138!==JSON.parse(saved.values[K]).auditDraftGeneration138,'Candidato não alterado');
+   const draft={ficha:finished.trainingLibrary.current.id,exerciseId:null,day:'Segunda',id:null,text:'Rascunho protegido'};
+   const d=await adapter.commitDraft(draft);check(d.revision===3&&JSON.parse(d.values[D]).draft.text===draft.text,'Rascunho');
+   const next=JSON.parse(d.values[K]);next.futureDraft=draft;
+   const originalPut=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(...args){const request=originalPut.apply(this,args);this.transaction.abort();return request;};
+   try{await rejects(()=>adapter.commitWorkout(next));}finally{IDBObjectStore.prototype.put=originalPut;}
+   check(adapter.revision===3&&adapter.pendingSnapshot()?.kind==='workout'&&(await repository.read()).revision===3,'Falha mantém revisão e pendência');
+   await rejects(()=>adapter.commitDraft(null),'StorageUnresolvedError');
+   const pending=adapter.pendingSnapshot();const retried=await adapter.retry();
+   check(retried.revision===4&&retried.values[K]===pending.patch[K]&&JSON.parse(retried.values[K]).futureDraft.text===draft.text&&retried.values[D]==null,'Retry preserva candidato e rascunho');
+   check(JSON.parse(retried.values[K]).completedWorkouts.length===1,'Sem duplicar treino');
+   repository.commit=async()=>{throw Error('falha simulada');};await rejects(()=>adapter.commitDraft(null));repository.commit=actualCommit;
+   const discarded=await adapter.discard();check(discarded.revision===4&&adapter.pendingSnapshot()===null,'Descartar pendência sem alteração');
+   await repository.commit(4,{meuTreinoLastExport:'2026-12-03T15:00:00Z'});
+   await rejects(()=>adapter.commitDraft(null),'StorageConflictError');check(adapter.blocked&&adapter.pendingSnapshot()!==null,'Conflito bloqueado');
+   await rejects(()=>adapter.retry(),'StorageUnresolvedError');
+   check((await repository.read()).revision===5&&localStorage.getItem(K)===legacy,'Outra revisão e legado preservados');
+   return {revision:5,confirmedFinish:true,rollback:true,retry:true,draft:true,conflict:true,legacyPreserved:true};
+  }finally{repository.close();}
+ });
+ assert.equal(result.confirmedFinish,true);console.log(JSON.stringify({engine,...result}));
+ }finally{await ctx.close();}
+ }finally{await browser?.close();server.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});
