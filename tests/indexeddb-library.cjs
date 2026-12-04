@@ -64,19 +64,7 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+(req
   requestLibrary('activate',firstId);confirmLibraryAction();requestLibrary('delete',secondId);confirmLibraryAction();requestLibrary('new');confirmLibraryAction();
   const expected=normalizeState(JSON.parse(localStorage.getItem(K)));
   // Report precise differences without weakening the equality assertion.
-  const differences=(a,b,path='
-  compare(expected.trainingLibrary,actual.trainingLibrary,'Paridade de fichas');
-  compare(expected.buildRollback.snapshot,actual.buildRollback.snapshot,'Paridade do snapshot');
-  compare(expected.completedWorkouts,actual.completedWorkouts,'Paridade do histórico');
-  const strip=e=>{const v=structuredClone(e);delete v.id;return v;};
-  compare(strip(expected.exerciseCatalog.find(e=>e.name===exercise.name)),strip(actual.exerciseCatalog.find(e=>e.name===exercise.name)),'Paridade do cadastro');
-  return {registration:true,duplicate:true,activation:true,deletion:true,construction:true,rollback:true,retry:true,reopen:true,parity:true};
- });
- assert.equal(result.parity,true);console.log(JSON.stringify({engine,...result}));
- }finally{await ctx.close();}
- }finally{await browser?.close();server.close();}
-})().catch(e=>{console.error(e);process.exitCode=1;});
-,out=[])=>{
+  const differences=(a,b,path='snapshot',out=[])=>{
    if(auditCanonical138(a)===auditCanonical138(b))return out;
    if(a&&b&&typeof a==='object'&&typeof b==='object'&&Array.isArray(a)===Array.isArray(b)){
     for(const key of new Set([...Object.keys(a),...Object.keys(b)])){
