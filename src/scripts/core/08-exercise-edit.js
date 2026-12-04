@@ -537,6 +537,26 @@ document.body.classList.remove('exercise-page-open');
 
 }
 
+// Modern construction/editing drafts keep changes separate from the master catalog.
+function prepareFichaCard(source,targetDay,input,{adding=false,index=null}={}){
+ if(!days.includes(targetDay)||!Array.isArray((source.editRollback||source.buildRollback)?.cardCatalogDrafts)||Object.values(source.sessions||{}).some(s=>isWorkoutOpenStatus(s?.status)||actionDeadline(s)>Date.now()))throw Error('Ficha indisponível para edição');
+ const list=source.workouts[targetDay],old=adding?source.exerciseCatalog.find(e=>e.id===input.id):list[index];
+ if(!old||old.id!==input.id||!Number.isInteger(input.sets)||input.sets<1||input.sets>Math.max(5,Number(old.sets)||1)||!Array.isArray(input.loads)||input.loads.length>input.sets||input.loads.some(v=>String(v).trim()&&!validUnitValue123(v,exerciseUnit123(input,source))))throw Error('Exercício inválido');
+ if(adding&&Object.values(source.workouts).flat().some(e=>sameExercise(e,old)))throw Error('Exercício já vinculado');
+ if(adding&&['muscle','equipment','execution'].some(k=>exerciseAttributeKey(old,k)!==exerciseAttributeKey(input,k)))throw Error('Atributos exigem nova variação');
+ const candidates=[...(source.exerciseCatalog||[]),...Object.values(source.workouts).flat(),...cardDrafts120(source)];
+ if(registrationConflictIn(candidates,input,old)||muscleCorrectionNameConflict(input,old,candidates))throw Error('Variação incompatível');
+ const e=structuredClone(input);
+ if(adding){stageCard120(source,e,old,true);list.push(e);}
+ else{
+  list[index]=e;stageCard120(source,e,old);
+  const data=(source.weeklyChecks||={})[weekKey()]||={},k=targetDay+'_'+index;
+  if(Array.isArray(data[k]))data[k]=Array.from({length:e.sets},(_,j)=>data[k][j]===true);
+  for(const d of days)(source.workouts[d]||[]).forEach(other=>{if(other!==e&&sameExercise(other,old))for(const key of ['id','name','muscle','equipment','execution','grip'])other[key]=e[key];});
+ }
+ return source;
+}
+
 function saveExercise(ev){
  ev.preventDefault();if(!validateDurationFields())return;if(catalogEditing){saveSharedCatalogExercise();return;}
  const old=formOriginal();if(!old)return;
@@ -552,7 +572,8 @@ function saveExercise(ev){
  const conflict=duplicateVariation(e,old);if(conflict){variationCollision(conflict);return;}
  if(!validFormAttributes(old,e,()=>saveExercise(ev)))return;
  hideUndo();
- if(adding){if(!stageCard120(state,e,old,true))upsertExerciseCatalog(e,old);state.workouts[buildAddDay].push(structuredClone(e));}
+ if(Array.isArray((state.editRollback||state.buildRollback)?.cardCatalogDrafts)&&(adding||fDay.value===day)){try{prepareFichaCard(state,adding?buildAddDay:day,e,{adding,index:editIndex});}catch(err){showCatalogNotice('Editar exercício',err.message);return;}}
+ else if(adding){if(!stageCard120(state,e,old,true))upsertExerciseCatalog(e,old);state.workouts[buildAddDay].push(structuredClone(e));}
  else{
   const sourceDay=day,idx=editIndex,targetDay=structuralEditAllowed()?fDay.value:day;
   if(targetDay!==sourceDay&&lastExerciseProtected())return;
