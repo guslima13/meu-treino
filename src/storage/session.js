@@ -95,6 +95,29 @@
    if(confirmed!==true)throw Error('Confirmação obrigatória');
    return this.mutate(selectedDay,x=>this.rules.renameExercise(x,signature,newName,variation));
   }
+  async futureAction(operation){
+   this.storage.guard();
+   const candidate=this.confirmed();
+   this.rules.futureAction(candidate,operation);
+   // Unlike a ficha save, legacy futureCommit does not prune or change
+   // weekly progress or selected day. Preserve the exact domain behavior.
+   const now=this.rules.now();
+   await this.storage.commitWorkout(candidate,{clock:this.rules.clockUnsafe()?null:now});
+   return this.confirmed();
+  }
+  async protectFutureDraft(desired){
+   this.storage.guard();
+   const candidate=this.confirmed();
+   if(this.rules.validateDraft(candidate,desired)!==true)throw Error('Rascunho inconsistente');
+   if(desired!==null&&!this.rules.currentFutureTarget(candidate,desired))throw Error('Ficha indisponível');
+   const raw=this.storage.snapshot().values[DATA];
+   // First protection on an old/empty base creates a durable generation.
+   if(raw==null||!JSON.parse(raw).auditDraftGeneration138){
+    if(desired===null)delete candidate.futureDraft;else candidate.futureDraft=structuredClone(desired);
+    await this.storage.commitWorkout(candidate);
+   }else await this.storage.commitDraft(desired);
+   return this.confirmed();
+  }
   async fichaMode({action,confirmed=false,confirmedLoss=false,selectedDay}){
    if(confirmed!==true)throw Error('Confirmação da operação obrigatória');
    this.storage.guard();
