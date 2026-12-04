@@ -10,19 +10,11 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+(req
  const ctx=await browser.newContext({serviceWorkers:'block',timezoneId:'UTC'});
  try{
  const p=await ctx.newPage();await p.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));await p.goto('http://127.0.0.1:'+server.address().port+'/');await p.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
- for(const name of ['indexeddb','migration','workout-storage','session'])await p.addScriptTag({path:path.join(root,'src/storage',name+'.js')});
  const result=await p.evaluate(async()=>{
   const K='smartWorkoutData',R='smartWorkoutRecoveryV2',D='smartWorkoutFutureDraftV1',P='smartWorkoutProfileV1';
   const check=(v,msg)=>{if(!v)throw Error(msg);};
   const rejects=async(fn)=>{try{await fn();}catch(e){return e;}throw Error('Esperava falha');};
-  const rules={
-   classifyWorkout(x){if(!isValidWorkoutData(x))return 'invalid';try{auditDeduplicate138(x);}catch{return 'conflict';}try{const y=normalizeState(x);return isValidWorkoutData(y)&&!auditIntegrity138(y).length?'valid':'conflict';}catch{return 'invalid';}},
-   validateMetadata(v){try{if(v[P]!=null)validateBackupProfile(JSON.parse(v[P]));validateBackupSettings(Object.fromEntries(backupSettingKeys().map(k=>[k,v[k]??null])));if(v[D]!=null){const o=JSON.parse(v[D]);if(!o||typeof o.generation!=='string'||!Object.hasOwn(o,'draft'))return false;if(v[K]!=null){const x=normalizeState(JSON.parse(v[K]));if(o.generation===x.auditDraftGeneration138&&!auditDraftValid138(x,o.draft))return false;}}return true;}catch{return false;}},
-   validateWorkout:x=>isValidWorkoutData(x)&&!auditIntegrity138(x).length,
-   validateDraft:(x,d)=>auditDraftValid138(x,d),newGeneration:()=>newExerciseId('draft-base'),
-   fresh:()=>freshWorkoutState(),normalize:x=>normalizeState(x),isOpen:isWorkoutOpenStatus,
-   finish:prepareFinishedWorkout,prepare:prepareWorkoutForSave,clockUnsafe:clockUnsafe110,now:()=>Date.now()
-  };
+  const rules=MeuTreinoAppRules.create();
   day='Segunda';check(futureCommit(x=>{const e={id:'integration-a',name:'Supino integração',muscle:'Peitoral',equipment:'Barra',execution:'Bilateral',grip:'Pronada',note:'',sets:2,loads:['20','25']};x.exerciseCatalog=[e];x.workouts=Object.fromEntries(days.map(d=>[d,[]]));x.workouts.Segunda=[structuredClone(e)];x.selectedDay=day;delete x.emptyNewLibrary;x.futureAdjustments=[];}),'Preparação da ficha');
   startWorkout();toggleSet(0,0,true);
   const raw=localStorage.getItem(K);check(JSON.parse(raw).sessions.Segunda.status==='active','Treino real em andamento');
@@ -66,7 +58,27 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+(req
   check(state.sessions.Segunda.status===result.sessions.Segunda.status&&state.sessions.Segunda.returnExpiresAt===result.sessions.Segunda.returnExpiresAt,'Paridade janela de retorno');
   return {migration:true,finish:true,rollback:true,retry:true,reopen:true,parity:true};
  });
- assert.equal(result.parity,true);console.log(JSON.stringify({engine,...result}));
+ assert.equal(result.parity,true);
+ // Verify the real bootstrap never starts the legacy runtime over a
+ // migrated default database, without injecting modules into the page.
+ const baseline=await p.evaluate(async()=>{
+  const repository=await MeuTreinoIndexedDB.open();
+  const rules=MeuTreinoAppRules.create();
+  const {session}=await MeuTreinoStorageSession.open({repository,legacyStorage:localStorage,rules});
+  const snapshot=session.storage.snapshot(),legacy=localStorage.getItem('smartWorkoutData');
+  session.close();return {snapshot,legacy};
+ });
+ await p.reload();
+ await p.locator('#mtSessionMessage').filter({hasText:'A abertura no modo anterior foi bloqueada'}).waitFor({state:'visible',timeout:15000});
+ assert.equal(await p.locator('#mtSessionGate').isVisible(),true);
+ const after=await p.evaluate(async()=>{
+  const repository=await MeuTreinoIndexedDB.open();
+  try{return {snapshot:await repository.read(),legacy:localStorage.getItem('smartWorkoutData'),legacyStarted:typeof state!=='undefined'};}finally{repository.close();}
+ });
+ assert.equal(after.legacyStarted,false);
+ assert.deepEqual(after.snapshot,baseline.snapshot);
+ assert.equal(after.legacy,baseline.legacy);
+ console.log(JSON.stringify({engine,...result,realBuild:true,startupProtection:true}));
  }finally{await ctx.close();}
  }finally{await browser?.close();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
