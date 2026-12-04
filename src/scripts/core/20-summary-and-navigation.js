@@ -284,7 +284,8 @@ document.getElementById('headerMenuTrigger')?.addEventListener('click',toggleHea
     const available=Math.max(0,Math.floor(bottom-menu.getBoundingClientRect().top-8));
     menu.style.setProperty('--menu-available-height',available+'px');
   }
-  toggle.addEventListener('click',()=>{expanded=!expanded;apply();try{localStorage.setItem(key,expanded?'1':'0');}catch(_){}fit();});
+  globalThis.auditApplyMenuPreference=()=>{try{expanded=(globalThis.MeuTreinoWorkoutUI?.active?MeuTreinoWorkoutUI.readSetting(key):localStorage.getItem(key))==='1';}catch(_){}apply();fit();};
+  toggle.addEventListener('click',()=>{const next=!expanded;if(globalThis.MeuTreinoWorkoutUI?.route('savePreference',{key,value:next?'1':'0'},auditApplyMenuPreference))return;expanded=next;apply();try{localStorage.setItem(key,expanded?'1':'0');}catch(_){}fit();});
   document.getElementById('headerMenuTrigger')?.addEventListener('click',fit);
   window.addEventListener('resize',fit);
   window.visualViewport?.addEventListener('resize',fit);

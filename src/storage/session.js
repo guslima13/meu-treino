@@ -146,6 +146,22 @@
    }else await this.storage.commitDraft(desired);
    return this.confirmed();
   }
+  async saveProfile(profile){
+   this.storage.guard();
+   const serialized=JSON.stringify(profile),values=this.storage.snapshot().values;
+   if(!profile||this.rules.validateMetadata({...values,smartWorkoutProfileV1:serialized})!==true)throw Error('Perfil inválido');
+   if(values.smartWorkoutProfileV1===serialized)return;
+   await this.storage.begin({smartWorkoutProfileV1:serialized},'profile');
+  }
+  async savePreference({key,value}){
+   this.storage.guard();
+   if(!['smartWorkoutUiState_v1','meuTreinoMenuDescriptionsExpanded'].includes(key)||typeof value!=='string')throw Error('Preferência inválida');
+   if(key==='meuTreinoMenuDescriptionsExpanded'&&!['0','1'].includes(value))throw Error('Preferência inválida');
+   const values=this.storage.snapshot().values;
+   if(this.rules.validateMetadata({...values,[key]:value})!==true)throw Error('Preferência inválida');
+   if(values[key]===value)return;
+   await this.storage.begin({[key]:value},'preference');
+  }
   reminderDue({busy=false}={}){
    return this.rules.backupReminderDue(this.storage.snapshot().values,this.rules.now(),busy||this.busy||this.blocked||!!this.pending());
   }
@@ -232,7 +248,7 @@
    if(values[DRAFT]!=null){const overlay=JSON.parse(values[DRAFT]);if(overlay.generation===x.auditDraftGeneration138){if(overlay.draft===null)delete x.futureDraft;else x.futureDraft=overlay.draft;}}
    if(editorDraft!==undefined){if(!this.rules.validateDraft(x,editorDraft))throw Error('Rascunho inconsistente');if(editorDraft===null)delete x.futureDraft;else x.futureDraft=structuredClone(editorDraft);}
    if(x.futureDraft!=null&&!this.rules.validateDraft(x,x.futureDraft))throw Error('Rascunho inconsistente');
-   const settings=Object.fromEntries(['smartWorkoutNewExercisePickerSignatures','smartWorkoutUiState_v1','meuTreinoHistoryReviewAtV1'].map(k=>[k,values[k]??null]));
+   const settings=Object.fromEntries(['smartWorkoutNewExercisePickerSignatures','smartWorkoutUiState_v1','meuTreinoHistoryReviewAtV1','meuTreinoMenuDescriptionsExpanded'].map(k=>[k,values[k]??null]));
    settings.smartWorkoutNewExercisePickerSignatures=JSON.stringify(x.newExercisePickerSignatures||[]);
    const payload=this.rules.backupPayload(x,JSON.parse(values.smartWorkoutProfileV1??'null'),settings,new Date(this.rules.now()));
    if(x.futureDraft!=null)payload.futureDraft=structuredClone(x.futureDraft);
@@ -242,7 +258,7 @@
   backupPayload(){
    const snapshot=this.storage.snapshot(),x=this.confirmed();
    const profile=JSON.parse(snapshot.values.smartWorkoutProfileV1??'null');
-   const settings=Object.fromEntries(['smartWorkoutNewExercisePickerSignatures','smartWorkoutUiState_v1','meuTreinoHistoryReviewAtV1'].map(k=>[k,snapshot.values[k]??null]));
+   const settings=Object.fromEntries(['smartWorkoutNewExercisePickerSignatures','smartWorkoutUiState_v1','meuTreinoHistoryReviewAtV1','meuTreinoMenuDescriptionsExpanded'].map(k=>[k,snapshot.values[k]??null]));
    settings.smartWorkoutNewExercisePickerSignatures=JSON.stringify(x.newExercisePickerSignatures||JSON.parse(settings.smartWorkoutNewExercisePickerSignatures||'[]'));
    return this.rules.backupPayload(x,profile,settings,new Date(this.rules.now()));
   }

@@ -380,5 +380,29 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+(req
   assert.equal(final.keys.length,1);assert.equal(final.legacy,null);assert.equal(final.other,'preserve');
   console.log(JSON.stringify({engine,realRescueUI:true,pendingDraftExport:true,resetCancel:true,typedConfirmation:true,reset:true,otherDataPreserved:true}));
  }finally{await rescueCtx.close();}
+ const profileCtx=await browser.newContext({serviceWorkers:'block',timezoneId:'UTC'});
+ try{
+  const p=await profileCtx.newPage();await p.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));await p.goto('http://127.0.0.1:'+server.address().port+'/');await p.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
+  const fixture=await p.evaluate(async()=>{
+   day='Segunda';if(!futureCommit(x=>{const e={id:'profile-ui-a',name:'Supino perfil',muscle:'Peitoral',equipment:'Barra',execution:'Bilateral',grip:'Pronada',sets:2,loads:['20','25'],note:''};x.exerciseCatalog=[e];x.workouts=Object.fromEntries(days.map(d=>[d,[]]));x.workouts.Segunda=[structuredClone(e)];x.selectedDay=day;delete x.emptyNewLibrary;x.futureAdjustments=[];}))throw Error('Fixture');
+   localStorage.setItem('smartWorkoutProfileV1',JSON.stringify({profileName:'Nome anterior',profileBirth:'01/01/1990',profileHeight:'1,70',profileWeight:'70'}));localStorage.setItem('meuTreinoMenuDescriptionsExpanded','0');
+   const keys=['smartWorkoutData','smartWorkoutProfileV1','meuTreinoMenuDescriptionsExpanded','smartWorkoutUiState_v1'];const legacy=Object.fromEntries(keys.map(k=>[k,localStorage.getItem(k)]));
+   const repository=await MeuTreinoIndexedDB.open({name:'profile-ui-audit'});const {session}=await MeuTreinoStorageSession.open({repository,legacyStorage:localStorage,rules:MeuTreinoAppRules.create()});window.testProfileSession=session;MeuTreinoWorkoutUI.attachForAudit(session);openMyProfile();return {legacy,keys};
+  });
+  const settled=()=>p.waitForFunction(()=>!MeuTreinoWorkoutUI.busy);
+  const read=()=>p.evaluate(keys=>({values:testProfileSession.storage.snapshot().values,legacy:Object.fromEntries(keys.map(k=>[k,localStorage.getItem(k)])),revision:testProfileSession.revision}),fixture.keys);
+  assert.equal(await p.locator('#profileName').inputValue(),'Nome anterior');
+  const before=await read();await p.locator('#profileName').fill('Nome atualizado');await p.locator('#profileHeight').fill('175');await p.locator('#profileWeight').fill('75');
+  await p.evaluate(()=>{window.originalPut=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(...args){const request=window.originalPut.apply(this,args);this.transaction.abort();return request;};});
+  await p.locator('#profileSave').click();await p.locator('#auditIndexedDBSaveFailure').waitFor({state:'visible'});assert.deepEqual(await read(),before);assert.equal(await p.locator('#profileName').inputValue(),'Nome atualizado');assert.equal(await p.locator('#myProfilePage').isVisible(),true);
+  await p.evaluate(()=>{IDBObjectStore.prototype.put=window.originalPut;});await p.locator('#auditIndexedDBSaveFailure').getByRole('button',{name:'Tentar novamente'}).click();await settled();
+  const saved=await read();assert.equal(JSON.parse(saved.values.smartWorkoutProfileV1).profileName,'Nome atualizado');assert.equal(JSON.parse(saved.values.smartWorkoutProfileV1).profileHeight,'1,75');assert.equal(saved.values.smartWorkoutData,before.values.smartWorkoutData);assert.equal(await p.locator('#myProfilePage').isVisible(),false);
+  await p.evaluate(()=>openMyProfile());assert.equal(await p.locator('#profileName').inputValue(),'Nome atualizado');await p.evaluate(()=>closeMyProfile());
+  await p.evaluate(()=>{document.getElementById('menuDescriptionsToggle').click();});await settled();assert.equal((await read()).values.meuTreinoMenuDescriptionsExpanded,'1');assert.equal(await p.locator('#menuDescriptionsToggle').getAttribute('aria-expanded'),'true');
+  const payload=await p.evaluate(()=>testProfileSession.backupPayload());assert.equal(payload.backupProfile.profileName,'Nome atualizado');assert.equal(payload.backupSettings.meuTreinoMenuDescriptionsExpanded,'1');
+  const reopened=await p.evaluate(async()=>{const repository=await MeuTreinoIndexedDB.open({name:'profile-ui-audit'});const {session}=await MeuTreinoStorageSession.open({repository,legacyStorage:localStorage,rules:MeuTreinoAppRules.create()});const v=session.storage.snapshot().values;session.close();return v;});
+  assert.equal(reopened.smartWorkoutProfileV1,saved.values.smartWorkoutProfileV1);assert.equal(reopened.meuTreinoMenuDescriptionsExpanded,'1');assert.deepEqual((await read()).legacy,fixture.legacy);
+  console.log(JSON.stringify({engine,realProfileUI:true,save:true,retry:true,menuPreference:true,backup:true,reopen:true,legacyUntouched:true}));
+ }finally{await profileCtx.close();}
  }finally{await browser?.close();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

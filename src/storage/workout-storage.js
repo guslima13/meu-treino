@@ -55,7 +55,7 @@
    const generation=this.newGeneration();
    if(typeof generation!=='string'||!generation||generation===next.auditDraftGeneration138)throw Error('Geração inválida');
    next.auditDraftGeneration138=generation;this.checkWorkout(next);
-   const allowed=new Set(['smartWorkoutProfileV1','smartWorkoutNewExercisePickerSignatures','smartWorkoutUiState_v1','meuTreinoHistoryReviewAtV1']);
+   const allowed=new Set(['smartWorkoutProfileV1','smartWorkoutNewExercisePickerSignatures','smartWorkoutUiState_v1','meuTreinoHistoryReviewAtV1','meuTreinoMenuDescriptionsExpanded']);
    for(const [k,v] of Object.entries(metadata))if(!allowed.has(k)||!(v===null||typeof v==='string'))throw Error('Configuração inválida');
    const patch={...metadata,[DATA]:JSON.stringify(next),[DRAFT]:null,smartWorkoutUndoHistory:null,smartWorkoutImportJournalV2:null};
    const previous=value(this.confirmed,DATA);

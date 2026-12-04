@@ -10,7 +10,7 @@
  const FINGERPRINT='meuTreinoMigrationSourceFingerprintV1',RESET='meuTreinoResetPendingV1';
  const PROFILE='smartWorkoutProfileV1',DRAFT_ORIGINAL='meuTreinoRecoveryDraftOriginalV1';
  const KEYS=Object.freeze([DATA,RECOVERY,ORIGINAL,JOURNAL,DRAFT,PROFILE,...SETTINGS,'smartWorkoutUndoHistory','meuTreinoLastWriteAt','meuTreinoLastExport','meuTreinoBackupSnooze','meuTreinoBackupFirstUse','meuTreinoStorageAlertAt','meuTreinoMenuDescriptionsExpanded','meuTreinoStoragePersistenceRequestedV1']);
- const journalKeys=new Set([DATA,PROFILE,...SETTINGS]);
+ const journalKeys=new Set([DATA,PROFILE,...SETTINGS,'meuTreinoMenuDescriptionsExpanded']);
  class MigrationError extends Error{constructor(code){super(code);this.name='MigrationError';this.code=code;}}
  function capture(storage){return Object.fromEntries(KEYS.map(k=>[k,storage.getItem(k)]));}
  function equal(a,b){return KEYS.every(k=>(a[k]??null)===(b[k]??null));}
