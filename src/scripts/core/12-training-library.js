@@ -75,6 +75,9 @@ function prepareCancelBuild(source){
  Object.assign(next,structuredClone(r.snapshot));if(!Array.isArray(r.cardCatalogDrafts))syncRestoredWorkouts110(next);next.todayNoticeDismissedDate=r.todayNoticeDismissedDate;next.todayNoticeResumeAt=r.todayNoticeResumeAt;
  if(r.emptyNewLibrary)next.emptyNewLibrary=true;else delete next.emptyNewLibrary;
  next.buildMode=false;delete next.buildRollback;
+ // Legacy rendering creates empty check arrays for the restored ficha.
+ // Materialize them on the candidate before saving, preserving existing marks.
+ for(const d of days)(next.workouts[d]||[]).forEach((_,i)=>checksFor(d,i,next));
  return next;
 }
 function cancelBuild(){
