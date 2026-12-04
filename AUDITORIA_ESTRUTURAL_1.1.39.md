@@ -74,3 +74,8 @@ A extração inicial é organizacional, não modularização semântica. Regras 
 - Execução 47231884725: cinco suítes aprovadas, incluindo limpeza CSS e abertura silenciosa.
 - Centralizados o cálculo do limite de séries (função pura com valor e referência explícitos) e a sincronização dos campos de carga/controles no arquivo de edição de exercícios. Eventos de entrada e botões delegam a lógica comum, preservando seus limites históricos distintos, tratamento de campo vazio, validação e bloqueios anteriores. Nenhuma alteração na persistência.
 - Teste de equivalência do cálculo para 154 combinações, além de crescimento/redução, campo vazio, quantidade legada acima de cinco e ausência de mutação no armazenamento. Validação pendente. A divisão de fontes continua usando scripts clássicos e globais; não se declara isolamento semântico completo.
+
+## Etapa 12 — dependências internas: navegação no retorno
+- Execução 47234138546: cinco suítes aprovadas, incluindo centralização de séries.
+- Centralizada a rotina de retorno ao dia do calendário, anteriormente duplicada nos eventos visibilitychange e pageshow. Mantidos os mesmos seis bloqueios, ordem de avaliação, eventos, chamadas de renderização e persistência, e o tratamento separado da inicialização e da recuperação de sessão.
+- Teste de retorno permitido, treino ativo e cinco bloqueios (construção, edição, alterações não salvas, conflito de sessão, leitura de armazenamento bloqueada), com confirmação da preservação dos dados e da navegação quando bloqueada. A simulação dos cinco bloqueios usa estado descartável; não substitui testes reais de falhas de armazenamento. Validação pendente.

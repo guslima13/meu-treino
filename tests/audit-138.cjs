@@ -219,6 +219,38 @@ const server=http.createServer((req,res)=>{
     day='Segunda';
     return futureCommit(x=>{const e=(id,name)=>({id,name,muscle:'Peitoral',equipment:'Barra',execution:'Bilateral',grip:'Pronada',note:'',sets:2,loads:['20','25']});const first=e('audit-a','Supino A'),second=e('audit-b','Supino B');x.exerciseCatalog=[first,second];x.workouts=Object.fromEntries(days.map(d=>[d,[]]));x.workouts.Segunda=[structuredClone(first),structuredClone(second)];x.selectedDay=day;delete x.emptyNewLibrary;x.futureAdjustments=[{id:'audit-note',ficha:x.trainingLibrary.current.id,exerciseId:'audit-a',day:null,text:'Preservar ajuste',done:false}];});
   });
+  await check('retorno ao aplicativo: calendário somente sem treino, edição ou bloqueio',async()=>{
+    const c=await browser.newContext();try{
+      const a=await c.newPage();await a.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));await a.goto(url);
+      await a.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
+      assert.equal(await seed138(a),true);
+      const result=await a.evaluate(()=>{
+        const today=calendarWorkoutDay(),other=days.find(d=>d!==today);
+        // A navegação permitida atualiza a seleção, não as cargas ou exercícios.
+        day=other;const workouts=JSON.stringify(state.workouts);
+        resumeCalendarOnReturn139();
+        const normal={day,stored:readUiState().selectedDay,unchanged:workouts===JSON.stringify(state.workouts)};
+        const guards=[];
+        const check=(name,set,restore)=>{
+          day=other;const ui=localStorage.getItem(UI_STATE_KEY),data=localStorage.getItem('smartWorkoutData');
+          try{set();resumeCalendarOnReturn139();guards.push({name,kept:day===other,ui:ui===localStorage.getItem(UI_STATE_KEY),data:data===localStorage.getItem('smartWorkoutData')});}
+          finally{restore();}
+        };
+        const build=state.buildMode,edit=state.editRollback,unsaved=unsaved110,conflict=tabConflict,blocked=workoutStorageReadBlocked;
+        check('build',()=>{state.buildMode=true;},()=>{state.buildMode=build;});
+        check('edit',()=>{state.editRollback={};},()=>{state.editRollback=edit;});
+        check('unsaved',()=>{unsaved110={};},()=>{unsaved110=unsaved;});
+        check('conflict',()=>{tabConflict=true;},()=>{tabConflict=conflict;});
+        check('storage',()=>{workoutStorageReadBlocked=true;},()=>{workoutStorageReadBlocked=blocked;});
+        return {today,normal,guards};
+      });
+      assert.deepEqual(result.normal,{day:result.today,stored:result.today,unchanged:true});
+      assert.equal(result.guards.length,5);assert.ok(result.guards.every(g=>g.kept&&g.ui&&g.data),JSON.stringify(result.guards));
+      await a.evaluate(()=>{day='Segunda';startWorkout();});
+      assert.equal(await a.evaluate(()=>state.sessions.Segunda.status),'active');
+      assert.equal(await a.evaluate(()=>{const before=localStorage.getItem('smartWorkoutData'),ui=localStorage.getItem(UI_STATE_KEY);resumeCalendarOnReturn139();return day==='Segunda'&&state.sessions.Segunda.status==='active'&&before===localStorage.getItem('smartWorkoutData')&&ui===localStorage.getItem(UI_STATE_KEY);}),true);
+    }finally{await c.close();}
+  });
   await check('ficha: cancelar construção restaura exercícios, planejamento e ajustes',async()=>{
     const c=await browser.newContext();try{
       const a=await c.newPage();await a.goto(url);await a.locator('#mtSessionGate').waitFor({state:'hidden'});

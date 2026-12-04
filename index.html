@@ -10706,14 +10706,20 @@ function setResumeWorkoutDay(target){
   persistUiState();
 })();
 // Ao voltar de segundo plano, mantém o dia em edição/construção; nos demais casos, dia do calendário.
+function resumeCalendarOnReturn139(){
+  if(!hasWorkoutInProgress()&&!state.buildMode&&!state.editRollback&&!unsaved110&&!tabConflict&&!workoutStorageReadBlocked){
+    setResumeWorkoutDay(calendarWorkoutDay());
+    persistUiState();
+  }
+}
 let workoutWasHidden=document.hidden;
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){workoutWasHidden=true;closeHeaderMenu();return;}
   if(!workoutWasHidden)return;workoutWasHidden=false;
-  if(!hasWorkoutInProgress()&&!state.buildMode&&!state.editRollback&&!unsaved110&&!tabConflict&&!workoutStorageReadBlocked){setResumeWorkoutDay(calendarWorkoutDay());persistUiState();}
+  resumeCalendarOnReturn139();
 });
 window.addEventListener('pageshow',event=>{
-  if(event.persisted&&!hasWorkoutInProgress()&&!state.buildMode&&!state.editRollback&&!unsaved110&&!tabConflict&&!workoutStorageReadBlocked){setResumeWorkoutDay(calendarWorkoutDay());persistUiState();}
+  if(event.persisted)resumeCalendarOnReturn139();
 });
 bindExerciseDrag();
 window.addEventListener('pageshow',()=>{
