@@ -32,7 +32,7 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+(req
  await p.evaluate(()=>changeLoad(0,1,'35'));await settled();
  await p.evaluate(()=>document.querySelector('#exerciseList .exercise-done-btn').click());await settled();
  assert.deepEqual((await read()).marks.slice(0,2),[true,true]);
- await p.locator('#finishWorkoutBtn').click();await settled();
+ await p.locator('#finishWorkoutBtn').click();const firstFinishClick=await p.evaluate(()=>performance.now());await settled();
  const final=await read();assert.equal(final.status,'finished');assert.equal(final.history.length,1);assert.deepEqual(final.history[0].exercises[0].loads,['20','35']);
  assert.equal(final.legacy,initial);
  // Exercise both existing confirmation dialogs with the IndexedDB bridge active.
@@ -51,8 +51,13 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+(req
  await p.evaluate(()=>returnDay());await p.locator('#returnConfirm').waitFor({state:'visible'});
  await p.locator('#returnConfirm .primary').click();await settled();
  const returned=await read();assert.equal(returned.status,'active');assert.deepEqual(returned.marks.slice(0,2),[true,true]);
+ // The same critical button intentionally ignores repeated clicks within 400ms.
+ // Use the page's monotonic clock to ensure this is a separate user action.
+ await p.waitForFunction(first=>performance.now()-first>=450,firstFinishClick);
  await p.locator('#finishWorkoutBtn').click();await settled();
- const finishedAgain=await read();assert.equal(finishedAgain.status,'finished');assert.equal(finishedAgain.history.length,1);assert.equal(finishedAgain.history[0].id,originalId);assert.equal(finishedAgain.legacy,initial);
+ const finishedAgain=await read();
+ if(finishedAgain.status!=='finished')console.error('Diagnóstico da nova finalização:',await p.evaluate(()=>({day,status:state.sessions[day]?.status,confirmedStatus:testWorkoutSession.confirmed().sessions[day]?.status,revision:testWorkoutSession.revision,pending:testWorkoutSession.pending()?.kind,blocked:testWorkoutSession.blocked,clock:clockUnsafe110(),tabConflict,dialogs:[...document.querySelectorAll('.confirm-backdrop:not([hidden]) h2')].map(e=>e.textContent)})));
+assert.equal(finishedAgain.status,'finished');assert.equal(finishedAgain.history.length,1);assert.equal(finishedAgain.history[0].id,originalId);assert.equal(finishedAgain.legacy,initial);
  const persisted=await p.evaluate(async()=>{const s=await testWorkoutSession.storage.repository.read();return JSON.parse(s.values.smartWorkoutData);});
  assert.equal(persisted.completedWorkouts.length,1);
  assert.deepEqual(persisted.completedWorkouts[0].exercises[0].loads,['20','35']);
