@@ -11,6 +11,8 @@ on:
       - 'src/storage/session.js'
       - 'tests/indexeddb-session.cjs'
       - 'tests/indexeddb-active-workout.cjs'
+      - 'tests/indexeddb-reopen-workout.cjs'
+      - 'src/scripts/core/13-workout-restart.js'
       - 'src/scripts/core/06-series-marks.js'
       - 'src/scripts/core/12-training-library.js'
       - 'src/scripts/core/04-workout-lifecycle.js'
@@ -45,6 +47,7 @@ jobs:
       - run: node tests/indexeddb-workout-storage.cjs ${{ matrix.browser }}
       - run: node tests/indexeddb-session.cjs ${{ matrix.browser }}
       - run: node tests/indexeddb-active-workout.cjs ${{ matrix.browser }}
+      - run: node tests/indexeddb-reopen-workout.cjs ${{ matrix.browser }}
       - run: node tests/indexeddb-poc.cjs ${{ matrix.browser }}
       - uses: actions/upload-artifact@v4
         if: always()
