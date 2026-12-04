@@ -7,6 +7,8 @@ on:
       - 'tests/indexeddb-storage-layer.cjs'
       - 'src/storage/indexeddb.js'
       - 'src/storage/migration.js'
+      - 'src/storage/workout-storage.js'
+      - 'tests/indexeddb-workout-storage.cjs'
       - 'tests/indexeddb-migration.cjs'
       - '.github/workflows/indexeddb-poc.yml'
   workflow_dispatch:
@@ -32,6 +34,7 @@ jobs:
       - run: npx playwright install --with-deps ${{ matrix.browser }}
       - run: node tests/indexeddb-storage-layer.cjs ${{ matrix.browser }}
       - run: node tests/indexeddb-migration.cjs ${{ matrix.browser }}
+      - run: node tests/indexeddb-workout-storage.cjs ${{ matrix.browser }}
       - run: node tests/indexeddb-poc.cjs ${{ matrix.browser }}
       - uses: actions/upload-artifact@v4
         if: always()
