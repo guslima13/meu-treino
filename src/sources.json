@@ -93,6 +93,7 @@
     "src/storage/workout-storage.js",
     "src/storage/session.js",
     "src/storage/app-rules.js",
+    "src/storage/workout-ui.js",
     "src/scripts/22-mt-session-bootstrap.js"
   ]
 }
