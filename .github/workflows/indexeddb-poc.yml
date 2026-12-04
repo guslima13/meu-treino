@@ -18,6 +18,9 @@ on:
       - 'tests/indexeddb-catalog-attributes.cjs'
       - 'tests/indexeddb-future-adjustments.cjs'
       - 'tests/indexeddb-backup.cjs'
+      - 'tests/indexeddb-reminders.cjs'
+      - 'src/scripts/14-audit-navigation.js'
+      - 'src/scripts/05-history-review.js'
       - 'src/scripts/core/14-backup-export.js'
       - 'src/scripts/core/15-backup-import.js'
       - 'src/scripts/15-future-adjustments-script.js'
@@ -67,6 +70,7 @@ jobs:
       - run: node tests/indexeddb-catalog-attributes.cjs ${{ matrix.browser }}
       - run: node tests/indexeddb-future-adjustments.cjs ${{ matrix.browser }}
       - run: node tests/indexeddb-backup.cjs ${{ matrix.browser }}
+      - run: node tests/indexeddb-reminders.cjs ${{ matrix.browser }}
       - run: node tests/indexeddb-poc.cjs ${{ matrix.browser }}
       - uses: actions/upload-artifact@v4
         if: always()
