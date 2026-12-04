@@ -11609,6 +11609,28 @@ document.addEventListener('visibilitychange',()=>{
  </section>
 </div>
 <script type="text/x-meu-treino">
+function historyCleanupPlan(source,now=new Date()){
+ const cutoff=new Date(now.getFullYear(),now.getMonth()-6,1),next=structuredClone(source);
+ const keepWeek=k=>auditKeepWeek138(k,cutoff);
+ const removed={workouts:0,checkWeeks:0,planWeeks:0,sessions:0};
+ const prune=x=>{
+  for(const [key,count] of [['weeklyChecks','checkWeeks'],['weeklyPlans','planWeeks']])if(x[key]){
+   const entries=Object.entries(x[key]),kept=entries.filter(([k])=>keepWeek(k));
+   removed[count]+=entries.length-kept.length;x[key]=Object.fromEntries(kept);
+  }
+  if(x.sessions){const entries=Object.entries(x.sessions),kept=entries.filter(([d,v])=>!v.week||keepWeek(v.week));removed.sessions+=entries.length-kept.length;x.sessions=Object.fromEntries(kept);}
+ };
+ prune(next);next.skipWeeklyGapRecovery=true;
+ for(const t of next.trainingLibrary.archived)prune(t.snapshot);
+ const original=next.completedWorkouts||[];
+ next.completedWorkouts=original.filter(w=>{const t=new Date(w.finishedAt||w.startedAt);const wk=w.week||(Number.isFinite(+t)?weeklyDateKey(weeklyStart(t)):null);return !wk||keepWeek(wk);});
+ removed.workouts=original.length-next.completedWorkouts.length;
+ const count=Object.values(removed).reduce((a,b)=>a+b,0);
+ const bytes=Math.max(0,new TextEncoder().encode(JSON.stringify(source)).length-new TextEncoder().encode(JSON.stringify(next)).length);
+ return {candidate:next,cutoff:localHistoryDate(cutoff),removed,count,estimatedBytes:bytes};
+}
+function localHistoryDate(d){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');}
+
 (function(){
  const REVIEW_KEY='meuTreinoHistoryReviewAtV1', DAY=86400000, prompt=document.getElementById('historyReviewPrompt');
  const safeGet=k=>{try{return localStorage.getItem(k)}catch(_){return null}}, set=(k,v)=>{try{localStorage.setItem(k,String(v))}catch(_){}};
@@ -11617,7 +11639,19 @@ document.addEventListener('visibilitychange',()=>{
  function maybeShow(){if(!prompt.hidden||auditBusy())return;const {percent}=auditStorageEstimate();const urgent=percent>=75&&Date.now()>=Number(safeGet('meuTreinoStorageAlertAt')||0);if(urgent){updateDescription();prompt.hidden=false;}}
  function close(days){prompt.hidden=true;const now=Date.now();set('meuTreinoStorageAlertAt',now+(auditStorageEstimate().percent>=90?1:30)*DAY);}
  document.getElementById('historyReviewLater').onclick=()=>close(30);document.getElementById('historyReviewKeep').onclick=()=>close(365);
- document.getElementById('historyReviewDelete').onclick=()=>{if(auditBusy(prompt))return;ruleConfirm('Apagar históricos antigos','A limpeza manterá os seis últimos meses completos e o mês atual, incluindo toda semana que atravessar a data-limite. Fichas, exercícios, atributos e histórico de cargas serão preservados. Nenhum dado será excluído sem confirmação.',()=>{if(auditBusy(prompt))return;const cutoff=monthStart(-6), next=structuredClone(state);const keepWeek=k=>auditKeepWeek138(k,cutoff);const prune=x=>{if(x.weeklyChecks)x.weeklyChecks=Object.fromEntries(Object.entries(x.weeklyChecks).filter(([k])=>keepWeek(k)));if(x.weeklyPlans)x.weeklyPlans=Object.fromEntries(Object.entries(x.weeklyPlans).filter(([k])=>keepWeek(k)));if(x.sessions)x.sessions=Object.fromEntries(Object.entries(x.sessions).filter(([d,v])=>!v.week||keepWeek(v.week)));};prune(next);next.skipWeeklyGapRecovery=true;for(const t of next.trainingLibrary.archived)prune(t.snapshot);next.completedWorkouts=(next.completedWorkouts||[]).filter(w=>{const t=new Date(w.finishedAt||w.startedAt);const wk=w.week||(Number.isFinite(+t)?weeklyDateKey(weeklyStart(t)):null);return !wk||keepWeek(wk);});state=next;if(!save())return;try{localStorage.setItem('smartWorkoutRecoveryV2',durableState);if(localStorage.getItem('smartWorkoutRecoveryV2')!==durableState)throw Error('Cópia não confirmada');undoHistory.length=0;pendingUndoEntry=null;persistUndoHistory();hideUndo();close(365);render();showCatalogNotice('Históricos revisados','Registros antigos excluídos. Fichas, cadastro e histórico de cargas preservados.');}catch(e){close(30);showCatalogNotice('Limpeza parcial','Os dados principais foram salvos, mas não foi possível confirmar a atualização das cópias internas. Exporte um backup.');}});};
+ document.getElementById('historyReviewDelete').onclick=()=>{
+  if(auditBusy(prompt))return;
+  const preview=historyCleanupPlan(state);
+  if(!preview.count){showCatalogNotice('Históricos revisados','Não há registros antigos elegíveis para exclusão.');return;}
+  const msg='Serão removidos registros de semanas inteiramente anteriores a '+preview.cutoff.split('-').reverse().join('/')+': '+preview.removed.workouts+' treino(s), '+preview.removed.checkWeeks+' semana(s) de marcações, '+preview.removed.planWeeks+' semana(s) de planejamento e '+preview.removed.sessions+' sessão(ões), incluindo fichas arquivadas. Redução estimada dos dados: '+(preview.estimatedBytes/1024).toLocaleString('pt-BR',{maximumFractionDigits:1})+' KiB (não é garantia de espaço liberado). Recomendamos exportar um backup antes de continuar. Fichas, exercícios, atributos e histórico de cargas serão preservados.';
+  const expected=auditCanonical138(state);
+  ruleConfirm('Apagar históricos antigos',msg,()=>{
+   if(auditBusy(prompt)||auditCanonical138(state)!==expected)return;
+   const next=historyCleanupPlan(state).candidate;state=next;if(!save())return;
+   try{localStorage.setItem('smartWorkoutRecoveryV2',durableState);if(localStorage.getItem('smartWorkoutRecoveryV2')!==durableState)throw Error('Cópia não confirmada');undoHistory.length=0;pendingUndoEntry=null;persistUndoHistory();hideUndo();close(365);render();showCatalogNotice('Históricos revisados','Registros antigos excluídos. Fichas, cadastro e histórico de cargas preservados.');}
+   catch(e){close(30);showCatalogNotice('Limpeza parcial','Os dados principais foram salvos, mas não foi possível confirmar a atualização das cópias internas. Exporte um backup.');}
+  });
+ };
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)maybeShow()});window.addEventListener('pageshow',maybeShow);setTimeout(maybeShow,600);setInterval(maybeShow,60000);
 })();
 </script>
