@@ -3,8 +3,8 @@
  */
 (function(root){
  'use strict';
- let connected=null,inFlight=null;
- const allowed=new Set(['start','mark','markExercise','changeLoad','finish','reopen','libraryAction']);
+ let connected=null,inFlight=null,afterCommit=null;
+ const allowed=new Set(['start','mark','markExercise','changeLoad','finish','reopen','libraryAction','renameFicha','fichaMode','editCard']);
  function publish(session){
   const next=session.confirmed();
   const reopened=Object.entries(next.sessions||{}).some(([d,s])=>s?.status==='active'&&s.actionRecovery&&state.sessions?.[d]?.status==='finished');
@@ -30,17 +30,20 @@
   if(Object.values(state.sessions||{}).every(s=>!isWorkoutOpenStatus(s?.status)))document.getElementById('forgottenWorkoutConfirm').hidden=true;
  }
  function failed(session){
-  if(!session.pending()){showCatalogNotice('Alteração não realizada','Não foi possível confirmar esta alteração. Os dados salvos foram mantidos.');return;}
+  if(!session.pending()){afterCommit=null;showCatalogNotice('Alteração não realizada','Não foi possível confirmar esta alteração. Os dados salvos foram mantidos.');return;}
   auditDialog('auditIndexedDBSaveFailure','Falha ao salvar','A alteração não foi confirmada. Tente novamente ou descarte apenas a alteração pendente. Não feche o aplicativo.',[
    ['Tentar novamente',()=>settle(session,()=>session.retry()),'primary'],
-   ['Descartar alterações',()=>ruleConfirm('Descartar alterações','Os últimos dados salvos serão mantidos.',()=>settle(session,()=>session.discard()),()=>failed(session)),'danger']
+   ['Descartar alterações',()=>ruleConfirm('Descartar alterações','Os últimos dados salvos serão mantidos.',()=>settle(session,()=>session.discard(),true),()=>failed(session)),'danger']
   ]);
  }
- function settle(session,operation){
+ function settle(session,operation,discard=false){
   if(inFlight)return;
   const task=(async()=>{
-   try{await operation();publish(session);}
-   catch(_){failed(session);}
+   try{await operation();}
+   catch(_){failed(session);return;}
+   const done=afterCommit;afterCommit=null;
+   publish(session);
+   if(!discard&&done)done();
   })();
   inFlight=task;task.finally(()=>{if(inFlight===task)inFlight=null;});
  }
@@ -48,10 +51,10 @@
   if(connected||!session||session.busy||session.blocked||session.pending())throw Error('Sessão indisponível');
   connected=session;publish(session);
  }
- function route(method,args){
+ function route(method,args,onCommit=null){
   if(!connected)return false;
   if(!allowed.has(method))throw Error('Operação ainda não integrada');
-  if(!inFlight&&!connected.busy&&!connected.blocked&&!connected.pending())settle(connected,()=>connected[method](args));
+  if(!inFlight&&!connected.busy&&!connected.blocked&&!connected.pending()){afterCommit=onCommit;settle(connected,()=>connected[method](args));}
   return true;
  }
  root.MeuTreinoWorkoutUI=Object.freeze({attachForAudit,route,get active(){return !!connected;},get busy(){return !!inFlight;}});

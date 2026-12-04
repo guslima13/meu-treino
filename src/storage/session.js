@@ -67,6 +67,12 @@
    await this.storage.commitWorkout(candidate,{clock:now,clearUndo:true});
    return this.confirmed();
   }
+  async renameFicha({id,name,selectedDay}){
+   this.storage.guard();if(this.rules.clockUnsafe())throw Error('Relógio inconsistente');
+   const prior=this.confirmed(),candidate=structuredClone(prior),now=this.rules.now();
+   this.rules.renameFicha(candidate,id,name);this.rules.libraryCommit(prior,candidate);this.rules.prepare(candidate,selectedDay??candidate.selectedDay);
+   await this.storage.commitWorkout(candidate,{clock:now,clearUndo:true});return this.confirmed();
+  }
   async editCard({targetDay,exercise,adding=false,index=null,confirmed=false,selectedDay=targetDay}){
    if(confirmed!==true||!exercise||typeof exercise!=='object')throw Error('Confirmação de edição obrigatória');
    return this.mutate(selectedDay,x=>{this.rules.fichaCard(x,targetDay,exercise,{adding,index});});
@@ -232,9 +238,10 @@
    const prior=this.confirmed(),now=this.rules.now();
    let candidate=structuredClone(prior);
    switch(action){
-    case 'begin-edit': this.rules.beginEdit(candidate,selectedDay??prior.selectedDay);break;
+    case 'begin-edit': this.rules.beginEdit(candidate,selectedDay??prior.selectedDay);candidate.selectedDay=selectedDay??prior.selectedDay;break;
     case 'finish-edit': this.rules.finishEdit(candidate,confirmedLoss===true);break;
     case 'cancel-edit': candidate=this.rules.cancelEdit(candidate);break;
+    case 'exit-edit': candidate=this.rules.exitEdit(candidate);break;
     case 'finish-build': candidate=this.rules.finishBuild(candidate);this.rules.libraryCommit(prior,candidate);break;
     case 'cancel-build': candidate=this.rules.cancelBuild(candidate);this.rules.libraryCommit(prior,candidate,true);break;
     default: throw Error('Operação de ficha inválida');

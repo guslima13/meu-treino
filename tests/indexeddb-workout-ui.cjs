@@ -124,6 +124,42 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+(req
   const persisted=await p.evaluate(async()=>JSON.parse((await testLibrarySession.storage.repository.read()).values.smartWorkoutData));
   assert.equal(persisted.buildMode,true);assert.equal(persisted.buildRollback.current.id,fixture.firstId);assert.deepEqual(persisted.completedWorkouts,fixture.history);
   console.log(JSON.stringify({engine,realLibraryUI:true,confirmation:true,activation:true,deletion:true,construction:true,retry:true,historyPreserved:true,legacyUntouched:true}));
+  // Continue from the confirmed construction with the real card and mode handlers.
+  const snapshot=()=>p.evaluate(()=>({build:!!state.buildMode,edit:!!state.editRollback,current:state.trainingLibrary.current.id,name:state.trainingLibrary.current.name,workouts:structuredClone(state.workouts),catalog:structuredClone(state.exerciseCatalog),history:structuredClone(state.completedWorkouts),legacy:localStorage.getItem('smartWorkoutData'),revision:testLibrarySession.revision}));
+  const submitCard=async(adding,note)=>{
+   await p.evaluate(({adding,note})=>{
+    if(adding){openBuildAdd();const i=exercisePickerVariants.findIndex(e=>e.id==='integration-library-a');if(i<0)throw Error('Exercício indisponível');fNameSelect.value=String(i);fNameSelect.dispatchEvent(new Event('change',{bubbles:true}));}
+    else editExercise(0);
+    fNote.value=note;
+   },{adding,note});
+   await p.waitForTimeout(450);
+   await p.evaluate(()=>document.querySelector('#exerciseForm').requestSubmit());
+   await settled();
+   await p.waitForFunction(()=>!modal.classList.contains('open'));
+  };
+  const confirmRule=async()=>{await p.locator('#ruleConfirmation .primary').click();await settled();};
+  await submitCard(true,'Rascunho cancelado');
+  const draft=await snapshot();assert.equal(draft.workouts.Segunda[0].note,'Rascunho cancelado');assert.equal(draft.catalog[0].note,'');
+  await p.evaluate(()=>requestCancelBuild());await confirmRule();
+  const cancelled=await snapshot();assert.equal(cancelled.build,false);assert.equal(cancelled.current,fixture.firstId);assert.equal(cancelled.workouts.Segunda[0].note,'');
+  await p.evaluate(()=>openBackupMenu());await request('new');await confirm();
+  await submitCard(true,'Ficha concluída');
+  await p.evaluate(()=>{window.originalPut=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(...args){const request=window.originalPut.apply(this,args);this.transaction.abort();return request;};concludeBuild();});
+  await settled();await p.locator('#auditIndexedDBSaveFailure').waitFor({state:'visible'});assert.equal((await snapshot()).build,true);assert.equal((await snapshot()).catalog[0].note,'');
+  await p.evaluate(()=>{IDBObjectStore.prototype.put=window.originalPut;});
+  await p.locator('#auditIndexedDBSaveFailure').getByRole('button',{name:'Tentar novamente'}).click();await settled();
+  const built=await snapshot();assert.equal(built.build,false);assert.equal(built.catalog[0].note,'Ficha concluída');
+  await p.evaluate(()=>{openBackupMenu();renameLibrary(state.trainingLibrary.current.id);document.getElementById('libraryRenameInput').value='Ficha renomeada';});
+  await p.locator('#libraryRenameForm button[type=submit]').click();await settled();assert.equal((await snapshot()).name,'Ficha renomeada');
+  await p.evaluate(()=>beginWorkoutEditing());await settled();assert.equal((await snapshot()).edit,true);
+  await submitCard(false,'Edição cancelada');await p.evaluate(()=>cancelWorkoutEditing());await confirmRule();
+  assert.equal((await snapshot()).workouts.Segunda[0].note,'Ficha concluída');
+  await p.evaluate(()=>beginWorkoutEditing());await settled();await submitCard(false,'Edição confirmada');
+  await p.evaluate(()=>concludeWorkoutEditing());await settled();
+  const edited=await snapshot();assert.equal(edited.edit,false);assert.equal(edited.workouts.Segunda[0].note,'Edição confirmada');assert.equal(edited.catalog[0].note,'Edição confirmada');
+  await p.evaluate(()=>beginWorkoutEditing());await settled();await p.evaluate(()=>cancelWorkoutEditing());await settled();assert.equal((await snapshot()).edit,false);
+  assert.deepEqual(edited.history,fixture.history);assert.equal(edited.legacy,fixture.legacy);
+  console.log(JSON.stringify({engine,realFichaModeUI:true,rename:true,add:true,edit:true,buildCancel:true,buildFinish:true,editCancel:true,editFinish:true,unchangedExit:true,retry:true,historyPreserved:true,legacyUntouched:true}));
  }finally{await libraryCtx.close();}
  }finally{await browser?.close();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
