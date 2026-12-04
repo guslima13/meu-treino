@@ -24,7 +24,7 @@
    if(this.blocked||this.pending)throw new Unresolved();
   }
   checkWorkout(candidate){if(this.validateWorkout(clone(candidate))!==true)throw Error('Dados de treino inconsistentes');}
-  async commitWorkout(candidate,{clock=null}={}){
+  async commitWorkout(candidate,{clock=null,clearUndo=false}={}){
    this.guard();
    const next=clone(candidate);this.checkWorkout(next);
    const previous=value(this.confirmed,DATA);
@@ -38,6 +38,7 @@
    this.checkWorkout(next);
    const patch={[DATA]:JSON.stringify(next),[DRAFT]:null};
    if(previous!==null)patch[RECOVERY]=previous;
+   if(clearUndo===true)patch.smartWorkoutUndoHistory=null;
    if(clock!==null){
     const last=Number(value(this.confirmed,CLOCK)||0);
     if(!Number.isFinite(clock)||clock<last)throw Error('Relógio inconsistente');
