@@ -1,0 +1,29 @@
+name: Diagnóstico de armazenamento de longo prazo
+on:
+  push:
+    branches: ['audit/consolidacao-1.1.41']
+    paths:
+      - 'tests/storage-long-term.cjs'
+      - '.github/workflows/storage-long-term.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  storage:
+    if: github.ref == 'refs/heads/audit/consolidacao-1.1.41'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/build.cjs --check
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/storage-long-term.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: storage-long-term
+          path: reports/storage-long-term.json
