@@ -6338,6 +6338,22 @@ if(state.buildMode)return;
   if(!(state.workouts[targetDay]||[]).some((e,i)=>(marks[targetDay+'_'+i]||[]).slice(0,Number(e.sets)||1).some(v=>v===true))){
     const cancel=()=>{
       if(!isWorkoutOpenStatus(session.status))return;
+      prepareCancelledWorkout(state,targetDay,options);
+      save();render();
+    };if(options.automatic)cancel();else ruleConfirm('Cancelar treino',session.actionRecovery?'Nenhuma série foi realizada. Ao cancelar, o registro da última finalização será restaurado.':'Nenhuma série foi concluída. Deseja cancelar o treino sem registrar a realização?',cancel);return;
+  }
+  prepareFinishedWorkout(state,targetDay,options,forcedFinishedAt);
+  save();
+  if(document.getElementById('forgottenWorkoutConfirm')) document.getElementById('forgottenWorkoutConfirm').hidden=true;
+  render();
+}
+
+// Cancellation mutates only the candidate, restoring the exact prior record when present.
+function prepareCancelledWorkout(state,targetDay,options={}){
+  const session=state.sessions?.[targetDay];
+  if(!session||!isWorkoutOpenStatus(session.status)||state.buildMode||state.editRollback)throw Error('Treino indisponível para cancelamento');
+  const marks=(state.weeklyChecks||={})[session.week||weekKey()]||={};
+  if((state.workouts[targetDay]||[]).some((e,i)=>(marks[targetDay+'_'+i]||[]).slice(0,Number(e.sets)||1).some(v=>v===true)))throw Error('Há séries realizadas');
       const protectedRecord=session.actionRecovery;
       if(protectedRecord){
         Object.keys(marks).filter(k=>k.startsWith(targetDay+'_')).forEach(k=>delete marks[k]);
@@ -6349,7 +6365,7 @@ if(state.buildMode)return;
         state.workouts[targetDay]=structuredClone(protectedRecord.workouts);
         state.todayNoticeDismissedDate=protectedRecord.todayNoticeDismissedDate;state.todayNoticeResumeAt=protectedRecord.todayNoticeResumeAt;
         if(!state.completedWorkouts.some(w=>w.id===protectedRecord.record.id))state.completedWorkouts.push(structuredClone(protectedRecord.record));
-        save();render();return;
+        return state;
       }
       const snapshot=session.preStartSnapshot;
       Object.keys(marks).filter(k=>k.startsWith(targetDay+'_')).forEach(k=>delete marks[k]);
@@ -6357,14 +6373,8 @@ if(state.buildMode)return;
       if(snapshot?.sessionBefore){state.sessions[targetDay]=structuredClone(snapshot.sessionBefore);}else Object.assign(session,{status:'idle',startedAt:null,finishedAt:null,resetExpiresAt:null,cancelAvailableUntil:null,preStartSnapshot:null,performedLoads:{}});
       // Cancelar o treino de hoje sem séries deve reativar o aviso, sem afetar a recuperação de um treino já registrado.
       const todayName={1:'Segunda',2:'Terça',3:'Quarta',4:'Quinta',5:'Sexta',6:'Sábado'}[new Date().getDay()];
-      if(targetDay===todayName&&state.sessions[targetDay]?.status==='idle'&&!isDayWorkoutCompleted(targetDay)){state.todayNoticeDismissedDate=null;state.todayNoticeResumeAt=null;}
-      save();render();
-    };if(options.automatic)cancel();else ruleConfirm('Cancelar treino',session.actionRecovery?'Nenhuma série foi realizada. Ao cancelar, o registro da última finalização será restaurado.':'Nenhuma série foi concluída. Deseja cancelar o treino sem registrar a realização?',cancel);return;
-  }
-  prepareFinishedWorkout(state,targetDay,options,forcedFinishedAt);
-  save();
-  if(document.getElementById('forgottenWorkoutConfirm')) document.getElementById('forgottenWorkoutConfirm').hidden=true;
-  render();
+      if(targetDay===todayName&&state.sessions[targetDay]?.status==='idle'&&!isDayWorkoutCompleted(targetDay,state)){state.todayNoticeDismissedDate=null;state.todayNoticeResumeAt=null;}
+      return state;
 }
 
 // Regra compartilhada de finalização: altera apenas o candidato recebido.
@@ -9311,9 +9321,16 @@ function confirmResetDay(){
  const target=resetDialogDay,kind=resetDialogKind,session=state.sessions?.[target];
  if(!workoutActionSafe()||hasWorkoutInProgress()||!target||target!==day||!kind||session?.finishedAt!==resetDialogFinishedAt||Date.now()>=resetDialogDeadline||actionDeadline(session)<=Date.now()||(kind==='restart'&&Number(session.restartCount)>0)){expireResetDialog();return;}
  closeResetDialog();
- const previousRecord=(state.completedWorkouts||[]).find(w=>w.day===target&&w.week===session.week&&w.finishedAt===session.finishedAt&&(w.trainingId===undefined||w.trainingId===state.trainingLibrary.current.id)&&planningCycle122(w)===planningCycle122(state.trainingLibrary.current));
- if(!previousRecord){showCatalogNotice('Registro indisponível','Não foi possível localizar a última finalização. Nenhum dado foi alterado.');return;}
+ try{prepareReopenedWorkout(state,target,kind,session.finishedAt);}catch(e){showCatalogNotice('Registro indisponível','Não foi possível localizar ou reabrir a última finalização. Nenhum dado foi alterado.');return;}
  hideUndo();
+ if(save())render();else if(tabConflict&&!unsaved110&&durableState){state=auditDurableSnapshot138();render();}
+}
+// Reopen a finished workout using the same deadline and recovery snapshot.
+function prepareReopenedWorkout(state,target,kind,expectedFinishedAt){
+ const session=state.sessions?.[target];
+ if(!days.includes(target)||!['restart','return'].includes(kind)||state.buildMode||state.editRollback||Object.values(state.sessions||{}).some(s=>isWorkoutOpenStatus(s?.status))||!session||session.finishedAt!==expectedFinishedAt||actionDeadline(session)<=Date.now()||(kind==='restart'&&Number(session.restartCount)>0))throw Error('Reabertura indisponível');
+ const previousRecord=(state.completedWorkouts||[]).find(w=>w.day===target&&w.week===session.week&&w.finishedAt===session.finishedAt&&(w.trainingId===undefined||w.trainingId===state.trainingLibrary.current.id)&&planningCycle122(w)===planningCycle122(state.trainingLibrary.current));
+ if(!previousRecord)throw Error('Registro indisponível');
  const marks=state.weeklyChecks[session.week]||={};
  const progress=Object.fromEntries(Object.entries(marks).filter(([k])=>k.startsWith(target+'_')));
  const snapshot=structuredClone({session,progress,workouts:state.workouts[target],record:previousRecord,todayNoticeDismissedDate:state.todayNoticeDismissedDate??null,todayNoticeResumeAt:state.todayNoticeResumeAt??null});
@@ -9333,8 +9350,9 @@ function confirmResetDay(){
  session.cancelAvailableUntil=null;session.cancelOpportunityConsumed=true;
  const todayName={1:'Segunda',2:'Terça',3:'Quarta',4:'Quinta',5:'Sexta',6:'Sábado'}[new Date().getDay()];
  if(target===todayName){state.todayNoticeDismissedDate=null;state.todayNoticeResumeAt=null;}
- if(save())render();else if(tabConflict&&!unsaved110&&durableState){state=auditDurableSnapshot138();render();}
+ return state;
 }
+
 function exerciseCompletion124(checks,count){
  const done=Array.from({length:count},(_,i)=>checks[i]===true).filter(Boolean).length;
  return done===count?'done':done>0?'partial':'none';
