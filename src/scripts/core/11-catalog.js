@@ -588,8 +588,8 @@ function saveExerciseCatalogRename(){
   closeCatalogEdit();pendingExerciseRename=null;if(!save())return;renderAllCatalogLists();refreshAllStyledSelects();render();
   document.getElementById('catalogFeedback').textContent=`Exercício renomeado para "${newName}".`;return true;
 }
-function shiftChecksForDayAfterDelete(dayName,index){
- const data=weekData();const next={};Object.keys(data).forEach(key=>{if(!key.startsWith(dayName+'_')){next[key]=data[key];return;}const n=Number(key.slice(dayName.length+1));if(!Number.isInteger(n)||n<index)next[key]=data[key];else if(n>index)next[dayName+'_'+(n-1)]=data[key];});state.weeklyChecks[weekKey()]=next;
+function shiftChecksForDayAfterDelete(dayName,index,source=state){
+ const data=weekData(source);const next={};Object.keys(data).forEach(key=>{if(!key.startsWith(dayName+'_')){next[key]=data[key];return;}const n=Number(key.slice(dayName.length+1));if(!Number.isInteger(n)||n<index)next[key]=data[key];else if(n>index)next[dayName+'_'+(n-1)]=data[key];});source.weeklyChecks[weekKey()]=next;
 }
 function deleteExerciseFromGlobalCatalog(indexValue){
   const variants=getAllExerciseVariants();
@@ -599,20 +599,26 @@ function deleteExerciseFromGlobalCatalog(indexValue){
   const label=getExerciseDisplayNames(variants)[index];
   requestCatalogDelete('exercise',{signature:exerciseVariationSignature(exercise),label});
 }
+// A catalog entry can be deleted only if not linked to the current or recoverable ficha.
+function prepareCatalogDelete(x,signature){
+ const master=x.exerciseCatalog.find(e=>exerciseVariationSignature(e)===signature);
+ if(!master)throw Error('Exercício indisponível');
+ const matches=e=>exerciseVariationSignature(e)===signature||e.id===master.id;
+ if(Object.values(x.workouts).flat().some(matches)||protectedRollbackExercises110(x).some(matches))throw Error('Exercício vinculado à ficha');
+ x.exerciseCatalog.filter(e=>exerciseVariationSignature(e)===signature).forEach(e=>{preserveExerciseDropdownValues(e,x);forgetCatalogEdited(x,'exercise',e.id);(x.exerciseIdentity.retired||={})[exerciseVariationSignature(e)]=e.id;});
+ x.exerciseCatalog=x.exerciseCatalog.filter(e=>exerciseVariationSignature(e)!==signature);
+ x.newExercisePickerSignatures=(x.newExercisePickerSignatures||[]).filter(s=>s!==signature);
+ return x;
+}
+
 function performDeleteExerciseFromGlobalCatalog(signature,label){
   if(!signature || ruleLinkedNotice(signature)) return;
   const master=state.exerciseCatalog.find(e=>exerciseVariationSignature(e)===signature);if(master&&Object.values(state.workouts).flat().some(e=>e.id===master.id)){showCatalogNotice('Excluir exercício','Este exercício está vinculado à ficha atual. Retire-o da ficha antes de excluí-lo do cadastro.');return;}
   if(protectedRollbackExercises110().some(e=>exerciseVariationSignature(e)===signature||master&&e.id===master.id)){showCatalogNotice("Excluir exercício","Este exercício está vinculado à ficha que poderá ser restaurada. Conclua ou cancele o modo em andamento antes de excluí-lo.");return;}
   recordUndo('Exercício excluído do cadastro geral');
-  const matches=ex=>exerciseVariationSignature(ex)===signature;
-  [...(state.exerciseCatalog||[]),...Object.values(state.workouts||{}).flat()].filter(matches).forEach(preserveExerciseDropdownValues);
-  state.exerciseCatalog.filter(matches).forEach(e=>{forgetCatalogEdited(state,'exercise',e.id);(state.exerciseIdentity.retired||={})[exerciseVariationSignature(e)]=e.id;});
-  state.exerciseCatalog=(state.exerciseCatalog||[]).filter(ex=>!matches(ex));
+  state.newExercisePickerSignatures=[...newExercisePickerSignatures];
+  prepareCatalogDelete(state,signature);
   newExercisePickerSignatures.delete(signature);persistNewExercisePickerSignatures(true);
-  days.forEach(dayName=>{
-    const list=state.workouts[dayName]||[];
-    for(let i=list.length-1;i>=0;i--) if(matches(list[i])){list.splice(i,1);shiftChecksForDayAfterDelete(dayName,i);}
-  });
   if(!save())return;renderAllCatalogLists();refreshAllStyledSelects();render();
   document.getElementById('catalogFeedback').textContent=`Exercício "${label||'variação'}" excluído com sucesso.`;
 }
