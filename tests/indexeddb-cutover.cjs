@@ -147,5 +147,58 @@ const server=http.createServer((req,res)=>{
   await page.reload();await assertReady(page);assert.deepEqual(await rawRead(page),migrated);
  });
  console.log(JSON.stringify({engine,startupLegacyRecovery:true,startupIndexedDBRecovery:true,unrecoverableBlocked:true,emergencyEvidence:true,atomicMigrationAbort:true,retryMigration:true,idempotentReopen:true,legacyUntouched:true}));
+ // Real PWA cache and IndexedDB must coexist. Use a separate context with
+ // service workers enabled, a warm shell, and actual offline emulation.
+ const offlineCtx=await browser.newContext({serviceWorkers:'allow',timezoneId:'UTC'});
+ try{
+  const page=await offlineCtx.newPage();await page.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));
+  await page.goto(base+'startup-fixture.html');await page.evaluate(entries=>{for(const [k,v] of Object.entries(entries)){if(v!==null)localStorage.setItem(k,v);}localStorage.setItem('otherAppKey','preservar');},fixture);
+  const before=await sourceRead(page);
+  await page.goto(url);await assertReady(page);
+  await page.waitForFunction(()=>!!navigator.serviceWorker?.controller,{},{timeout:20000});
+  const cached=await page.evaluate(async()=>{
+   const registration=await navigator.serviceWorker.ready;
+   const shell=await caches.match(new URL('./index.html',registration.scope).href);
+   return {controlled:!!navigator.serviceWorker.controller,active:registration.active?.state,html:shell?await shell.text():null};
+  });
+  assert.equal(cached.controlled,true);assert.equal(cached.active,'activated');
+  assert.equal(cached.html,fs.readFileSync(path.join(root,'index.html'),'utf8'));
+  const original=await rawRead(page);assert.ok(original.values[F]);assert.deepEqual(await sourceRead(page),before);
+  const settle=()=>page.waitForFunction(()=>!MeuTreinoWorkoutUI.busy);
+  await offlineCtx.setOffline(true);
+  try{
+   // A cache miss must fail; the test must not pass on a live network.
+   assert.equal(await page.evaluate(async()=>{try{await fetch('./startup-fixture.html?offline-probe=1',{cache:'no-store'});return false;}catch{return true;}}),true);
+   const offlineResponse=await page.reload({waitUntil:'domcontentloaded'});assert.equal(offlineResponse.status(),200);
+   await assertReady(page);assert.equal(await page.evaluate(()=>!!navigator.serviceWorker.controller),true);
+   assert.deepEqual(await rawRead(page),original);
+   await page.locator('#startWorkoutBtn').click();await settle();
+   await page.evaluate(()=>document.querySelector('#exerciseList .set-done-btn').click());await settle();
+   await page.evaluate(()=>changeLoad(0,1,'35'));await settle();
+   const active=await rawRead(page),data=JSON.parse(active.values[K]);
+   assert.equal(data.sessions.Quinta.status,'active');
+   assert.equal(data.weeklyChecks['2026-11-29'].Quinta_0[0],true);
+   assert.equal(String(data.workouts.Quinta[0].loads[1]),'35');
+   await page.reload({waitUntil:'domcontentloaded'});await assertReady(page);
+   assert.deepEqual(await rawRead(page),active);
+   await page.locator('#finishWorkoutBtn').click();await settle();
+   const finished=await rawRead(page),history=JSON.parse(finished.values[K]);
+   assert.equal(history.sessions.Quinta.status,'finished');assert.equal(history.completedWorkouts.length,1);
+   assert.deepEqual(history.completedWorkouts[0].exercises[0].completedSets,[true,false]);
+   assert.equal(String(history.workouts.Quinta[0].loads[1]),'35');
+   // Close the document, then cold-open the same cached entry while offline.
+   await page.close();
+   const reopened=await offlineCtx.newPage();await reopened.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));
+   const response=await reopened.goto(url,{waitUntil:'domcontentloaded'});assert.equal(response.status(),200);
+   await assertReady(reopened);assert.equal(await reopened.evaluate(()=>!!navigator.serviceWorker.controller),true);
+   assert.deepEqual(await rawRead(reopened),finished);assert.deepEqual(await sourceRead(reopened),before);
+   await offlineCtx.setOffline(false);
+   assert.equal(await reopened.evaluate(async()=>{try{const res=await fetch('./startup-fixture.html?online-probe=1',{cache:'no-store'});return res.ok;}catch{return false;}}),true);
+   await reopened.reload({waitUntil:'domcontentloaded'});await assertReady(reopened);
+   assert.deepEqual(await rawRead(reopened),finished);assert.deepEqual(await sourceRead(reopened),before);
+   console.log(JSON.stringify({engine,realServiceWorker:true,cachedShell:true,offlineNetworkBlocked:true,offlineStart:true,offlineLoad:true,offlineFinish:true,offlineColdReopen:true,reconnect:true,historyPreserved:true,legacyUntouched:true}));
+  }finally{await offlineCtx.setOffline(false);}
+ }finally{await offlineCtx.close();}
+
  }finally{await ctx.close();}
  }finally{await browser?.close();server.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
