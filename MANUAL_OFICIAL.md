@@ -76,3 +76,6 @@ Aprovada a investigação e prova de conceito de IndexedDB, motivada pelas limit
 
 ### Evidência de capacidade do localStorage
 Execução 47362066350: 1 ano moderado/intenso concluído em Chromium; 3 anos moderado falhou no diário de importação; 3 anos intenso e 5 anos moderado falharam na cópia de recuperação; 5 anos intenso e 10 anos falharam na gravação principal. São simulações sintéticas, não limites universais. Regressão 47362066207: cinco suítes concluídas com sucesso. Histórico de cargas dedicado e dispositivos físicos ainda precisam de verificação.
+
+## Decisão complementar 44 — Implementação do IndexedDB
+Aprovada a implementação gradual em ambiente de auditoria, com migração automática e segura. Prova de conceito: 24 cenários aprovados em Chromium, Firefox e WebKit; cinco suítes de regressão aprovadas. Ver docs/INDEXEDDB_DIAGNOSTICO.md. Não autoriza publicação. Preservar versão oficial 1.1.41, interface, formato lógico dos backups e regras funcionais. Não confirmar operações antes da conclusão da transação. Validar integração, migração real, recuperação, desempenho, compatibilidade e dispositivos físicos antes de publicar.
