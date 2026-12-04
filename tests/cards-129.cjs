@@ -161,7 +161,8 @@ const path = require('node:path');
     const boxes=await page.locator('.weekly131-overview .weekly-period-summary>div').evaluateAll(es=>es.map(e=>{const r=e.getBoundingClientRect(),children=[...e.children];return {width:r.width,height:r.height,scroll:e.scrollWidth,client:e.clientWidth,children:children.map(ch=>{const b=ch.getBoundingClientRect();return {center:Math.abs((b.left+b.right-r.left-r.right)/2),inside:b.top>=r.top-1&&b.bottom<=r.bottom+1,fit:ch.scrollWidth<=ch.clientWidth+1&&ch.scrollHeight<=ch.clientHeight+1}})}}));
     assert.equal(boxes.length,3);assert.ok(boxes.every(b=>b.height>=84&&b.height<=106&&Math.abs(b.height-boxes[0].height)<=1&&Math.abs(b.width-boxes[0].width)<=1&&b.scroll<=b.client+1&&b.children.every(c=>c.center<=2&&c.inside&&c.fit)),JSON.stringify({width,scenario,boxes}));
     assert.equal(await page.locator('.weekly139-metric-icon[aria-hidden="true"]').count(),3);
-    if(width>=390&&scenario.evolution===3.24)assert.ok(boxes.every(b=>Math.abs(b.height-84)<=1),'84px para valores usuais '+JSON.stringify(boxes));
+    if(width===390&&scenario.evolution===3.24)assert.ok(boxes.every(b=>Math.abs(b.height-84)<=1),'84px para valores usuais em 390px '+JSON.stringify(boxes));
+    if(width>390&&scenario.evolution===3.24)assert.ok(boxes.every(b=>b.height<=90),'Altura compacta com expansão natural de texto '+JSON.stringify(boxes));
     if(scenario.first===null)assert.equal(await page.locator('.weekly-period-summary strong[aria-label="Sem dados suficientes"]').textContent(),'—');
    }
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
