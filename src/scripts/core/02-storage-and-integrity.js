@@ -337,7 +337,7 @@ const UNDO_STORAGE_KEY='smartWorkoutUndoHistory';
 function isUndoMessageAllowed(message){return ['Exercícios trocados entre treinos','Exercício substituído','Exercício excluído','Exercício excluído do cadastro geral',].includes(message)||/^(Grupo muscular|Equipamento|Execução|Pegada) (?:excluíd[oa]|substituíd[oa] e excluíd[oa]) do cadastro$/.test(message);}
 // Desfazer é temporário e nunca é restaurado de outra sessão.
 const undoHistory=[];
-function persistUndoHistory(){try{localStorage.removeItem(UNDO_STORAGE_KEY);}catch(_){}}
+function persistUndoHistory(){if(globalThis.MeuTreinoWorkoutUI?.active)return;try{localStorage.removeItem(UNDO_STORAGE_KEY);}catch(_){}}
 persistUndoHistory();
 let undoTimer=null;
 let undoDeadline=0;

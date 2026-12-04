@@ -5778,7 +5778,7 @@ const UNDO_STORAGE_KEY='smartWorkoutUndoHistory';
 function isUndoMessageAllowed(message){return ['Exercícios trocados entre treinos','Exercício substituído','Exercício excluído','Exercício excluído do cadastro geral',].includes(message)||/^(Grupo muscular|Equipamento|Execução|Pegada) (?:excluíd[oa]|substituíd[oa] e excluíd[oa]) do cadastro$/.test(message);}
 // Desfazer é temporário e nunca é restaurado de outra sessão.
 const undoHistory=[];
-function persistUndoHistory(){try{localStorage.removeItem(UNDO_STORAGE_KEY);}catch(_){}}
+function persistUndoHistory(){if(globalThis.MeuTreinoWorkoutUI?.active)return;try{localStorage.removeItem(UNDO_STORAGE_KEY);}catch(_){}}
 persistUndoHistory();
 let undoTimer=null;
 let undoDeadline=0;
@@ -10669,7 +10669,8 @@ function readUiState(){
   catch(_){ return {}; }
 }
 function persistUiState(){
-  if(tabConflict||workoutStorageReadBlocked)return;
+  // The legacy snapshot must remain immutable during IndexedDB audit. Preference persistence will be integrated separately.
+  if(globalThis.MeuTreinoWorkoutUI?.active||tabConflict||workoutStorageReadBlocked)return;
   try {
     const summary=document.getElementById('summaryPage');
     localStorage.setItem(UI_STATE_KEY,JSON.stringify({
@@ -13218,7 +13219,7 @@ html.modal-background-locked body{overflow:hidden!important;overscroll-behavior:
  const key='meuTreinoStoragePersistenceRequestedV1';
  async function protectStorage(){
   if(!navigator.storage?.persist||!navigator.storage?.persisted)return;
-  try{if(localStorage.getItem(key))return;if(await navigator.storage.persisted()){localStorage.setItem(key,'1');return;}if(localStorage.getItem(key))return;localStorage.setItem(key,'1');if(localStorage.getItem(key)==='1')await navigator.storage.persist();}catch(_){}
+  try{if(globalThis.MeuTreinoWorkoutUI?.active||localStorage.getItem(key))return;const persisted=await navigator.storage.persisted();if(globalThis.MeuTreinoWorkoutUI?.active||localStorage.getItem(key))return;localStorage.setItem(key,'1');if(!persisted&&localStorage.getItem(key)==='1')await navigator.storage.persist();}catch(_){}
  }
  if(document.readyState==='complete')protectStorage();else window.addEventListener('load',protectStorage,{once:true});
  // Suppress rapid repeats of the same critical action, not exercise gestures or ordinary navigation.
@@ -14620,7 +14621,7 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
  function resetAll(options){
   if(!connected||inFlight||draftQueued||connected.pending()||resetTerminal)return false;
   resetTerminal=true;const gate=document.getElementById('mtSessionGate');document.documentElement.classList.add('mt-session-pending');gate.hidden=false;gate.dataset.blocked='true';document.getElementById('mtSessionTitle').textContent='MEU TREINO';document.getElementById('mtSessionMessage').textContent='Redefinindo os dados do Meu Treino…';const retry=document.getElementById('mtSessionRetry');retry.hidden=true;
-  const task=(async()=>{try{await connected.resetAll(options);document.getElementById('mtSessionMessage').textContent='Dados do Meu Treino apagados. Reabra o aplicativo para iniciar uma nova configuração.';}catch(error){console.warn('Redefinição não confirmada:',error?.message);document.getElementById('mtSessionMessage').textContent='Não foi possível confirmar a redefinição. Reabra o aplicativo para verificar o estado dos dados. Não limpe os dados do navegador.';}finally{retry.hidden=false;retry.disabled=false;retry.textContent='Reabrir aplicativo';retry.onclick=()=>location.reload();}})();inFlight=task;task.finally(()=>{if(inFlight===task)inFlight=null;});return true;
+  const task=(async()=>{try{await connected.resetAll(options);document.getElementById('mtSessionMessage').textContent='Dados do Meu Treino apagados. Reabra o aplicativo para iniciar uma nova configuração.';}catch(error){console.warn('Redefinição não confirmada:',error?.code||error?.name||'Error',error?.message);document.getElementById('mtSessionMessage').textContent='Não foi possível confirmar a redefinição. Reabra o aplicativo para verificar o estado dos dados. Não limpe os dados do navegador.';}finally{retry.hidden=false;retry.disabled=false;retry.textContent='Reabrir aplicativo';retry.onclick=()=>location.reload();}})();inFlight=task;task.finally(()=>{if(inFlight===task)inFlight=null;});return true;
  }
  function readSetting(key){if(!connected)throw Error('Sessão indisponível');if(!['smartWorkoutProfileV1','smartWorkoutUiState_v1','smartWorkoutNewExercisePickerSignatures','meuTreinoHistoryReviewAtV1','meuTreinoLastExport','meuTreinoBackupFirstUse','meuTreinoBackupSnooze','meuTreinoStorageAlertAt'].includes(key))throw Error('Configuração indisponível');return connected.storage.snapshot().values[key]??null;}
  function previewBackup(raw){if(!connected||inFlight||connected.busy||connected.blocked||connected.pending())throw Error('Sessão indisponível');return {...connected.previewBackup(raw),raw,expectedRevision:connected.revision};}

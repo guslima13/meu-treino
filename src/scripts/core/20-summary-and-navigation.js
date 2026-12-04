@@ -10,7 +10,8 @@ function readUiState(){
   catch(_){ return {}; }
 }
 function persistUiState(){
-  if(tabConflict||workoutStorageReadBlocked)return;
+  // The legacy snapshot must remain immutable during IndexedDB audit. Preference persistence will be integrated separately.
+  if(globalThis.MeuTreinoWorkoutUI?.active||tabConflict||workoutStorageReadBlocked)return;
   try {
     const summary=document.getElementById('summaryPage');
     localStorage.setItem(UI_STATE_KEY,JSON.stringify({
