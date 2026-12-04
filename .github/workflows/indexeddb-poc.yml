@@ -8,6 +8,11 @@ on:
       - 'src/storage/indexeddb.js'
       - 'src/storage/migration.js'
       - 'src/storage/workout-storage.js'
+      - 'src/storage/session.js'
+      - 'tests/indexeddb-session.cjs'
+      - 'src/scripts/core/04-workout-lifecycle.js'
+      - 'src/scripts/core/02-storage-and-integrity.js'
+      - 'index.html'
       - 'tests/indexeddb-workout-storage.cjs'
       - 'tests/indexeddb-migration.cjs'
       - '.github/workflows/indexeddb-poc.yml'
@@ -35,6 +40,7 @@ jobs:
       - run: node tests/indexeddb-storage-layer.cjs ${{ matrix.browser }}
       - run: node tests/indexeddb-migration.cjs ${{ matrix.browser }}
       - run: node tests/indexeddb-workout-storage.cjs ${{ matrix.browser }}
+      - run: node tests/indexeddb-session.cjs ${{ matrix.browser }}
       - run: node tests/indexeddb-poc.cjs ${{ matrix.browser }}
       - uses: actions/upload-artifact@v4
         if: always()
