@@ -194,5 +194,5 @@
   session.confirmed(); // Fail closed if the committed data cannot be hydrated.
   return {session,created:migrated.created,events:migrated.events};
  }
- root.MeuTreinoStorageSession=Object.freeze({open});
+ root.MeuTreinoStorageSession=Object.freeze({open,emergencyEvidence:options=>root.MeuTreinoMigration.emergencyEvidence(options)});
 })(globalThis);
