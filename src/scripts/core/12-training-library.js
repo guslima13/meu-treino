@@ -118,7 +118,7 @@ function requestLibrary(action,id){if(protectedWorkoutDay())return;
  document.getElementById('libraryConfirm').classList.toggle('dialog-destructive',action==='delete');
  const title=document.getElementById('libraryConfirmTitle'),text=document.getElementById('libraryConfirmText');
  const details=document.getElementById('libraryRestoreDetails'),after=document.getElementById('libraryRestoreAfter');
- details.replaceChildren();details.hidden=true;after.hidden=true;
+ details.replaceChildren();details.hidden=true;after.hidden=true;document.getElementById('libraryConfirm').dataset.restore='false';
  title.textContent=action==='new'?'Novo treino':action==='activate'?'Definir como treino atual':'Excluir ficha de treino';
  text.textContent=action==='new'?'Ao salvar um novo treino, a ficha atual será arquivada e poderá ser reativada posteriormente.':action==='activate'?'O treino anterior será arquivado e a ficha selecionada voltará à tela principal.':'Esta ficha será excluída permanentemente.\n\nSeus registros de treinos realizados e de evolução serão preservados. As anotações de Ajustes futuros desta ficha também serão excluídas.';
  if(action==='activate'){
@@ -127,7 +127,7 @@ function requestLibrary(action,id){if(protectedWorkoutDay())return;
    title.textContent='Reativar ficha de treino';text.textContent='Esta ficha contém informações que foram excluídas do cadastro geral.';
    const heading=document.createElement('div');heading.className='restore-heading';heading.textContent='INFORMAÇÕES A RESTAURAR';details.append(heading);
    for(const group of missing){const section=document.createElement('div');section.className='restore-group';const h=document.createElement('strong');h.textContent=group.label+' ('+group.names.length+')';section.append(h);for(const name of group.names){const line=document.createElement('div');line.textContent=name;section.append(line);}details.append(section);}
-   details.hidden=false;details.scrollTop=0;after.hidden=false;
+   details.hidden=false;details.scrollTop=0;after.hidden=false;document.getElementById('libraryConfirm').dataset.restore='true';
   }
  }
  document.getElementById('libraryConfirm').hidden=false;

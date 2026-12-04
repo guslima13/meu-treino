@@ -65,7 +65,7 @@
       <a class="menu-connection" href="https://open.spotify.com/" onclick="openTrainingConnection(event,'spotify')" aria-label="Abrir Spotify"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#1DB954"/><path d="M6 9c4-1 8-.6 12 1.5M7 12.5c3.4-.8 6.6-.3 10 1.1M8 16c2.6-.5 5-.2 7.6.9" fill="none" stroke="#101010" stroke-width="1.7" stroke-linecap="round"/></svg><span>Spotify</span></a>
       <a class="menu-connection" href="https://www.youtube.com/" onclick="openTrainingConnection(event,'youtube')" aria-label="Abrir YouTube"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="4" width="22" height="16" rx="5" fill="#FF0033"/><path d="m10 8 6 4-6 4z" fill="#fff"/></svg><span>YouTube</span></a>
     </div>
-    <div class="menu-version">Versão 1.1.40</div>
+    <div class="menu-version">Versão 1.1.41</div>
     </nav>
   </div>
 </div>
@@ -174,7 +174,7 @@
 
 <div class="confirm-backdrop" id="duplicateExerciseDialog" hidden>
   <section class="confirm-dialog duplicate-variation-dialog" role="dialog" aria-modal="true" aria-labelledby="duplicateExerciseTitle">
-    <h2 id="duplicateExerciseTitle">CRIAR VARIAÇÃO DO EXERCÍCIO</h2>
+    <h2 id="duplicateExerciseTitle">Criar variação do exercício</h2>
     <p class="variation-intro">Mantenha o grupo muscular e altere o equipamento e/ou a execução. Para outro grupo muscular, diferencie o nome.</p>
     <div id="variationExistingSummary" class="variation-existing-summary" aria-live="polite"></div>
     <div class="field"><label for="variationMuscle">Grupo muscular</label><select id="variationMuscle"></select></div>
@@ -270,8 +270,8 @@
 <div class="confirm-backdrop" id="importBackupConfirm" hidden>
   <section class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="importBackupTitle">
     <h2 id="importBackupTitle">Importar backup</h2>
-    <p>Dados encontrados no arquivo selecionado:</p><div id="importBackupOverview" class="import-backup-overview"></div><p>As fichas atuais e arquivadas, exercícios e atributos, cargas, séries, repetições e históricos atuais serão substituídos pelos dados do backup.</p><p><strong>Restaurar também:</strong></p><label style="display:block;margin:10px 0"><input type="checkbox" id="auditRestoreProfile"> Meu perfil — substitui nome, data de nascimento, peso e altura.</label><label style="display:block;margin:10px 0"><input type="checkbox" id="auditRestoreLayout" checked> Preferências de layout — substitui as configurações visuais.</label><label style="display:block;margin:10px 0"><input type="checkbox" id="auditRestoreFuture" checked> Ajustes futuros — restaura as anotações das fichas e, em backup emergencial, o rascunho compatível.</label><div id="futureImportPreview" class="import-backup-overview" aria-live="polite"></div><p>As opções desmarcadas preservam as informações compatíveis com o backup. Recomendamos exportar um backup antes de continuar.</p><button class="btn" type="button" onclick="exportData()">Exportar backup atual</button>
-    <div class="confirm-actions"><button type="button" class="btn" id="cancelImportBackupBtn">Voltar</button><button type="button" class="btn primary" id="confirmImportBackupBtn">Confirmar</button></div>
+    <p>Dados encontrados no arquivo selecionado:</p><div id="importBackupOverview" class="import-backup-overview"></div><p>As fichas atuais e arquivadas, exercícios e atributos, cargas, séries, repetições e históricos atuais serão substituídos pelos dados do backup.</p><p><strong>Restaurar também:</strong></p><label style="display:block;margin:10px 0"><input type="checkbox" id="auditRestoreProfile"> Meu perfil — substitui nome, data de nascimento, peso e altura.</label><label style="display:block;margin:10px 0"><input type="checkbox" id="auditRestoreLayout" checked> Preferências de layout — substitui as configurações visuais.</label><label style="display:block;margin:10px 0"><input type="checkbox" id="auditRestoreFuture" checked> Ajustes futuros — restaura as anotações das fichas e, em backup emergencial, o rascunho compatível.</label><div id="futureImportPreview" class="import-backup-overview" aria-live="polite"></div><p>As opções desmarcadas preservam as informações compatíveis com o backup. Recomendamos exportar um backup antes de continuar.</p>
+    <div class="confirm-actions"><button type="button" class="btn" id="cancelImportBackupBtn">Voltar</button><button type="button" class="btn primary" id="confirmImportBackupBtn">Confirmar</button><button class="btn" type="button" onclick="exportData()">Exportar backup atual</button></div>
   </section>
 </div>
 <div class="confirm-backdrop" id="storageReadErrorDialog" hidden>
@@ -292,7 +292,7 @@
 </div>
 <div class="confirm-backdrop" id="catalogDependencyDialog" hidden>
   <section class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="catalogDependencyTitle" style="width:min(560px,100%);max-height:calc(100dvh - 24px);overflow:auto">
-    <h2 id="catalogDependencyTitle">SUBSTITUIR OPÇÃO NOS EXERCÍCIOS</h2>
+    <h2 id="catalogDependencyTitle">Substituir opção nos exercícios</h2>
     <p id="catalogDependencyMessage"></p>
     <div class="catalog-dependency-list" id="catalogDependencyList"></div>
     <div class="confirm-actions"><button type="button" class="btn" id="cancelCatalogDependencyBtn">Cancelar</button><button type="button" class="btn primary" id="saveCatalogDependencyBtn">Atualizar e excluir</button></div>

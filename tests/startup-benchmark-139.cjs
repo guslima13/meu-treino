@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('node:http'),path=require('node:path'),zlib=require('node:zlib');
 const {execFileSync}=require('node:child_process');
 const {chromium}=require('playwright');
-const base='2b6dfef7d0893007189aec784cf2f6b4e7ac6ebe';
+const base='fbc9d0f1ae838e60a1f5e7d7dfc521585273623a';
 const current=fs.readFileSync('index.html'),stable=execFileSync('git',['show',base+':index.html'],{maxBuffer:4*1024*1024});
 const bodies={stable,candidate:current};
 const assets=new Set(['manifest.json','manifest.webmanifest','icons/icon-192-v2.png','icons/icon-512.svg']);

@@ -16,7 +16,7 @@ const path = require('node:path');
    const errors=[];page.on('pageerror',e=>errors.push(String(e)));
    await page.goto('http://127.0.0.1:'+server.address().port+'/');
    await page.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
-   assert.match(await page.locator('.menu-version').textContent(),/1\.1\.40/);
+   assert.match(await page.locator('.menu-version').textContent(),/1\.1\.41/);
    const ids=await page.locator('.confirm-backdrop[id]').evaluateAll(ns=>ns.map(n=>n.id));
    for(const id of ids){
     const overlay=page.locator('#'+id);
@@ -32,6 +32,51 @@ const path = require('node:path');
     }
     await overlay.evaluate(e=>e.hidden=true);
    }
+   // Verifica as exceções aprovadas de alinhamento, ordem e geometria.
+   const specs=[
+    ['libraryConfirm',['Voltar','Confirmar'],true,2],
+    ['storageReadErrorDialog',['Importar backup','Tentar novamente','Voltar'],true,3],
+    ['historyReviewPrompt',['Exportar backup','Agora não','Manter históricos','Apagar históricos antigos'],false,4],
+    ['importBackupConfirm',['Voltar','Confirmar','Exportar backup atual'],false,3],
+   ];
+   const verifyLayout=async(id,labels,center,layout)=>{
+    const panel=page.locator('#'+id+' > .confirm-dialog');
+    const buttons=panel.locator('.confirm-actions > .btn');
+    assert.deepEqual(await buttons.allTextContents(),labels,id+' labels');
+    const geom=await buttons.evaluateAll(es=>es.map(e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,sw:e.scrollWidth,cw:e.clientWidth};}));
+    assert.ok(geom.every(b=>b.h>=40&&b.sw<=b.cw+1),id+' button clipping '+JSON.stringify(geom));
+    if(center)assert.equal(await panel.locator(':scope > p').first().evaluate(e=>getComputedStyle(e).textAlign),'center',id+' text');
+    if(layout===1){const rowBox=await panel.locator('.confirm-actions').boundingBox();assert.ok(Math.abs(geom[0].x+geom[0].w/2-rowBox.x-rowBox.width/2)<=2,id+' centered single button');}
+    if(layout>=2){
+     assert.ok(Math.abs(geom[0].y-geom[1].y)<=1,id+' first row '+JSON.stringify(geom));
+     const rowBox=await panel.locator('.confirm-actions').boundingBox();const cx=rowBox.x+rowBox.width/2;
+     assert.ok(Math.abs(geom[0].w-geom[1].w)<=1&&Math.abs(geom[0].x-rowBox.x)<=2&&Math.abs(geom[1].x+geom[1].w-rowBox.x-rowBox.width)<=2,id+' equal widths, full row '+JSON.stringify(geom));
+     assert.ok(Math.abs((geom[0].x+geom[1].x+geom[1].w)/2-cx)<=2,id+' center first row');
+     if(layout===3)assert.ok(geom[2].y>geom[0].y&&Math.abs(geom[2].x+geom[2].w/2-cx)<=2,id+' center lower row');
+     if(layout===4)assert.ok(geom[2].y>geom[0].y&&Math.abs(geom[2].y-geom[3].y)<=1&&Math.abs(geom[2].w-geom[3].w)<=1&&Math.abs(geom[2].x-rowBox.x)<=2&&Math.abs(geom[3].x+geom[3].w-rowBox.x-rowBox.width)<=2,id+' second row');
+    }
+   };
+   for(const [id,labels,center,layout] of specs){
+    await page.evaluate(id=>{const el=document.getElementById(id);el.hidden=false;if(id==='libraryConfirm'){el.dataset.restore='false';el.querySelector('h2').textContent='Novo treino';el.querySelector('p').textContent='Ao salvar um novo treino, a ficha atual será arquivada e poderá ser reativada posteriormente.';}},id);
+    await verifyLayout(id,labels,center,layout);
+    await page.locator('#'+id).evaluate(e=>e.hidden=true);
+   }
+   await page.evaluate(()=>{const el=document.getElementById('libraryConfirm');el.dataset.restore='true';el.querySelector('h2').textContent='Reativar ficha de treino';el.querySelector('p').textContent='Esta ficha contém informações que foram excluídas do cadastro geral.';const details=document.getElementById('libraryRestoreDetails');details.innerHTML='<div class="restore-heading">INFORMAÇÕES A RESTAURAR</div><div class="restore-group"><strong>Exercícios (1)</strong><div>Supino reto</div></div>';details.hidden=false;document.getElementById('libraryRestoreAfter').hidden=false;el.hidden=false;});
+   await verifyLayout('libraryConfirm',['Voltar','Confirmar'],true,2);
+   assert.equal(await page.locator('#libraryRestoreDetails').evaluate(e=>getComputedStyle(e).textAlign),'left');
+   await page.locator('#libraryConfirm').evaluate(e=>e.hidden=true);
+   for(const [id,title,labels,center,layout] of [
+    ['auditResume','Edição não concluída',['Cancelar','Continuar'],true,2],
+    ['auditBackupReminder','Backup de segurança',['Agora não','Exportar backup'],false,2],
+    ['auditSaveFailure','Falha ao salvar',['Exportar backup','Tentar novamente','Descartar alterações'],true,3],
+    ['tabConflictDialog','Sessão simultânea',['Atualizar sessão'],true,1],
+    ['tabConflictDialog','Sessão simultânea',['Exportar backup','Atualizar sessão'],true,2],
+   ]){
+    await page.evaluate(({id,title,labels})=>auditDialog(id,title,'Mensagem de teste',labels.map((label,i)=>[label,()=>{},label==='Descartar alterações'?'danger':i===labels.length-1?'primary':''])),{id,title,labels});
+    await verifyLayout(id,labels,center,layout);
+    await page.locator('#'+id).evaluate(e=>e.remove());
+   }
+   console.log(JSON.stringify({viewport,adjustedDialogLayouts:'passed',cases:10}));
    await page.evaluate(()=>{window.__dialogTest=0;ruleConfirm('Excluir ajuste','Teste',()=>window.__dialogTest++,()=>{});});
    await page.locator('#ruleConfirmation .confirm-actions button').first().click();
    assert.equal(await page.evaluate(()=>window.__dialogTest),0);
@@ -120,10 +165,11 @@ const path = require('node:path');
    for(const scenario of [{first:null,last:null,fromZero:null,evolution:null},{first:14.17,last:14.63,fromZero:null,evolution:3.24},{first:12.5,last:25,fromZero:null,evolution:100},{first:30,last:10,fromZero:null,evolution:-66.67},{first:0,last:1234.56,fromZero:1234.56,evolution:null},{first:12,last:123.5,fromZero:null,evolution:929.17,aerobic:true}]){
     await page.evaluate(m=>{document.getElementById('weeklyEvolutionContent').innerHTML=weeklyPeriodSummary139(m,!!m.aerobic);},scenario);
     const boxes=await page.locator('.weekly131-overview .weekly-period-summary>div').evaluateAll(es=>es.map(e=>{const r=e.getBoundingClientRect(),children=[...e.children];return {width:r.width,height:r.height,scroll:e.scrollWidth,client:e.clientWidth,children:children.map(ch=>{const b=ch.getBoundingClientRect();return {center:Math.abs((b.left+b.right-r.left-r.right)/2),inside:b.top>=r.top-1&&b.bottom<=r.bottom+1,fit:ch.scrollWidth<=ch.clientWidth+1&&ch.scrollHeight<=ch.clientHeight+1}})}}));
-    assert.equal(boxes.length,3);assert.ok(boxes.every(b=>b.height>=96&&b.height<=116&&Math.abs(b.height-boxes[0].height)<=1&&Math.abs(b.width-boxes[0].width)<=1&&b.scroll<=b.client+1&&b.children.every(c=>c.center<=2&&c.inside&&c.fit)),JSON.stringify({width,scenario,boxes}));
+    assert.equal(boxes.length,3);assert.ok(boxes.every(b=>b.height>=84&&b.height<=106&&Math.abs(b.height-boxes[0].height)<=1&&Math.abs(b.width-boxes[0].width)<=1&&b.scroll<=b.client+1&&b.children.every(c=>c.center<=2&&c.inside&&c.fit)),JSON.stringify({width,scenario,boxes}));
     assert.equal(await page.locator('.weekly139-metric-icon[aria-hidden="true"]').count(),3);
-    if(width>=390&&scenario.evolution===3.24)assert.ok(boxes.every(b=>Math.abs(b.height-96)<=1),'96px para valores usuais '+JSON.stringify(boxes));
-    if(scenario.first===null)assert.equal(await page.locator('.weekly137-insufficient').textContent(),'Sem dados suficientes');
+    if(width===390&&scenario.evolution===3.24)assert.ok(boxes.every(b=>Math.abs(b.height-84)<=1),'84px para valores usuais em 390px '+JSON.stringify(boxes));
+    if(width>390&&scenario.evolution===3.24)assert.ok(boxes.every(b=>b.height<=90),'Altura compacta com expansão natural de texto '+JSON.stringify(boxes));
+    if(scenario.first===null)assert.equal(await page.locator('.weekly-period-summary strong[aria-label="Sem dados suficientes"]').textContent(),'—');
    }
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
    console.log(JSON.stringify({width,weeklyMetricCards:'passed',progressBar:'passed',scenarios:6}));await page.close();
