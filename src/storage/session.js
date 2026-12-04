@@ -82,6 +82,19 @@
    if(confirmed!==true||typeof signature!=='string')throw Error('Confirmação de exclusão obrigatória');
    return this.mutate(selectedDay,x=>this.rules.deleteCatalogExercise(x,signature));
   }
+  async catalogAttribute({action,category,value,newValue,unit=null,preposition=null,replacements={},confirmed=false,selectedDay}){
+   if(confirmed!==true)throw Error('Confirmação obrigatória');
+   return this.mutate(selectedDay,x=>{
+    if(action==='add')return this.rules.addAttribute(x,category,value,unit,preposition);
+    if(action==='edit')return this.rules.editAttribute(x,category,value,newValue,unit);
+    if(action==='delete')return this.rules.deleteAttribute(x,category,value,replacements);
+    throw Error('Operação inválida');
+   });
+  }
+  async renameCatalogExercise({signature,newName,variation=null,confirmed=false,selectedDay}){
+   if(confirmed!==true)throw Error('Confirmação obrigatória');
+   return this.mutate(selectedDay,x=>this.rules.renameExercise(x,signature,newName,variation));
+  }
   async fichaMode({action,confirmed=false,confirmedLoss=false,selectedDay}){
    if(confirmed!==true)throw Error('Confirmação da operação obrigatória');
    this.storage.guard();
