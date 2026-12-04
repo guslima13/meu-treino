@@ -572,8 +572,8 @@ function saveExercise(ev){
  const conflict=duplicateVariation(e,old);if(conflict){variationCollision(conflict);return;}
  if(!validFormAttributes(old,e,()=>saveExercise(ev)))return;
  if(globalThis.MeuTreinoWorkoutUI?.active){
-  if(Array.isArray((state.editRollback||state.buildRollback)?.cardCatalogDrafts)&&(adding||fDay.value===day)){
-   globalThis.MeuTreinoWorkoutUI.route('editCard',{targetDay:adding?buildAddDay:day,exercise:e,adding,index:editIndex,confirmed:true,selectedDay:day},()=>{hideUndo();closeModal();renderAllCatalogLists();refreshAllStyledSelects();renderEquipmentOptions();auditRenderNavigation();});
+  if(Array.isArray((state.editRollback||state.buildRollback)?.cardCatalogDrafts)){
+   globalThis.MeuTreinoWorkoutUI.route('editCard',{targetDay:adding?buildAddDay:day,destination:adding?buildAddDay:fDay.value,exercise:e,adding,index:editIndex,confirmed:true,selectedDay:day},()=>{hideUndo();closeModal();renderAllCatalogLists();refreshAllStyledSelects();renderEquipmentOptions();auditRenderNavigation();});
   }else showCatalogNotice('Editar exercício','Operação ainda não disponível neste ambiente de auditoria.');
   return;
  }

@@ -73,9 +73,17 @@
    this.rules.renameFicha(candidate,id,name);this.rules.libraryCommit(prior,candidate);this.rules.prepare(candidate,selectedDay??candidate.selectedDay);
    await this.storage.commitWorkout(candidate,{clock:now,clearUndo:true});return this.confirmed();
   }
-  async editCard({targetDay,exercise,adding=false,index=null,confirmed=false,selectedDay=targetDay}){
+  async editCard({targetDay,exercise,adding=false,index=null,destination=targetDay,confirmed=false,selectedDay=targetDay}){
    if(confirmed!==true||!exercise||typeof exercise!=='object')throw Error('Confirmação de edição obrigatória');
-   return this.mutate(selectedDay,x=>{this.rules.fichaCard(x,targetDay,exercise,{adding,index});});
+   return this.mutate(selectedDay,x=>{this.rules.fichaCard(x,targetDay,exercise,{adding,index});if(!adding&&destination!==targetDay){if(destination==='-')this.rules.deleteCard(x,targetDay,index);else this.rules.moveCard(x,targetDay,index,destination);}});
+  }
+  async undoAction({entry,selectedDay}){
+   this.storage.guard();if(this.rules.clockUnsafe())throw Error('Relógio inconsistente');
+   const prior=this.confirmed();
+   if(!entry||entry.revision!==this.revision||!this.rules.undoAllowed(entry.message)||entry.stateKey!==this.rules.undoKey(prior)||!this.rules.undoEquivalent(entry.after,this.rules.undoSnapshot(prior))||Object.values(prior.sessions||{}).some(s=>this.rules.isOpen(s?.status)||this.rules.protectedSession(s)))throw Error('Alteração não disponível para desfazer');
+   const candidate=this.rules.inverseAction(prior,entry);if(!candidate)throw Error('Não foi possível desfazer');
+   this.rules.prepare(candidate,selectedDay??candidate.selectedDay);
+   await this.storage.commitWorkout(candidate,{clock:this.rules.now(),clearUndo:true});return this.confirmed();
   }
   async fichaStructure({action,targetDay,index,exerciseId,sourceDay,sourceIndex,toIndex,confirmed=false,selectedDay=targetDay}){
    if(confirmed!==true)throw Error('Confirmação obrigatória');

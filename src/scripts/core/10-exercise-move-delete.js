@@ -54,6 +54,7 @@ function confirmDeleteExercise(){
   const exercise=state.workouts[day]?.[i];
   closeDeleteDialog();
   if(!exercise) return;
+  if(globalThis.MeuTreinoWorkoutUI?.route('fichaStructure',{action:'delete',targetDay:day,index:i,confirmed:true,selectedDay:day},null,'Exercício excluído'))return;
   recordUndo('Exercício excluído');
   prepareFichaDelete(state,day,i);
   save();
@@ -67,6 +68,11 @@ function moveExerciseToPosition(fromIndex,toIndex){
      fromIndex<0||fromIndex>=list.length||toIndex<0||toIndex>=list.length||
      fromIndex===toIndex) return;
 
+  const selected=day;
+  if(globalThis.MeuTreinoWorkoutUI?.route('fichaStructure',{action:'reorder',targetDay:selected,index:fromIndex,toIndex,confirmed:true,selectedDay:selected},()=>{
+   const entries=list.map((_,i)=>exerciseCollapseOverrides.get(selected+'_'+i));const [moved]=entries.splice(fromIndex,1);entries.splice(toIndex,0,moved);
+   entries.forEach((value,i)=>{const key=selected+'_'+i;if(value===undefined)exerciseCollapseOverrides.delete(key);else exerciseCollapseOverrides.set(key,value);});auditRenderNavigation();
+  }))return;
   hideUndo();
 
   const collapseEntries=list.map((_,index)=>exerciseCollapseOverrides.get(day+'_'+index));
@@ -302,6 +308,7 @@ function moveExerciseToDay(targetDay){
   const exercise=source[index];
   if(!exercise) return;
   if(days.some(d=>d!==day&&(state.workouts[d]||[]).some(e=>sameExercise(e,exercise)))){showCatalogNotice('Exercício já vinculado','Este exercício já está em um dia da ficha atual.');return;}
+  if(globalThis.MeuTreinoWorkoutUI?.route('fichaStructure',{action:'move',targetDay,sourceDay:day,index,confirmed:true,selectedDay:day},()=>closeMoveDayDialog()))return;
   hideUndo();
   prepareFichaMove(state,day,index,targetDay);
   closeMoveDayDialog();

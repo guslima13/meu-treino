@@ -4,7 +4,7 @@
 (function(root){
  'use strict';
  let connected=null,inFlight=null,afterCommit=null;
- const allowed=new Set(['start','mark','markExercise','changeLoad','finish','reopen','libraryAction','renameFicha','fichaMode','editCard']);
+ const allowed=new Set(['start','mark','markExercise','changeLoad','finish','reopen','libraryAction','renameFicha','fichaMode','editCard','fichaStructure','undoAction']);
  function publish(session){
   const next=session.confirmed();
   const reopened=Object.entries(next.sessions||{}).some(([d,s])=>s?.status==='active'&&s.actionRecovery&&state.sessions?.[d]?.status==='finished');
@@ -42,6 +42,7 @@
    try{await operation();}
    catch(_){failed(session);return;}
    const done=afterCommit;afterCommit=null;
+   if(!discard)hideUndo();
    publish(session);
    if(!discard&&done)done();
   })();
@@ -51,10 +52,10 @@
   if(connected||!session||session.busy||session.blocked||session.pending())throw Error('Sessão indisponível');
   connected=session;publish(session);
  }
- function route(method,args,onCommit=null){
+ function route(method,args,onCommit=null,undoMessage=null){
   if(!connected)return false;
   if(!allowed.has(method))throw Error('Operação ainda não integrada');
-  if(!inFlight&&!connected.busy&&!connected.blocked&&!connected.pending()){afterCommit=onCommit;settle(connected,()=>connected[method](args));}
+  if(!inFlight&&!connected.busy&&!connected.blocked&&!connected.pending()){const before=undoMessage?undoSnapshot(connected.confirmed()):null;afterCommit=()=>{if(onCommit)onCommit();if(before)showSavedUndo({before,after:undoSnapshot(connected.confirmed()),message:undoMessage,revision:connected.revision});};settle(connected,()=>connected[method](args));}
   return true;
  }
  root.MeuTreinoWorkoutUI=Object.freeze({attachForAudit,route,get active(){return !!connected;},get busy(){return !!inFlight;}});

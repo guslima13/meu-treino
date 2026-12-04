@@ -161,5 +161,37 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+(req
   assert.deepEqual(edited.history,fixture.history);assert.equal(edited.legacy,fixture.legacy);
   console.log(JSON.stringify({engine,realFichaModeUI:true,rename:true,add:true,edit:true,buildCancel:true,buildFinish:true,editCancel:true,editFinish:true,unchangedExit:true,retry:true,historyPreserved:true,legacyUntouched:true}));
  }finally{await libraryCtx.close();}
+ const structureCtx=await browser.newContext({serviceWorkers:'block',timezoneId:'UTC'});
+ try{
+  const p=await structureCtx.newPage();await p.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));await p.goto('http://127.0.0.1:'+server.address().port+'/');await p.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
+  const fixture=await p.evaluate(async()=>{
+   day='Segunda';
+   if(!futureCommit(x=>{const base={muscle:'Peitoral',equipment:'Barra',execution:'Bilateral',grip:'Pronada',note:'',sets:2,loads:['20','25']};x.exerciseCatalog=['a','b','c','d'].map(id=>({...base,id:'integration-'+id,name:'Exercício '+id}));x.workouts=Object.fromEntries(days.map(d=>[d,[]]));x.workouts.Segunda=x.exerciseCatalog.slice(0,2).map(e=>structuredClone(e));x.workouts.Terça=[structuredClone(x.exerciseCatalog[2])];x.selectedDay=day;delete x.emptyNewLibrary;x.futureAdjustments=[{id:'note-b',ficha:x.trainingLibrary.current.id,exerciseId:'integration-b',day:null,text:'Ajuste B',done:false}];}))throw Error('Fixture');
+   startWorkout();toggleSet(1,0,true);finishWorkout();
+   state.sessions.Segunda.returnExpiresAt=null;state.sessions.Segunda.resetExpiresAt=null;if(!save())throw Error('Expirar janela');
+   const legacy=localStorage.getItem('smartWorkoutData'),history=structuredClone(state.completedWorkouts);
+   const repository=await MeuTreinoIndexedDB.open({name:'structure-ui-audit'});const {session}=await MeuTreinoStorageSession.open({repository,legacyStorage:localStorage,rules:MeuTreinoAppRules.create()});window.testStructureSession=session;MeuTreinoWorkoutUI.attachForAudit(session);
+   return {legacy,history};
+  });
+  const settled=()=>p.waitForFunction(()=>!MeuTreinoWorkoutUI.busy);
+  const read=()=>p.evaluate(()=>({mon:state.workouts.Segunda.map(e=>e.id),tue:state.workouts.Terça.map(e=>e.id),marks:state.weeklyChecks[weekKey()]?.Segunda_0||[],history:state.completedWorkouts,adjustments:state.futureAdjustments,edit:!!state.editRollback,revision:testStructureSession.revision,legacy:localStorage.getItem('smartWorkoutData')}));
+  await p.evaluate(()=>beginWorkoutEditing());await settled();assert.equal((await read()).edit,true);
+  const before=await read();
+  await p.evaluate(()=>{window.originalPut=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(...args){const request=window.originalPut.apply(this,args);this.transaction.abort();return request;};moveExerciseToPosition(0,1);});
+  await settled();await p.locator('#auditIndexedDBSaveFailure').waitFor({state:'visible'});assert.deepEqual((await read()).mon,before.mon);assert.equal((await read()).revision,before.revision);
+  await p.evaluate(()=>{IDBObjectStore.prototype.put=window.originalPut;});await p.locator('#auditIndexedDBSaveFailure').getByRole('button',{name:'Tentar novamente'}).click();await settled();assert.deepEqual((await read()).mon,['integration-b','integration-a']);assert.equal((await read()).marks[0],true);
+  await p.evaluate(()=>{openMoveDayDialog(0);moveExerciseToDay('Terça');});await settled();assert.deepEqual((await read()).tue,['integration-c','integration-b']);
+  await p.evaluate(()=>{replaceExercise(0);chooseReplacement(window.exerciseReplacementCatalog.findIndex(e=>e.id==='integration-c'));});await p.locator('#duplicateActiveExerciseConfirm').waitFor({state:'visible'});await p.locator('#confirmDirectExerciseSwap').click();await settled();assert.deepEqual((await read()).mon,['integration-c']);
+  await p.evaluate(()=>{day='Terça';auditRenderNavigation();replaceExercise(1);chooseReplacement(window.exerciseReplacementCatalog.findIndex(e=>e.id==='integration-d'));});await settled();assert.deepEqual((await read()).tue,['integration-a','integration-d']);
+  await p.evaluate(()=>undoLastAction());await settled();assert.deepEqual((await read()).tue,['integration-a','integration-b']);
+  await p.evaluate(()=>{replaceExercise(1);chooseReplacement(window.exerciseReplacementCatalog.findIndex(e=>e.id==='integration-d'));});await settled();assert.deepEqual((await read()).tue,['integration-a','integration-d']);
+  await p.evaluate(()=>deleteExercise(1));await p.evaluate(()=>confirmDeleteExercise());await settled();assert.deepEqual((await read()).tue,['integration-a']);
+  await p.evaluate(()=>undoLastAction());await settled();assert.deepEqual((await read()).tue,['integration-a','integration-d']);
+  await p.evaluate(()=>{deleteExercise(1);confirmDeleteExercise();});await settled();
+  assert.ok((await read()).adjustments.some(t=>t.id==='note-b'));
+  await p.evaluate(()=>concludeWorkoutEditing());await p.locator('#ruleConfirmation').waitFor({state:'visible'});await p.locator('#ruleConfirmation .primary').click();await settled();
+  const final=await read();assert.equal(final.edit,false);assert.deepEqual(final.mon,['integration-c']);assert.deepEqual(final.tue,['integration-a']);assert.ok(!final.adjustments.some(t=>t.id==='note-b'));assert.deepEqual(final.history,fixture.history);assert.equal(final.legacy,fixture.legacy);
+  console.log(JSON.stringify({engine,realStructureUI:true,reorder:true,move:true,swap:true,replace:true,delete:true,undo:true,retry:true,adjustmentConfirmation:true,historyPreserved:true,legacyUntouched:true}));
+ }finally{await structureCtx.close();}
  }finally{await browser?.close();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

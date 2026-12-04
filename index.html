@@ -5825,6 +5825,7 @@ function undoLastAction(){
  if(tabConflict||workoutStorageReadBlocked||storageRollbackPending||unsaved110){hideUndo();return;}
  if(hasWorkoutInProgress()){hideUndo();ruleBusy();return;}
  const entry=undoHistory[0];if(!undoStillCurrent(entry)){hideUndo();return;}
+ if(globalThis.MeuTreinoWorkoutUI?.route('undoAction',{entry:structuredClone(entry),selectedDay:day},()=>{hideUndo();renderAllCatalogLists();refreshAllStyledSelects();auditRenderNavigation();}))return;
  try{if(localStorage.getItem('smartWorkoutData')!==observedWorkoutRaw||localStorage.getItem('smartWorkoutProfileV1')!==observedProfileRaw){hideUndo();showTabConflict();return;}}catch(_){hideUndo();return;}
 
  const next=applyInverseAction(state,entry);if(!next)return;
@@ -7957,8 +7958,8 @@ function saveExercise(ev){
  const conflict=duplicateVariation(e,old);if(conflict){variationCollision(conflict);return;}
  if(!validFormAttributes(old,e,()=>saveExercise(ev)))return;
  if(globalThis.MeuTreinoWorkoutUI?.active){
-  if(Array.isArray((state.editRollback||state.buildRollback)?.cardCatalogDrafts)&&(adding||fDay.value===day)){
-   globalThis.MeuTreinoWorkoutUI.route('editCard',{targetDay:adding?buildAddDay:day,exercise:e,adding,index:editIndex,confirmed:true,selectedDay:day},()=>{hideUndo();closeModal();renderAllCatalogLists();refreshAllStyledSelects();renderEquipmentOptions();auditRenderNavigation();});
+  if(Array.isArray((state.editRollback||state.buildRollback)?.cardCatalogDrafts)){
+   globalThis.MeuTreinoWorkoutUI.route('editCard',{targetDay:adding?buildAddDay:day,destination:adding?buildAddDay:fDay.value,exercise:e,adding,index:editIndex,confirmed:true,selectedDay:day},()=>{hideUndo();closeModal();renderAllCatalogLists();refreshAllStyledSelects();renderEquipmentOptions();auditRenderNavigation();});
   }else showCatalogNotice('Editar exercício','Operação ainda não disponível neste ambiente de auditoria.');
   return;
  }
@@ -8147,6 +8148,7 @@ function confirmDirectExerciseSwap(){
   if(!target || !source) return;
 
   if(duplicateLinks(state.workouts).length){showCatalogNotice('Exercícios vinculados mais de uma vez','Retire os vínculos repetidos antes de realizar esta troca.');return;}
+  if(globalThis.MeuTreinoWorkoutUI?.route('fichaStructure',{action:'swap',targetDay,index:targetIndex,sourceDay,sourceIndex,confirmed:true,selectedDay:day},()=>closeReplaceModal(),'Exercícios trocados entre treinos'))return;
   recordUndo('Exercícios trocados entre treinos');
   prepareFichaSwap(state,targetDay,targetIndex,sourceDay,sourceIndex);
 
@@ -8203,6 +8205,7 @@ function chooseReplacement(index){
     return;
   }
 
+  if(globalThis.MeuTreinoWorkoutUI?.route('fichaStructure',{action:'replace',targetDay:day,index:i,exerciseId:master.id,confirmed:true,selectedDay:day},()=>closeReplaceModal(),'Exercício substituído'))return;
   recordUndo('Exercício substituído');
   prepareFichaReplace(state,day,i,master.id);
   closeReplaceModal();
@@ -8266,6 +8269,7 @@ function confirmDeleteExercise(){
   const exercise=state.workouts[day]?.[i];
   closeDeleteDialog();
   if(!exercise) return;
+  if(globalThis.MeuTreinoWorkoutUI?.route('fichaStructure',{action:'delete',targetDay:day,index:i,confirmed:true,selectedDay:day},null,'Exercício excluído'))return;
   recordUndo('Exercício excluído');
   prepareFichaDelete(state,day,i);
   save();
@@ -8279,6 +8283,11 @@ function moveExerciseToPosition(fromIndex,toIndex){
      fromIndex<0||fromIndex>=list.length||toIndex<0||toIndex>=list.length||
      fromIndex===toIndex) return;
 
+  const selected=day;
+  if(globalThis.MeuTreinoWorkoutUI?.route('fichaStructure',{action:'reorder',targetDay:selected,index:fromIndex,toIndex,confirmed:true,selectedDay:selected},()=>{
+   const entries=list.map((_,i)=>exerciseCollapseOverrides.get(selected+'_'+i));const [moved]=entries.splice(fromIndex,1);entries.splice(toIndex,0,moved);
+   entries.forEach((value,i)=>{const key=selected+'_'+i;if(value===undefined)exerciseCollapseOverrides.delete(key);else exerciseCollapseOverrides.set(key,value);});auditRenderNavigation();
+  }))return;
   hideUndo();
 
   const collapseEntries=list.map((_,index)=>exerciseCollapseOverrides.get(day+'_'+index));
@@ -8514,6 +8523,7 @@ function moveExerciseToDay(targetDay){
   const exercise=source[index];
   if(!exercise) return;
   if(days.some(d=>d!==day&&(state.workouts[d]||[]).some(e=>sameExercise(e,exercise)))){showCatalogNotice('Exercício já vinculado','Este exercício já está em um dia da ficha atual.');return;}
+  if(globalThis.MeuTreinoWorkoutUI?.route('fichaStructure',{action:'move',targetDay,sourceDay:day,index,confirmed:true,selectedDay:day},()=>closeMoveDayDialog()))return;
   hideUndo();
   prepareFichaMove(state,day,index,targetDay);
   closeMoveDayDialog();
@@ -14151,9 +14161,17 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
    this.rules.renameFicha(candidate,id,name);this.rules.libraryCommit(prior,candidate);this.rules.prepare(candidate,selectedDay??candidate.selectedDay);
    await this.storage.commitWorkout(candidate,{clock:now,clearUndo:true});return this.confirmed();
   }
-  async editCard({targetDay,exercise,adding=false,index=null,confirmed=false,selectedDay=targetDay}){
+  async editCard({targetDay,exercise,adding=false,index=null,destination=targetDay,confirmed=false,selectedDay=targetDay}){
    if(confirmed!==true||!exercise||typeof exercise!=='object')throw Error('Confirmação de edição obrigatória');
-   return this.mutate(selectedDay,x=>{this.rules.fichaCard(x,targetDay,exercise,{adding,index});});
+   return this.mutate(selectedDay,x=>{this.rules.fichaCard(x,targetDay,exercise,{adding,index});if(!adding&&destination!==targetDay){if(destination==='-')this.rules.deleteCard(x,targetDay,index);else this.rules.moveCard(x,targetDay,index,destination);}});
+  }
+  async undoAction({entry,selectedDay}){
+   this.storage.guard();if(this.rules.clockUnsafe())throw Error('Relógio inconsistente');
+   const prior=this.confirmed();
+   if(!entry||entry.revision!==this.revision||!this.rules.undoAllowed(entry.message)||entry.stateKey!==this.rules.undoKey(prior)||!this.rules.undoEquivalent(entry.after,this.rules.undoSnapshot(prior))||Object.values(prior.sessions||{}).some(s=>this.rules.isOpen(s?.status)||this.rules.protectedSession(s)))throw Error('Alteração não disponível para desfazer');
+   const candidate=this.rules.inverseAction(prior,entry);if(!candidate)throw Error('Não foi possível desfazer');
+   this.rules.prepare(candidate,selectedDay??candidate.selectedDay);
+   await this.storage.commitWorkout(candidate,{clock:this.rules.now(),clearUndo:true});return this.confirmed();
   }
   async fichaStructure({action,targetDay,index,exerciseId,sourceDay,sourceIndex,toIndex,confirmed=false,selectedDay=targetDay}){
    if(confirmed!==true)throw Error('Confirmação obrigatória');
@@ -14397,6 +14415,7 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
    start:prepareStartedWorkout,mark:prepareSetMark,markExercise:prepareExerciseMarks,changeLoad:prepareLoadChange,finish:prepareFinishedWorkout,
    cancel:prepareCancelledWorkout,reopen:prepareReopenedWorkout,
    registerExercise:prepareCatalogRegistration,libraryAction:prepareLibraryAction,libraryCommit:prepareLibraryCommit,renameFicha:prepareRenameFicha,
+   undoKey:undoStateKey,undoAllowed:isUndoMessageAllowed,undoSnapshot,undoEquivalent,inverseAction:applyInverseAction,
    beginEdit:prepareBeginEditing,finishEdit:prepareConcludeEditing,cancelEdit:prepareRestoreEditing,exitEdit:prepareExitUnchangedEditing,
    finishBuild:prepareConcludeBuild,cancelBuild:prepareCancelBuild,fichaCard:prepareFichaCard,
    replaceCard:prepareFichaReplace,swapCards:prepareFichaSwap,deleteCard:prepareFichaDelete,moveCard:prepareFichaMove,reorderCards:prepareFichaReorder,
@@ -14416,7 +14435,7 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
 (function(root){
  'use strict';
  let connected=null,inFlight=null,afterCommit=null;
- const allowed=new Set(['start','mark','markExercise','changeLoad','finish','reopen','libraryAction','renameFicha','fichaMode','editCard']);
+ const allowed=new Set(['start','mark','markExercise','changeLoad','finish','reopen','libraryAction','renameFicha','fichaMode','editCard','fichaStructure','undoAction']);
  function publish(session){
   const next=session.confirmed();
   const reopened=Object.entries(next.sessions||{}).some(([d,s])=>s?.status==='active'&&s.actionRecovery&&state.sessions?.[d]?.status==='finished');
@@ -14454,6 +14473,7 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
    try{await operation();}
    catch(_){failed(session);return;}
    const done=afterCommit;afterCommit=null;
+   if(!discard)hideUndo();
    publish(session);
    if(!discard&&done)done();
   })();
@@ -14463,10 +14483,10 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
   if(connected||!session||session.busy||session.blocked||session.pending())throw Error('Sessão indisponível');
   connected=session;publish(session);
  }
- function route(method,args,onCommit=null){
+ function route(method,args,onCommit=null,undoMessage=null){
   if(!connected)return false;
   if(!allowed.has(method))throw Error('Operação ainda não integrada');
-  if(!inFlight&&!connected.busy&&!connected.blocked&&!connected.pending()){afterCommit=onCommit;settle(connected,()=>connected[method](args));}
+  if(!inFlight&&!connected.busy&&!connected.blocked&&!connected.pending()){const before=undoMessage?undoSnapshot(connected.confirmed()):null;afterCommit=()=>{if(onCommit)onCommit();if(before)showSavedUndo({before,after:undoSnapshot(connected.confirmed()),message:undoMessage,revision:connected.revision});};settle(connected,()=>connected[method](args));}
   return true;
  }
  root.MeuTreinoWorkoutUI=Object.freeze({attachForAudit,route,get active(){return !!connected;},get busy(){return !!inFlight;}});

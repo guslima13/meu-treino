@@ -384,6 +384,7 @@ function undoLastAction(){
  if(tabConflict||workoutStorageReadBlocked||storageRollbackPending||unsaved110){hideUndo();return;}
  if(hasWorkoutInProgress()){hideUndo();ruleBusy();return;}
  const entry=undoHistory[0];if(!undoStillCurrent(entry)){hideUndo();return;}
+ if(globalThis.MeuTreinoWorkoutUI?.route('undoAction',{entry:structuredClone(entry),selectedDay:day},()=>{hideUndo();renderAllCatalogLists();refreshAllStyledSelects();auditRenderNavigation();}))return;
  try{if(localStorage.getItem('smartWorkoutData')!==observedWorkoutRaw||localStorage.getItem('smartWorkoutProfileV1')!==observedProfileRaw){hideUndo();showTabConflict();return;}}catch(_){hideUndo();return;}
 
  const next=applyInverseAction(state,entry);if(!next)return;

@@ -169,6 +169,7 @@ function confirmDirectExerciseSwap(){
   if(!target || !source) return;
 
   if(duplicateLinks(state.workouts).length){showCatalogNotice('Exercícios vinculados mais de uma vez','Retire os vínculos repetidos antes de realizar esta troca.');return;}
+  if(globalThis.MeuTreinoWorkoutUI?.route('fichaStructure',{action:'swap',targetDay,index:targetIndex,sourceDay,sourceIndex,confirmed:true,selectedDay:day},()=>closeReplaceModal(),'Exercícios trocados entre treinos'))return;
   recordUndo('Exercícios trocados entre treinos');
   prepareFichaSwap(state,targetDay,targetIndex,sourceDay,sourceIndex);
 
@@ -225,6 +226,7 @@ function chooseReplacement(index){
     return;
   }
 
+  if(globalThis.MeuTreinoWorkoutUI?.route('fichaStructure',{action:'replace',targetDay:day,index:i,exerciseId:master.id,confirmed:true,selectedDay:day},()=>closeReplaceModal(),'Exercício substituído'))return;
   recordUndo('Exercício substituído');
   prepareFichaReplace(state,day,i,master.id);
   closeReplaceModal();
