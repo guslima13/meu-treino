@@ -36,6 +36,15 @@ function prepareLoadChange(source,targetDay,i,j,v){
  e.loads||=[];e.loads[j]=v;return true;
 }
 
+// Shared bulk mutation: invalid loads remain unmarked, as in the legacy UI.
+function prepareExerciseMarks(source,targetDay,i){
+ const exercise=source.workouts[targetDay]?.[i],session=source.sessions?.[targetDay];
+ if(!exercise||!Number.isInteger(i)||!isWorkoutOpenStatus(session?.status)||source.buildMode||source.editRollback)throw Error('Exercício indisponível');
+ const checks=checksFor(targetDay,i,source),count=+exercise.sets||1;
+ const alreadyDone=Array.from({length:count},(_,j)=>checks[j]===true).every(Boolean);
+ for(let j=0;j<count;j++)prepareSetMark(source,targetDay,i,j,!alreadyDone&&validLoad110(exercise,j,source));
+ return alreadyDone;
+}
 function toggleSet(i,j,v){
 if(clockUnsafe110()||tabConflict||workoutStorageReadBlocked||unsaved110)return;
 if(!allowWorkoutMarks122())return;
@@ -45,6 +54,7 @@ if(state.buildMode)return;
 if(!isWorkoutOpenStatus(getWorkoutStatus().status)) return;
 
 
+if(globalThis.MeuTreinoWorkoutUI?.route('mark',{targetDay:day,index:i,set:j,done:v}))return;
 const a=checksFor(day,i);
 const wasDone=a[j]===true;
 const motionProgress=motionProgressCapture128();
@@ -52,7 +62,7 @@ const motionBefore=motionCapture128();
 prepareSetMark(state,day,i,j,v);
 // A marcação é provisória; a carga só entra no histórico ao finalizar o treino.
 
-save();
+if(!save())return;
 
 // Atualização pontual: não reconstrói os cartões nem a barra lateral de ícones.
 // Reconstruir exerciseList com innerHTML a cada OK causava o salto/piscada.
@@ -115,23 +125,12 @@ const exercise=state.workouts[day][i];
 if(!exercise) return;
 
 
-const checks=checksFor(day,i);
-const count=+exercise.sets||1;
-const alreadyDone=Array.from(
-{length:count},
-(_,j)=>checks[j]===true
-).every(Boolean);
-
-for(let j=0;j<count;j++){
-  const wasDone=checks[j]===true;
-  checks[j]=!alreadyDone&&validLoad110(exercise,j);
-  if(wasDone!==checks[j])rememberPerformedLoad(exercise,j,checks[j]);
-  // Nenhum registro de carga é criado antes da finalização do treino.
-}
+if(globalThis.MeuTreinoWorkoutUI?.route('markExercise',{targetDay:day,index:i}))return;
+const alreadyDone=prepareExerciseMarks(state,day,i);
 
 // O check geral não altera a abertura/recolhimento do card.
 const motionProgress=motionProgressCapture128();
-save();
+if(!save())return;
 render();
 motionProgress128(motionProgress);
 if(!alreadyDone)motionCheck128(document.querySelector('#exerciseList .exercise[data-exercise-index="'+i+'"] .exercise-done-btn.done .check-mark'));
@@ -208,7 +207,7 @@ function adjustLoadStep(i,j,direction,button){
 }
 
 function changeLoad(i,j,v){
-
+if(globalThis.MeuTreinoWorkoutUI?.route('changeLoad',{targetDay:day,index:i,set:j,value:v}))return;
 if(!prepareLoadChange(state,day,i,j,v))return;
 
 save();
