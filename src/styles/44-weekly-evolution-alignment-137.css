@@ -12,14 +12,12 @@
 
 /* 1.1.39 — somente os três indicadores de Minha Evolução. */
 #weeklyEvolutionPage .weekly131-overview .weekly-period-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:auto;gap:6px;align-items:stretch;text-align:center}
-#weeklyEvolutionPage .weekly131-overview .weekly-period-summary>div{box-sizing:border-box;display:grid;grid-template-rows:22px minmax(28px,auto) minmax(22px,1fr);grid-row:auto;gap:4px;min-height:96px;padding:7px 6px;min-width:0;justify-items:center;justify-content:stretch;align-items:center;text-align:center}
+#weeklyEvolutionPage .weekly131-overview .weekly-period-summary>div{box-sizing:border-box;display:grid;grid-template-rows:22px minmax(14px,auto) minmax(20px,1fr);grid-row:auto;gap:3px;min-height:84px;padding:6px 6px;min-width:0;justify-items:center;justify-content:stretch;align-items:center;text-align:center}
 #weeklyEvolutionPage .weekly131-overview .weekly139-metric-icon{display:block;width:21px;height:21px;color:#a0aaa3;align-self:center;justify-self:center}
 #weeklyEvolutionPage .weekly131-overview .weekly-period-summary>div:nth-child(2) .weekly139-metric-icon{color:var(--accent)}
 #weeklyEvolutionPage .weekly131-overview .weekly-period-summary small{font-size:11px;line-height:14px;align-self:center;text-align:center;max-width:100%;overflow-wrap:anywhere}
 #weeklyEvolutionPage .weekly131-overview .weekly-period-summary strong{font-size:clamp(14px,3.8vw,17px);line-height:1.2;align-self:center;text-align:center;max-width:100%;overflow-wrap:anywhere}
-#weeklyEvolutionPage .weekly131-overview .weekly-period-summary strong.weekly137-insufficient{font-size:12px;line-height:1.25}
 @media(max-width:360px){
- #weeklyEvolutionPage .weekly131-overview .weekly-period-summary>div{padding:7px 5px;min-height:96px}
+ #weeklyEvolutionPage .weekly131-overview .weekly-period-summary>div{padding:6px 5px;min-height:84px}
  #weeklyEvolutionPage .weekly131-overview .weekly-period-summary small{font-size:10px;line-height:13px}
- #weeklyEvolutionPage .weekly131-overview .weekly-period-summary strong.weekly137-insufficient{font-size:11px}
 }
