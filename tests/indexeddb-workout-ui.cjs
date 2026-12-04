@@ -404,5 +404,29 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+(req
   assert.equal(reopened.smartWorkoutProfileV1,saved.values.smartWorkoutProfileV1);assert.equal(reopened.meuTreinoMenuDescriptionsExpanded,'1');assert.deepEqual((await read()).legacy,fixture.legacy);
   console.log(JSON.stringify({engine,realProfileUI:true,save:true,retry:true,menuPreference:true,backup:true,reopen:true,legacyUntouched:true}));
  }finally{await profileCtx.close();}
+ const navCtx=await browser.newContext({serviceWorkers:'block',timezoneId:'UTC'});
+ try{
+  const p=await navCtx.newPage();await p.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));await p.goto('http://127.0.0.1:'+server.address().port+'/');await p.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
+  const fixture=await p.evaluate(async()=>{
+   day='Segunda';if(!futureCommit(x=>{const e={id:'nav-ui-a',name:'Supino navegação',muscle:'Peitoral',equipment:'Barra',execution:'Bilateral',grip:'Pronada',sets:2,loads:['20','25'],note:''};x.exerciseCatalog=[e];x.workouts=Object.fromEntries(days.map(d=>[d,[]]));x.workouts.Segunda=[structuredClone(e)];x.selectedDay=day;delete x.emptyNewLibrary;x.futureAdjustments=[];}))throw Error('Fixture');
+   const legacy=localStorage.getItem('smartWorkoutUiState_v1'),data=localStorage.getItem('smartWorkoutData');
+   const repository=await MeuTreinoIndexedDB.open({name:'nav-ui-audit'});const {session}=await MeuTreinoStorageSession.open({repository,legacyStorage:localStorage,rules:MeuTreinoAppRules.create()});window.testNavSession=session;MeuTreinoWorkoutUI.attachForAudit(session);return {legacy,data};
+  });
+  const settled=()=>p.waitForFunction(()=>!MeuTreinoWorkoutUI.busy);
+  const read=()=>p.evaluate(()=>({values:testNavSession.storage.snapshot().values,ui:readUiState(),revision:testNavSession.revision,legacy:localStorage.getItem('smartWorkoutUiState_v1'),data:localStorage.getItem('smartWorkoutData')}));
+  const initial=await read();await p.evaluate(()=>{day='Terça';persistUiState();auditRenderNavigation();});await settled();
+  let saved=await read();assert.equal(saved.ui.selectedDay,'Terça');assert.equal(saved.values.smartWorkoutData,initial.values.smartWorkoutData);assert.equal(saved.ui.scrollY,0);
+  await p.evaluate(()=>{day='Segunda';persistUiState();day='Quarta';persistUiState();day='Segunda';persistUiState();});await settled();assert.equal((await read()).ui.selectedDay,'Segunda');
+  // A foreground operation requested during a navigation write is not lost.
+  await p.evaluate(()=>{activeSummaryFilter='muscle';persistUiState();MeuTreinoWorkoutUI.route('renameFicha',{id:state.trainingLibrary.current.id,name:'Ficha navegação'},()=>{});});await settled();assert.equal(await p.evaluate(()=>state.trainingLibrary.current.name),'Ficha navegação');assert.equal((await read()).ui.filter,'muscle');
+  await p.evaluate(()=>beginWorkoutEditing());await settled();await p.evaluate(()=>{day='Terça';persistUiState();auditRenderNavigation();});await settled();const edit=await read();assert.equal(edit.ui.draftMode,'edit');assert.equal(edit.ui.selectedDay,'Terça');assert.equal(edit.ui.draftId,await p.evaluate(()=>state.trainingLibrary.current.id));
+  await p.evaluate(()=>{window.originalPut=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(...args){const request=window.originalPut.apply(this,args);this.transaction.abort();return request;};day='Quarta';persistUiState();});
+  await p.locator('#auditIndexedDBSaveFailure').waitFor({state:'visible'});assert.equal((await read()).revision,edit.revision);assert.equal((await read()).ui.selectedDay,'Terça');
+  await p.evaluate(()=>{IDBObjectStore.prototype.put=window.originalPut;});await p.locator('#auditIndexedDBSaveFailure').getByRole('button',{name:'Tentar novamente'}).click();await settled();assert.equal((await read()).ui.selectedDay,'Quarta');
+  const reopened=await p.evaluate(async()=>{const repository=await MeuTreinoIndexedDB.open({name:'nav-ui-audit'});const {session}=await MeuTreinoStorageSession.open({repository,legacyStorage:localStorage,rules:MeuTreinoAppRules.create()});const ui=JSON.parse(session.storage.snapshot().values.smartWorkoutUiState_v1);const result={ui,editing:!!session.confirmed().editRollback,backup:JSON.parse(session.backupPayload().backupSettings.smartWorkoutUiState_v1)};session.close();return result;});
+  assert.equal(reopened.editing,true);assert.equal(reopened.ui.selectedDay,'Quarta');assert.deepEqual(reopened.backup,reopened.ui);
+  const final=await read();assert.equal(final.legacy,fixture.legacy);assert.equal(final.data,fixture.data);
+  console.log(JSON.stringify({engine,realNavigationUI:true,latestNavigation:true,foregroundAction:true,draftDay:true,retry:true,backup:true,reopen:true,legacyUntouched:true}));
+ }finally{await navCtx.close();}
  }finally{await browser?.close();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
