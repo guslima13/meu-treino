@@ -118,6 +118,29 @@
    }else await this.storage.commitDraft(desired);
    return this.confirmed();
   }
+  backupPayload(){
+   const snapshot=this.storage.snapshot(),x=this.confirmed();
+   const profile=JSON.parse(snapshot.values.smartWorkoutProfileV1??'null');
+   const settings=Object.fromEntries(['smartWorkoutNewExercisePickerSignatures','smartWorkoutUiState_v1','meuTreinoHistoryReviewAtV1'].map(k=>[k,snapshot.values[k]??null]));
+   settings.smartWorkoutNewExercisePickerSignatures=JSON.stringify(x.newExercisePickerSignatures||JSON.parse(settings.smartWorkoutNewExercisePickerSignatures||'[]'));
+   return this.rules.backupPayload(x,profile,settings,new Date(this.rules.now()));
+  }
+  previewBackup(raw){
+   const x=this.confirmed(),markers=x.newExercisePickerSignatures||JSON.parse(this.storage.snapshot().values.smartWorkoutNewExercisePickerSignatures||'[]');
+   return this.rules.backupImport(raw,markers);
+  }
+  async restoreBackup({raw,choices={},expectedRevision,confirmed=false}){
+   if(confirmed!==true||expectedRevision!==this.revision)throw Error('Confirme a substituição dos dados novamente');
+   this.storage.guard();
+   const local=this.confirmed();
+   if(local.buildMode||local.editRollback||Object.values(local.sessions||{}).some(s=>this.rules.isOpen(s?.status)||this.rules.protectedSession(s)))throw Error('Conclua o treino ou a edição antes de importar');
+   // Validate again at confirmation; no editable preview is trusted.
+   const preview=this.previewBackup(raw);
+   const {imported,metadata}=this.rules.backupRestore(preview,local,choices);
+   if(this.rules.validateMetadata({...this.storage.snapshot().values,...metadata,smartWorkoutData:JSON.stringify(imported),smartWorkoutFutureDraftV1:null})!==true)throw Error('Configuração inválida');
+   await this.storage.commitRestore(imported,metadata);
+   return this.confirmed();
+  }
   async fichaMode({action,confirmed=false,confirmedLoss=false,selectedDay}){
    if(confirmed!==true)throw Error('Confirmação da operação obrigatória');
    this.storage.guard();
