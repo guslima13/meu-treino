@@ -14,6 +14,45 @@
   b.onclick=async()=>{try{const data=await MeuTreinoStorageSession.emergencyEvidence({repository,storage:localStorage});const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='meu-treino-evidencias-emergenciais-'+Date.now()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(_){msg.textContent+=' Não foi possível solicitar a exportação. Não limpe o armazenamento.';}};
   retry.parentNode.append(b);
  }
+ // Keep the confirmation inside the startup gate: the normal application
+ // dialogs are deliberately hidden while the storage session is blocked.
+ async function offerCorruptionReset(repository,error){
+  if(!['NO_VALID_RECOVERY','EXISTING_INVALID'].includes(error?.code)||MeuTreinoWorkoutUI.active)return;
+  const opts={repository,storage:localStorage,validateWorkout:MeuTreinoAppRules.create().classifyWorkout};
+  const preview=await MeuTreinoMigration.corruptionResetPreview(opts);
+  const parent=retry.parentNode,button=document.createElement('button');
+  button.type='button';button.id='mtSessionReset';button.className='btn danger';button.textContent='Reiniciar do zero';button.style.marginTop='12px';
+  parent.append(button);
+  button.onclick=()=>{
+   button.hidden=true;
+   const panel=document.createElement('div');panel.id='mtSessionResetConfirm';
+   const warning=document.createElement('p');warning.textContent='Todos os dados do Meu Treino, inclusive fichas, histórico, perfil, ajustes e cópias internas, serão apagados definitivamente. Recomendamos exportar os dados para recuperação antes de continuar. Essa exportação não equivale a um backup válido.';
+   const label=document.createElement('label');label.htmlFor='mtSessionResetText';label.textContent='Digite APAGAR TUDO para confirmar.';
+   const input=document.createElement('input');input.id='mtSessionResetText';input.type='text';input.autocomplete='off';input.style.width='100%';input.style.margin='12px 0';
+   const cancel=document.createElement('button');cancel.type='button';cancel.className='btn';cancel.textContent='Voltar';
+   const confirm=document.createElement('button');confirm.type='button';confirm.id='mtSessionResetConfirmButton';confirm.className='btn danger';confirm.textContent='Apagar tudo';confirm.disabled=true;
+   input.addEventListener('input',()=>confirm.disabled=input.value!=='APAGAR TUDO');
+   cancel.onclick=()=>{panel.remove();button.hidden=false;button.focus();};
+   confirm.onclick=async()=>{
+    if(confirm.disabled||input.value!=='APAGAR TUDO')return;
+    confirm.disabled=true;cancel.disabled=true;input.disabled=true;retry.disabled=true;
+    const rescue=document.getElementById('mtSessionRescue');if(rescue)rescue.disabled=true;
+    try{
+     const now=await MeuTreinoMigration.corruptionResetPreview(opts);
+     if(now.revision!==preview.revision||now.legacyFingerprint!==preview.legacyFingerprint)throw Error('RESET_PREVIEW_STALE');
+     await MeuTreinoStorageSession.reset({repository,storage:localStorage,expectedRevision:preview.revision,expectedLegacyFingerprint:preview.legacyFingerprint,confirmed:true,confirmationText:input.value});
+     panel.remove();button.remove();rescue?.remove();
+     msg.textContent='Dados do Meu Treino apagados. Reabra o aplicativo para iniciar uma nova configuração.';
+     retry.textContent='Reabrir aplicativo';
+    }catch(e){
+     console.warn('Redefinição de recuperação não confirmada:',e?.code||e?.message);
+     panel.remove();button.remove();if(rescue)rescue.disabled=false;
+     msg.textContent='Não foi possível confirmar a redefinição. Reabra o aplicativo para verificar os dados. Não limpe o armazenamento.';
+    }finally{retry.disabled=false;retry.focus();}
+   };
+   panel.append(warning,label,input,cancel,confirm);parent.append(panel);input.focus();
+  };
+ }
  function block(message,canRetry=true){
   root.classList.add('mt-session-pending');gate.dataset.blocked='true';gate.hidden=false;document.getElementById('mtSessionTitle').textContent=message.includes('já está aberto')?'APLICATIVO JÁ ABERTO':'MEU TREINO';msg.textContent=message;retry.hidden=!canRetry;retry.disabled=false;
   if(canRetry)retry.focus({preventScroll:true});
@@ -97,7 +136,7 @@
      }
     }catch(error){
      console.warn('Inicialização bloqueada:',error?.code||error?.message);
-     if(cutover){globalThis.MeuTreinoStartupPending=true;retain=!!repository;block(error?.code==='NEWER_SCHEMA'?'Os dados pertencem a uma versão mais recente. Atualize o aplicativo. Nenhum dado foi alterado.':'Não foi possível inicializar com segurança. Os dados armazenados foram preservados. Não limpe o navegador.',true);if(repository)rescueButton(repository);}
+     if(cutover){globalThis.MeuTreinoStartupPending=true;retain=!!repository;block(error?.code==='NEWER_SCHEMA'?'Os dados pertencem a uma versão mais recente. Atualize o aplicativo. Nenhum dado foi alterado.':'Não foi possível inicializar com segurança. Os dados armazenados foram preservados. Não limpe o navegador.',true);if(repository){rescueButton(repository);try{await offerCorruptionReset(repository,error);}catch(_){/* Unknown or recoverable storage: no destructive action. */}}}
      else block('Não foi possível verificar o armazenamento do Meu Treino. Recarregue a página para tentar novamente.',true);
      retry.onclick=()=>location.reload();
      return new Promise(()=>{});

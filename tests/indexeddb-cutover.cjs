@@ -86,7 +86,7 @@ const server=http.createServer((req,res)=>{
  const assertReady=async page=>{await waitGate(page);assert.equal(await page.locator('#mtSessionGate').isHidden(),true,await page.locator('#mtSessionMessage').textContent());assert.equal(await page.evaluate(()=>MeuTreinoWorkoutUI.active),true);await page.waitForFunction(()=>!MeuTreinoWorkoutUI.busy);};
  const assertBlocked=async page=>{await waitGate(page);assert.equal(await page.locator('#mtSessionGate').isVisible(),true);assert.equal(await page.evaluate(()=>MeuTreinoWorkoutUI.active),false);await page.locator('#mtSessionRescue').waitFor({state:'visible'});};
  const patchDB=(page,patch)=>page.evaluate(async patch=>{const repo=await MeuTreinoIndexedDB.open();try{const before=await repo.read();return await repo.commit(before.revision,patch);}finally{repo.close();}},patch);
- async function startupScenario(entries,run){
+ async function startupScenario(entries,run,{reset=false}={}){
   const context=await browser.newContext({serviceWorkers:'block',timezoneId:'UTC',acceptDownloads:true});
   try{
    const page=await context.newPage();await page.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));
@@ -94,7 +94,7 @@ const server=http.createServer((req,res)=>{
    await page.goto(base+'startup-fixture.html');await page.evaluate(entries=>{for(const [k,v] of Object.entries(entries)){if(v!==null)localStorage.setItem(k,v);}localStorage.setItem('otherAppKey','preservar');},entries);
    const before=await sourceRead(page);
    await run(page,before);
-   assert.deepEqual(await sourceRead(page),before);
+   assert.deepEqual(await sourceRead(page),reset?{otherAppKey:'preservar'}:before);
   }finally{await context.close();}
  }
  // Recover damaged legacy primary during the actual initial migration.
@@ -127,6 +127,49 @@ const server=http.createServer((req,res)=>{
   assert.equal(evidence.format,'meu-treino-emergency-evidence-v1');assert.deepEqual(evidence.indexedDB,damaged);assert.equal(evidence.legacy[K],before[K]);assert.equal(Object.hasOwn(evidence.legacy,'otherAppKey'),false);
   await page.locator('#mtSessionRetry').click();await page.waitForLoadState('domcontentloaded');await assertBlocked(page);assert.deepEqual(await rawRead(page),damaged);
  });
+ // The blocked UI permits only explicit reset of diagnosed corruption.
+ const resetThroughGate=async page=>{
+  await page.locator('#mtSessionReset').click();
+  const input=page.locator('#mtSessionResetText'),confirm=page.locator('#mtSessionResetConfirmButton');
+  await input.fill('apagar tudo');assert.equal(await confirm.isDisabled(),true);
+  await input.fill('APAGAR TUDO');assert.equal(await confirm.isEnabled(),true);
+  await confirm.click();
+  await page.waitForFunction(()=>document.getElementById('mtSessionMessage').textContent.includes('Dados do Meu Treino apagados'));
+  const cleared=await rawRead(page);assert.deepEqual(Object.keys(cleared.values),[F]);
+  assert.equal(await page.evaluate(()=>MeuTreinoWorkoutUI.active),false);
+  assert.deepEqual(await sourceRead(page),{otherAppKey:'preservar'});
+  await page.locator('#mtSessionRetry').click();await page.waitForLoadState('domcontentloaded');await assertReady(page);
+  const fresh=JSON.parse((await rawRead(page)).values[K]);assert.equal(fresh.completedWorkouts.length,0);assert.equal(fresh.workouts.Quinta.length,0);assert.equal(fresh.futureAdjustments.length,0);
+ };
+ await startupScenario({...fixture,[K]:broken,[R]:'{bad-recovery'},async(page,before)=>{
+  await page.goto(url);await assertBlocked(page);
+  await page.locator('#mtSessionReset').click();await page.locator('#mtSessionResetText').fill('APAGAR TUDO');
+  await page.locator('#mtSessionResetConfirm').getByRole('button',{name:'Voltar',exact:true}).click();
+  assert.equal(await rawRead(page),null);assert.deepEqual(await sourceRead(page),before);
+  await resetThroughGate(page);
+ },{reset:true});
+ await startupScenario(fixture,async page=>{
+  await page.goto(url);await assertReady(page);
+  const damaged=await patchDB(page,{[K]:broken,[R]:'{bad-recovery'});
+  await page.reload();await assertBlocked(page);assert.deepEqual(await rawRead(page),damaged);
+  await resetThroughGate(page);
+ },{reset:true});
+ // A newer schema cannot be discarded from the corruption recovery screen.
+ await startupScenario({...fixture,[K]:JSON.stringify({...JSON.parse(valid),appSchema:999}),[R]:valid},async page=>{
+  await page.goto(url);await assertBlocked(page);await page.waitForLoadState('load');
+  assert.match(await page.locator('#mtSessionMessage').textContent(),/versão mais recente/);
+  assert.equal(await page.locator('#mtSessionReset').count(),0);assert.equal(await rawRead(page),null);
+ });
+ // The preview must be invalidated if the source changes before confirmation.
+ await startupScenario({...fixture,[K]:broken,[R]:'{bad-recovery'},async(page,before)=>{
+  await page.goto(url);await assertBlocked(page);await page.locator('#mtSessionReset').click();
+  await page.evaluate(()=>localStorage.setItem('smartWorkoutData','{changed-after-preview'));
+  await page.locator('#mtSessionResetText').fill('APAGAR TUDO');await page.locator('#mtSessionResetConfirmButton').click();
+  await page.waitForFunction(()=>document.getElementById('mtSessionMessage').textContent.includes('Não foi possível confirmar a redefinição'));
+  assert.equal(await rawRead(page),null);assert.equal(await page.evaluate(()=>localStorage.getItem('smartWorkoutData')),'{changed-after-preview');
+  await page.evaluate(raw=>localStorage.setItem('smartWorkoutData',raw),before[K]);
+ });
+ console.log(JSON.stringify({engine,corruptLegacyReset:true,corruptIndexedDBReset:true,resetCancel:true,typedConfirmation:true,newerSchemaProtected:true,stalePreviewProtected:true,unrelatedDataPreserved:true}));
  // Abort the actual first IndexedDB transaction after put but before commit;
  // the retry must start from the untouched source, not a partial snapshot.
  await startupScenario(fixture,async(page,before)=>{
@@ -140,7 +183,7 @@ const server=http.createServer((req,res)=>{
     return request;
    };
   });
-  await page.goto(url);await assertBlocked(page);assert.equal(await rawRead(page),null);assert.deepEqual(await sourceRead(page),before);
+  await page.goto(url);await assertBlocked(page);assert.equal(await rawRead(page),null);assert.deepEqual(await sourceRead(page),before);assert.equal(await page.locator('#mtSessionReset').count(),0);
   await page.locator('#mtSessionRetry').click();await page.waitForLoadState('domcontentloaded');await assertReady(page);
   const migrated=await rawRead(page);assert.ok(migrated.values[F]);assert.equal(JSON.parse(migrated.values[K]).workouts.Quinta[0].id,'cutover-a');
   assert.equal(JSON.parse(migrated.values.smartWorkoutProfileV1).profileName,'Perfil migração');

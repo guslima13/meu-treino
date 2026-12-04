@@ -61,6 +61,24 @@
   const current=await repository.read(),source=capture(storage);
   return {revision:current?.revision??null,legacyFingerprint:await fingerprint(source)};
  }
+ // Read-only eligibility check for the blocked startup screen. A valid
+ // recovery, incompatible schema, conflicting history, unknown envelope,
+ // unfinished import/reset or diverged legacy source must never offer erasure.
+ async function corruptionResetPreview({repository,storage,validateWorkout}){
+  if(typeof validateWorkout!=='function')throw new MigrationError('RESET_NOT_AVAILABLE');
+  const current=await repository.read(),source=capture(storage),v=current?.values??source;
+  const denied=()=>{throw new MigrationError('RESET_NOT_AVAILABLE');};
+  if(v[JOURNAL]!=null||source[JOURNAL]!=null||v[RESET]!=null)denied();
+  const hash=await fingerprint(source);
+  if(current&&v[FINGERPRINT]!==hash)denied();
+  const statuses=[DATA,RECOVERY,ORIGINAL].map(k=>classify(v[k],validateWorkout));
+  if(statuses.some(s=>!['invalid','missing'].includes(s))||!statuses.slice(0,2).includes('invalid'))denied();
+  if(current&&[DATA,RECOVERY,ORIGINAL].some(k=>['newer','conflict'].includes(classify(source[k],validateWorkout))))denied();
+  if(!equal(source,capture(storage)))denied();
+  const reread=await repository.read();
+  if((reread?.revision??null)!==(current?.revision??null))denied();
+  return {revision:current?.revision??null,legacyFingerprint:hash};
+ }
  async function finishReset(repository,storage,current){
   let intent;
   try{intent=JSON.parse(current.values[RESET]);}catch(_){throw new MigrationError('RESET_INTENT_INVALID');}
@@ -159,5 +177,5 @@
   if(!equal(before,capture(storage)))throw new MigrationError('SOURCE_CHANGED_AFTER_COMMIT');
   return {created:true,snapshot:confirmed,events:prepared.events};
  }
- root.MeuTreinoMigration=Object.freeze({migrate,plan,emergencyEvidence,resetPreview,reset,keys:KEYS,MigrationError});
+ root.MeuTreinoMigration=Object.freeze({migrate,plan,emergencyEvidence,resetPreview,corruptionResetPreview,reset,keys:KEYS,MigrationError});
 })(globalThis);
