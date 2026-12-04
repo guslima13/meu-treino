@@ -201,7 +201,7 @@
    if(this.rules.clockUnsafe())throw Error('Relógio inconsistente');
    // Explicit cleanup atomically updates both valid copies, without erasing
    // independent corruption evidence or the legacy source during audit.
-   await this.storage.commitWorkout(plan.candidate,{clock:this.rules.now(),clearUndo:true,compactRecovery:true});
+   await this.storage.commitWorkout(plan.candidate,{clock:this.rules.now(),clearUndo:true,compactRecovery:true,storageAlertAt:this.rules.now()+alert.snoozeDays*86400000});
    return this.confirmed();
   }
   async previewReset(){

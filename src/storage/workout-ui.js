@@ -4,7 +4,7 @@
 (function(root){
  'use strict';
  let connected=null,inFlight=null,afterCommit=null,draftActive=false,draftQueued=null,draftCallback=null;
- const allowed=new Set(['start','mark','markExercise','changeLoad','finish','reopen','libraryAction','renameFicha','fichaMode','editCard','fichaStructure','undoAction','registerExercise','renameCatalogExercise','deleteCatalogExercise','clearCatalogMarker','catalogAttribute','editCatalogExercise','futureAction','requestBackupExport','restoreBackup']);
+ const allowed=new Set(['start','mark','markExercise','changeLoad','finish','reopen','libraryAction','renameFicha','fichaMode','editCard','fichaStructure','undoAction','registerExercise','renameCatalogExercise','deleteCatalogExercise','clearCatalogMarker','catalogAttribute','editCatalogExercise','futureAction','requestBackupExport','restoreBackup','initializeBackupReminder','postponeBackupReminder','postponeStorageAlert','cleanupHistory']);
  function publish(session){
   const next=session.confirmed();
   const reopened=Object.entries(next.sessions||{}).some(([d,s])=>s?.status==='active'&&s.actionRecovery&&state.sessions?.[d]?.status==='finished');
@@ -82,5 +82,8 @@
  }
  function readSetting(key){if(!connected)throw Error('Sessão indisponível');if(!['smartWorkoutProfileV1','smartWorkoutUiState_v1','smartWorkoutNewExercisePickerSignatures','meuTreinoHistoryReviewAtV1','meuTreinoLastExport','meuTreinoBackupFirstUse','meuTreinoBackupSnooze','meuTreinoStorageAlertAt'].includes(key))throw Error('Configuração indisponível');return connected.storage.snapshot().values[key]??null;}
  function previewBackup(raw){if(!connected||inFlight||connected.busy||connected.blocked||connected.pending())throw Error('Sessão indisponível');return {...connected.previewBackup(raw),raw,expectedRevision:connected.revision};}
- root.MeuTreinoWorkoutUI=Object.freeze({attachForAudit,route,protectDraft,readSetting,previewBackup,get active(){return !!connected;},get busy(){return !!inFlight||!!draftQueued;},get draftBusy(){return draftActive||!!draftQueued;}});
+ function reminderDue(){return !!connected&&connected.reminderDue({busy:!!inFlight||!!draftQueued});}
+ async function storageAlert(){if(!connected)throw Error('Sessão indisponível');return connected.storageAlert({busy:!!inFlight||!!draftQueued});}
+ function previewHistoryCleanup(){if(!connected||inFlight||draftQueued)throw Error('Sessão indisponível');return connected.previewHistoryCleanup();}
+ root.MeuTreinoWorkoutUI=Object.freeze({attachForAudit,route,protectDraft,readSetting,previewBackup,reminderDue,storageAlert,previewHistoryCleanup,get active(){return !!connected;},get busy(){return !!inFlight||!!draftQueued;},get draftBusy(){return draftActive||!!draftQueued;}});
 })(globalThis);

@@ -24,7 +24,7 @@
    if(this.blocked||this.pending)throw new Unresolved();
   }
   checkWorkout(candidate){if(this.validateWorkout(clone(candidate))!==true)throw Error('Dados de treino inconsistentes');}
-  async commitWorkout(candidate,{clock=null,clearUndo=false,compactRecovery=false}={}){
+  async commitWorkout(candidate,{clock=null,clearUndo=false,compactRecovery=false,storageAlertAt=null}={}){
    this.guard();
    const next=clone(candidate);this.checkWorkout(next);
    const previous=value(this.confirmed,DATA);
@@ -40,6 +40,7 @@
    if(compactRecovery===true)patch[RECOVERY]=patch[DATA];
    else if(previous!==null)patch[RECOVERY]=previous;
    if(clearUndo===true)patch.smartWorkoutUndoHistory=null;
+   if(storageAlertAt!==null){if(!Number.isFinite(storageAlertAt)||storageAlertAt<0||!compactRecovery)throw Error('Adiamento inválido');patch.meuTreinoStorageAlertAt=String(storageAlertAt);}
    if(clock!==null){
     const last=Number(value(this.confirmed,CLOCK)||0);
     if(!Number.isFinite(clock)||clock<last)throw Error('Relógio inconsistente');

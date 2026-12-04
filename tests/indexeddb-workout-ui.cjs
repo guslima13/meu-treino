@@ -315,5 +315,35 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+(req
   const final=await read();assert.equal(final.notes[0].text,'Ajuste importado');assert.equal(final.metadata.smartWorkoutProfileV1,restored.metadata.smartWorkoutProfileV1);assert.equal(final.metadata.smartWorkoutUiState_v1,restored.metadata.smartWorkoutUiState_v1);assert.deepEqual(final.legacy,fixture.legacy);
   console.log(JSON.stringify({engine,realBackupUI:true,download:true,failedDownload:true,invalid:true,newer:true,restore:true,choices:true,rollback:true,retry:true,legacyUntouched:true}));
  }finally{await backupCtx.close();}
+ const safetyCtx=await browser.newContext({serviceWorkers:'block',timezoneId:'UTC'});
+ try{
+  const p=await safetyCtx.newPage();await p.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));await p.goto('http://127.0.0.1:'+server.address().port+'/');await p.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
+  const fixture=await p.evaluate(async()=>{
+   day='Segunda';
+   if(!futureCommit(x=>{const e={id:'safety-ui-a',name:'Supino segurança',muscle:'Peitoral',equipment:'Barra',execution:'Bilateral',grip:'Pronada',sets:2,loads:['20','25'],note:''};x.exerciseCatalog=[e];x.workouts=Object.fromEntries(days.map(d=>[d,[]]));x.workouts.Segunda=[structuredClone(e)];x.selectedDay=day;delete x.emptyNewLibrary;x.futureAdjustments=[];}))throw Error('Fixture');
+   startWorkout();toggleSet(0,0,true);finishWorkout();state.sessions.Segunda.returnExpiresAt=null;state.sessions.Segunda.resetExpiresAt=null;if(!save())throw Error('Expirar janela');
+   if(!futureCommit(x=>{const sample=x.completedWorkouts[0];for(const [id,week,date] of [['old-record','2026-05-24','2026-05-25'],['cross-record','2026-05-31','2026-06-01']]){x.completedWorkouts.push({...structuredClone(sample),id,week,startedAt:date+'T10:00:00.000Z',finishedAt:date+'T10:30:00.000Z',durationMs:1800000});x.weeklyChecks[week]={'Segunda_0':[true,false]};}}))throw Error('Histórico');
+   localStorage.setItem('meuTreinoBackupFirstUse',String(Date.now()-91*86400000));localStorage.removeItem('meuTreinoLastExport');localStorage.removeItem('meuTreinoBackupSnooze');localStorage.removeItem('meuTreinoStorageAlertAt');
+   const keys=['smartWorkoutData','smartWorkoutRecoveryV2','meuTreinoBackupFirstUse','meuTreinoBackupSnooze','meuTreinoStorageAlertAt'];const legacy=Object.fromEntries(keys.map(k=>[k,localStorage.getItem(k)]));
+   const repository=await MeuTreinoIndexedDB.open({name:'safety-ui-audit'});const {session}=await MeuTreinoStorageSession.open({repository,legacyStorage:localStorage,rules:MeuTreinoAppRules.create()});window.testSafetySession=session;
+   window.testCapacity={usage:20,quota:100};Object.defineProperty(navigator.storage,'estimate',{configurable:true,value:async()=>window.testCapacity});
+   MeuTreinoWorkoutUI.attachForAudit(session);return {legacy,keys};
+  });
+  const settled=()=>p.waitForFunction(()=>!MeuTreinoWorkoutUI.busy);
+  const read=()=>p.evaluate(keys=>({history:state.completedWorkouts,workouts:state.workouts,catalog:state.exerciseCatalog,loadHistory:state.loadHistory,checks:state.weeklyChecks,metadata:testSafetySession.storage.snapshot().values,revision:testSafetySession.revision,legacy:Object.fromEntries(keys.map(k=>[k,localStorage.getItem(k)]))}),fixture.keys);
+  await p.evaluate(()=>auditCheckIndexedDBReminder());await p.locator('#auditBackupReminder').waitFor({state:'visible'});await p.locator('#auditBackupReminder').getByRole('button',{name:'Agora não'}).click();await settled();
+  assert.equal(Number((await read()).metadata.meuTreinoBackupSnooze),Date.parse('2026-12-03T15:00:00Z')+7*86400000);
+  await p.evaluate(()=>auditCheckIndexedDBReminder());assert.equal(await p.locator('#auditBackupReminder').count(),0);
+  await p.evaluate(async()=>{window.testCapacity={};await auditCheckStorageCapacity();});assert.equal(await p.locator('#historyReviewPrompt').isVisible(),false);
+  await p.evaluate(async()=>{window.testCapacity={usage:74,quota:100};await auditCheckStorageCapacity();});assert.equal(await p.locator('#historyReviewPrompt').isVisible(),false);
+  await p.evaluate(async()=>{window.testCapacity={usage:80,quota:100};await auditCheckStorageCapacity();});await p.locator('#historyReviewPrompt').waitFor({state:'visible'});assert.match(await p.locator('#auditStorageStats').textContent(),/80%/);
+  const before=await read();await p.locator('#historyReviewDelete').click();await p.locator('#ruleConfirmation').waitFor({state:'visible'});assert.match(await p.locator('#ruleConfirmation').textContent(),/01\/06\/2026/);
+  await p.evaluate(()=>{window.originalPut=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(...args){const request=window.originalPut.apply(this,args);this.transaction.abort();return request;};});
+  await p.locator('#ruleConfirmation .primary').click();await p.locator('#auditIndexedDBSaveFailure').waitFor({state:'visible'});assert.deepEqual(await read(),before);
+  await p.evaluate(()=>{IDBObjectStore.prototype.put=window.originalPut;});await p.locator('#auditIndexedDBSaveFailure').getByRole('button',{name:'Tentar novamente'}).click();await settled();
+  const after=await read();assert.ok(!after.history.some(w=>w.id==='old-record'));assert.ok(after.history.some(w=>w.id==='cross-record'));assert.ok(after.checks['2026-05-31']);assert.deepEqual(after.workouts,before.workouts);assert.deepEqual(after.catalog,before.catalog);assert.deepEqual(after.loadHistory,before.loadHistory);assert.equal(after.metadata.smartWorkoutRecoveryV2,after.metadata.smartWorkoutData);assert.equal(Number(after.metadata.meuTreinoStorageAlertAt),Date.parse('2026-12-03T15:00:00Z')+30*86400000);assert.deepEqual(after.legacy,fixture.legacy);
+  await p.evaluate(()=>closeCatalogNotice());await p.evaluate(()=>auditCheckStorageCapacity());assert.equal(await p.locator('#historyReviewPrompt').isVisible(),false);
+  console.log(JSON.stringify({engine,realSafetyUI:true,reminder:true,snooze:true,capacity:true,unknownCapacity:true,cleanup:true,transitionWeek:true,atomicRecovery:true,retry:true,legacyUntouched:true}));
+ }finally{await safetyCtx.close();}
  }finally{await browser?.close();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
