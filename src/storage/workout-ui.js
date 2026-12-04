@@ -42,7 +42,7 @@
   let success=false;
   const task=(async()=>{
    try{await operation();}
-   catch(_){failed(session);return;}
+   catch(error){console.warn('Operação IndexedDB não confirmada:',error?.name||'Error',error?.message||'Falha desconhecida');failed(session);return;}
    success=true;
    const done=afterCommit;afterCommit=null;
    if(!discard&&!draftActive)hideUndo();

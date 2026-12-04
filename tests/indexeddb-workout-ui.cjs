@@ -326,7 +326,12 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+(req
    localStorage.setItem('meuTreinoBackupFirstUse',String(Date.now()-91*86400000));localStorage.removeItem('meuTreinoLastExport');localStorage.removeItem('meuTreinoBackupSnooze');localStorage.removeItem('meuTreinoStorageAlertAt');
    const keys=['smartWorkoutData','smartWorkoutRecoveryV2','meuTreinoBackupFirstUse','meuTreinoBackupSnooze','meuTreinoStorageAlertAt'];const legacy=Object.fromEntries(keys.map(k=>[k,localStorage.getItem(k)]));
    const repository=await MeuTreinoIndexedDB.open({name:'safety-ui-audit'});const {session}=await MeuTreinoStorageSession.open({repository,legacyStorage:localStorage,rules:MeuTreinoAppRules.create()});window.testSafetySession=session;
-   window.testCapacity={usage:20,quota:100};Object.defineProperty(navigator.storage,'estimate',{configurable:true,value:async()=>window.testCapacity});
+   window.testCapacity={usage:20,quota:100};window.testStorageManager=navigator.storage;window.testCapacityReads=[];
+   // Hold the StorageManager wrapper and mock its prototype as well. WebKit can recreate host-object wrappers between calls; an instance-only mock is not a stable fixture.
+   const mockEstimate=async()=>{const estimate=structuredClone(window.testCapacity);window.testCapacityReads.push(estimate);return estimate;};
+   Object.defineProperty(Object.getPrototypeOf(window.testStorageManager),'estimate',{configurable:true,writable:true,value:mockEstimate});
+   Object.defineProperty(window.testStorageManager,'estimate',{configurable:true,value:mockEstimate});
+   const cleanup=session.cleanupHistory.bind(session);session.cleanupHistory=async options=>{try{return await cleanup(options);}catch(error){window.testCleanupError={name:error.name,message:error.message,expectedRevision:options.expectedRevision,actualRevision:session.revision,expectedCutoff:options.expectedCutoff};throw error;}};
    MeuTreinoWorkoutUI.attachForAudit(session);return {legacy,keys};
   });
   const settled=()=>p.waitForFunction(()=>!MeuTreinoWorkoutUI.busy);
@@ -337,10 +342,11 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+(req
   await p.evaluate(async()=>{window.testCapacity={};await auditCheckStorageCapacity();});assert.equal(await p.locator('#historyReviewPrompt').isVisible(),false);
   await p.evaluate(async()=>{window.testCapacity={usage:74,quota:100};await auditCheckStorageCapacity();});assert.equal(await p.locator('#historyReviewPrompt').isVisible(),false);
   await p.evaluate(async()=>{window.testCapacity={usage:80,quota:100};await auditCheckStorageCapacity();});await p.locator('#historyReviewPrompt').waitFor({state:'visible'});assert.match(await p.locator('#auditStorageStats').textContent(),/80%/);
+  assert.deepEqual(await p.evaluate(()=>navigator.storage.estimate()),{usage:80,quota:100});
   const before=await read();await p.locator('#historyReviewDelete').click();await p.locator('#ruleConfirmation').waitFor({state:'visible'});assert.match(await p.locator('#ruleConfirmation').textContent(),/01\/06\/2026/);
   await p.evaluate(()=>{window.originalPut=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(...args){const request=window.originalPut.apply(this,args);this.transaction.abort();return request;};});
   await p.locator('#ruleConfirmation .primary').click();
-  try{await p.locator('#auditIndexedDBSaveFailure').waitFor({state:'visible',timeout:10000});}catch(e){console.error('Diagnóstico limpeza',await p.evaluate(()=>({busy:auditBusy(document.getElementById('historyReviewPrompt')),pending:testSafetySession.pending(),revision:testSafetySession.revision,blocked:testSafetySession.blocked,clock:clockUnsafe110(),dialogs:[...document.querySelectorAll('.confirm-backdrop:not([hidden])')].filter(el=>getComputedStyle(el).display!=='none').map(el=>({id:el.id,text:el.textContent.slice(0,500)}))})));throw e;}
+  try{await p.locator('#auditIndexedDBSaveFailure').waitFor({state:'visible',timeout:10000});}catch(e){console.error('Diagnóstico limpeza',await p.evaluate(()=>({busy:auditBusy(document.getElementById('historyReviewPrompt')),pending:testSafetySession.pending(),revision:testSafetySession.revision,blocked:testSafetySession.blocked,clock:clockUnsafe110(),error:window.testCleanupError,capacityReads:window.testCapacityReads,dialogs:[...document.querySelectorAll('.confirm-backdrop:not([hidden])')].filter(el=>getComputedStyle(el).display!=='none').map(el=>({id:el.id,text:el.textContent.slice(0,500)}))})));throw e;}
   assert.deepEqual(await read(),before);
   await p.evaluate(()=>{IDBObjectStore.prototype.put=window.originalPut;});await p.locator('#auditIndexedDBSaveFailure').getByRole('button',{name:'Tentar novamente'}).click();await settled();
   const after=await read();assert.ok(!after.history.some(w=>w.id==='old-record'));assert.ok(after.history.some(w=>w.id==='cross-record'));assert.ok(after.checks['2026-05-31']);assert.deepEqual(after.workouts,before.workouts);assert.deepEqual(after.catalog,before.catalog);assert.deepEqual(after.loadHistory,before.loadHistory);assert.equal(after.metadata.smartWorkoutRecoveryV2,after.metadata.smartWorkoutData);assert.equal(Number(after.metadata.meuTreinoStorageAlertAt),Date.parse('2026-12-03T15:00:00Z')+30*86400000);assert.deepEqual(after.legacy,fixture.legacy);
