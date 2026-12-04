@@ -52,6 +52,9 @@ jobs:
         run: node -e "for (const n of ['playwright','playwright-core','axe-core']) console.log(n + '@' + require(n + '/package.json').version)"
       - run: npx playwright install --with-deps ${{ matrix.browsers }}
       - run: ${{ matrix.command }}
+      - name: Comparar inicialização com a versão estável
+        if: matrix.suite == 'cobertura'
+        run: node tests/startup-benchmark-139.cjs
       - name: Validar limpeza CSS e artefato público
         if: matrix.suite == 'visual'
         run: |
