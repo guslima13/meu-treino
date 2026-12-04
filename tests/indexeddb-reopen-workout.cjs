@@ -62,6 +62,21 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+(req
   ({session}=await MeuTreinoStorageSession.open({repository,legacyStorage:localStorage,rules}));
   check(session.revision===finalRevision&&session.confirmed().completedWorkouts[0].id===original.id,'Reabertura mantém registro');
   const actual=session.confirmed();session.close();
+  // A separate disposable repository tests the automatic cancellation path.
+  // The automatic flag is supplied by the existing forgotten-workout scheduler.
+  const autoRepo=await MeuTreinoIndexedDB.open({name:'integrated-auto-cancel-test'});
+  const auto=(await MeuTreinoStorageSession.open({repository:autoRepo,legacyStorage:localStorage,rules})).session;
+  try{
+   await auto.start({targetDay});
+   const noSeries=await auto.finish({targetDay,automatic:true});
+   check(noSeries.sessions[targetDay].status==='idle'&&noSeries.completedWorkouts.length===0,'Cancelamento automático sem registro vazio');
+   await auto.start({targetDay});await auto.mark({...action,done:true});
+   const firstAuto=await auto.finish({targetDay});
+   await auto.reopen({targetDay,kind:'restart',expectedFinishedAt:firstAuto.sessions[targetDay].finishedAt,confirmed:true});
+   const recoveredAuto=await auto.finish({targetDay,automatic:true});
+   check(recoveredAuto.completedWorkouts.length===1&&recoveredAuto.completedWorkouts[0].id===firstAuto.completedWorkouts[0].id,'Cancelamento automático restaura o mesmo registro');
+   check(recoveredAuto.sessions[targetDay].returnExpiresAt===null&&recoveredAuto.sessions[targetDay].resetExpiresAt===null,'Cancelamento automático encerra a janela de retorno');
+  }finally{auto.close();}
   check(localStorage.getItem(K)===raw,'Fonte preservada');
   // Execute the actual legacy UI path with the identical operations.
   const confirmCancel=()=>{finishWorkout();const button=document.querySelector('#ruleConfirmation .primary');check(button,'Diálogo de cancelamento');button.onclick();};
@@ -73,7 +88,7 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+(req
   check(auditCanonical138(strip(expected.completedWorkouts[0]))===auditCanonical138(strip(actual.completedWorkouts[0])),'Paridade de histórico');
   check(auditCanonical138(expected.sessions[targetDay])===auditCanonical138(actual.sessions[targetDay]),'Paridade da sessão');
   check(auditCanonical138(expected.weeklyChecks)===auditCanonical138(actual.weeklyChecks),'Paridade das séries');
-  return {cancel:true,restart:true,return:true,rollback:true,retry:true,reopen:true,parity:true};
+  return {cancel:true,automaticCancel:true,restart:true,return:true,rollback:true,retry:true,reopen:true,parity:true};
  });
  assert.equal(result.parity,true);console.log(JSON.stringify({engine,...result}));
  }finally{await ctx.close();}
