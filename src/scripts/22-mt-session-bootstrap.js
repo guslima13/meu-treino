@@ -61,14 +61,31 @@
       if(!boot(true))throw Error('BOOT_FAILED');
       const result=await MeuTreinoStorageSession.open({repository,legacyStorage:localStorage,rules:MeuTreinoAppRules.create()});
       const session=result.session;
+      clockLastWrite110=Number(session.storage.snapshot().values.meuTreinoLastWriteAt)||0;
       if(session.storage.snapshot().values.smartWorkoutData==null)await session.mutate(session.confirmed().selectedDay,()=>{});
+      // Resolve expired sessions against their original calendar day before
+      // exposing controls. Never finish an unexpired session automatically.
+      if(!clockUnsafe110()){
+       let recovered=session.confirmed();
+       for(const [targetDay,s] of Object.entries(recovered.sessions||{})){
+        if(!isWorkoutOpenStatus(s?.status))continue;
+        const cutoff=new Date(s.startedAt);cutoff.setHours(23,59,0,0);
+        if(Number.isFinite(+cutoff)&&Date.now()>=+cutoff)await session.finish({targetDay,automatic:true,finishedAt:cutoff.toISOString(),selectedDay:recovered.selectedDay});
+       }
+       recovered=session.confirmed();
+       // Preserve changed drafts; resolve empty construction or unchanged edit
+       // through the same durable domain operation as the normal UI.
+       if(recovered.buildMode&&!fichaHasExercises(recovered))await session.fichaMode({action:'cancel-build',confirmed:true,selectedDay:recovered.selectedDay});
+       else if(recovered.editRollback&&!fichaEditingChanged(recovered))await session.fichaMode({action:'exit-edit',confirmed:true,selectedDay:recovered.selectedDay});
+      }
       await session.initializeBackupReminder();
       clockLastWrite110=Number(session.storage.snapshot().values.meuTreinoLastWriteAt)||0;
       MeuTreinoWorkoutUI.attachForAudit(session);
       retain=true;globalThis.MeuTreinoStartupPending=false;
       openTodayWorkoutOnStartup();
       gate.hidden=true;root.classList.remove('mt-session-pending');
-      auditScheduleStartupResume();
+      auditScheduleStartupResume(true);
+      auditCheckForgottenWorkouts();
       if(result.events.some(e=>e==='recovered'||e==='recovered-indexeddb'||e==='draft-preserved-for-rescue'||e==='interrupted-import'))showCatalogNotice('Dados recuperados','A última base válida foi recuperada. Alterações mais recentes podem não ter sido preservadas. Exporte um backup para sua segurança.');
       return new Promise(()=>{});
      }

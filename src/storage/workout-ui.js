@@ -4,7 +4,7 @@
 (function(root){
  'use strict';
  let connected=null,inFlight=null,afterCommit=null,draftActive=false,draftQueued=null,draftCallback=null,resetTerminal=false,navigationActive=false,navigationQueued=null,navigationRevision=null,deferredAction=null;
- const allowed=new Set(['start','mark','markExercise','changeLoad','finish','reopen','libraryAction','renameFicha','fichaMode','editCard','fichaStructure','undoAction','registerExercise','renameCatalogExercise','deleteCatalogExercise','clearCatalogMarker','catalogAttribute','editCatalogExercise','futureAction','requestBackupExport','restoreBackup','initializeBackupReminder','postponeBackupReminder','postponeStorageAlert','cleanupHistory','saveProfile','savePreference']);
+ const allowed=new Set(['start','mark','markExercise','changeLoad','finish','dismissForgottenNotice','reopen','libraryAction','renameFicha','fichaMode','editCard','fichaStructure','undoAction','registerExercise','renameCatalogExercise','deleteCatalogExercise','clearCatalogMarker','catalogAttribute','editCatalogExercise','futureAction','requestBackupExport','restoreBackup','initializeBackupReminder','postponeBackupReminder','postponeStorageAlert','cleanupHistory','saveProfile','savePreference']);
  function publish(session){
   const next=session.confirmed();
   const reopened=Object.entries(next.sessions||{}).some(([d,s])=>s?.status==='active'&&s.actionRecovery&&state.sessions?.[d]?.status==='finished');

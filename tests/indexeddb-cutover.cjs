@@ -14,6 +14,40 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+(new
  await p.goto(url);await ready();const first=await read();assert.equal(first.day,'Quinta');assert.deepEqual(first.legacy,first.before);assert.equal(JSON.parse(first.values.smartWorkoutData).workouts.Quinta[0].id,'cutover-a');assert.equal(JSON.parse(first.values.smartWorkoutProfileV1).profileName,'Perfil migração');
  await p.locator('#startWorkoutBtn').click();await p.waitForFunction(()=>!MeuTreinoWorkoutUI.busy);await p.evaluate(()=>document.querySelector('#exerciseList .set-done-btn').click());await p.waitForFunction(()=>!MeuTreinoWorkoutUI.busy);const marked=await read();assert.equal(JSON.parse(marked.values.smartWorkoutData).weeklyChecks['2026-11-29'].Quinta_0[0],true);assert.deepEqual(marked.legacy,first.legacy);
  await p.reload();await ready();const reopened=await read();assert.equal(JSON.parse(reopened.values.smartWorkoutData).sessions.Quinta.status,'active');assert.equal(JSON.parse(reopened.values.smartWorkoutData).weeklyChecks['2026-11-29'].Quinta_0[0],true);assert.deepEqual(reopened.legacy,first.legacy);assert.equal(reopened.values.meuTreinoMigrationSourceFingerprintV1,first.values.meuTreinoMigrationSourceFingerprintV1);
+ // Recover the original session at the reminder boundary, persist its
+ // dismissal, and close it on the original date when reopened next day.
+ const settled=()=>p.waitForFunction(()=>!MeuTreinoWorkoutUI.busy);
+ await p.clock.setFixedTime(new Date('2026-12-03T23:35:00Z'));await p.reload();await ready();
+ await p.locator('#forgottenWorkoutConfirm').waitFor({state:'visible'});
+ await p.locator('#keepForgottenWorkout').click();await settled();
+ let s=JSON.parse((await read()).values.smartWorkoutData).sessions.Quinta;
+ assert.equal(s.forgottenNoticeDismissedFor,s.startedAt);
+ await p.reload();await ready();assert.equal(await p.locator('#forgottenWorkoutConfirm').isVisible(),false);
+ await p.clock.setFixedTime(new Date('2026-12-04T08:00:00Z'));await p.reload();await ready();
+ const completed=JSON.parse((await read()).values.smartWorkoutData);assert.equal(completed.sessions.Quinta.status,'finished');assert.equal(completed.completedWorkouts.length,1);assert.equal(completed.completedWorkouts[0].finishedAt,'2026-12-03T23:59:00.000Z');assert.deepEqual(completed.completedWorkouts[0].exercises[0].completedSets,[true,false]);assert.equal(await p.evaluate(()=>day),'Sexta');
+ await p.reload();await ready();assert.deepEqual(JSON.parse((await read()).values.smartWorkoutData).completedWorkouts,completed.completedWorkouts);
+ // Real edit and construction handlers, with an independently saved navigation day.
+ await p.evaluate(()=>{day='Quinta';auditRenderNavigation();beginWorkoutEditing();});await settled();
+ await p.evaluate(()=>{editExercise(0);fNote.value='Edição recuperada';document.getElementById('exerciseForm').requestSubmit();});await settled();
+ await p.evaluate(()=>{day='Sexta';persistUiState();auditRenderNavigation();});await settled();
+ await p.reload();await ready();await p.locator('#auditResume').waitFor({state:'visible'});assert.match(await p.locator('#auditResume h2').textContent(),/Edição/);
+ assert.equal(await p.evaluate(()=>day),'Sexta');assert.equal(await p.evaluate(()=>state.workouts.Quinta[0].note),'Edição recuperada');
+ await p.locator('#auditResume').getByRole('button',{name:'Continuar',exact:true}).click();
+ await p.evaluate(()=>{day='Quinta';auditRenderNavigation();restoreWorkoutEditing();});await settled();assert.equal(await p.evaluate(()=>!!state.editRollback),false);assert.equal(await p.evaluate(()=>state.workouts.Quinta[0].note),'');
+ // An unchanged edit must exit safely on reopen, with no resume prompt.
+ await p.evaluate(()=>beginWorkoutEditing());await settled();await p.reload();await ready();assert.equal(await p.evaluate(()=>!!state.editRollback),false);assert.equal(await p.locator('#auditResume').count(),0);
+ const originalId=await p.evaluate(()=>state.trainingLibrary.current.id);
+ await p.evaluate(()=>{requestLibrary('new');confirmLibraryAction();});await settled();
+ await p.evaluate(()=>{day='Quinta';auditRenderNavigation();openBuildAdd();const i=exercisePickerVariants.findIndex(e=>e.id==='cutover-a');if(i<0)throw Error('Exercício indisponível');fNameSelect.value=String(i);fNameSelect.dispatchEvent(new Event('change',{bubbles:true}));fNote.value='Construção recuperada';document.getElementById('exerciseForm').requestSubmit();});await settled();
+ await p.evaluate(()=>{day='Sexta';persistUiState();auditRenderNavigation();});await settled();
+ await p.reload();await ready();await p.locator('#auditResume').waitFor({state:'visible'});assert.match(await p.locator('#auditResume h2').textContent(),/Construção/);assert.equal(await p.evaluate(()=>day),'Sexta');assert.equal(await p.evaluate(()=>state.workouts.Quinta[0].note),'Construção recuperada');
+ await p.locator('#auditResume').getByRole('button',{name:'Cancelar',exact:true}).click();await settled();assert.equal(await p.evaluate(()=>!!state.buildMode),false);assert.equal(await p.evaluate(()=>state.trainingLibrary.current.id),originalId);assert.deepEqual(JSON.parse((await read()).values.smartWorkoutData).completedWorkouts,completed.completedWorkouts);
+ // A protected future adjustment draft survives document destruction.
+ await p.evaluate(()=>{openFuturePage();futureGoDay('Quinta');futureOpenEditor(futureTarget(state.exerciseCatalog.find(e=>e.id==='cutover-a')));const e=document.getElementById('futureEditorText');e.value='Ajuste recuperado';e.dispatchEvent(new Event('input',{bubbles:true}));});await settled();
+ assert.equal(await p.evaluate(()=>state.futureDraft.text),'Ajuste recuperado');
+ await p.reload();await ready();await p.evaluate(()=>openFuturePage());await p.locator('#futureEditor').waitFor({state:'visible'});assert.equal(await p.locator('#futureEditorText').inputValue(),'Ajuste recuperado');await p.locator('#futureEditorSave').click();await settled();assert.equal(await p.evaluate(()=>state.futureAdjustments[0].text),'Ajuste recuperado');assert.equal(await p.evaluate(()=>state.futureDraft??null),null);
+ assert.deepEqual((await read()).legacy,first.legacy);
+ console.log(JSON.stringify({engine,automaticResume:true,forgottenNotice:true,expiredWorkout:true,noDuplicateHistory:true,editDraft:true,unchangedEdit:true,buildDraft:true,futureDraft:true,legacyUntouched:true}));
  await p.close();const oldMode=await ctx.newPage();await oldMode.goto(base);await oldMode.waitForFunction(()=>document.getElementById('mtSessionGate').dataset.blocked==='true');
  // WebKit may release a destroyed document's native lock asynchronously.
  // Exercise the real explicit retry path rather than accepting a different

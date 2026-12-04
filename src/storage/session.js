@@ -301,6 +301,15 @@
    if(confirmed!==true||typeof expectedFinishedAt!=='string')throw Error('Confirmação de reabertura obrigatória');
    return this.mutate(selectedDay,x=>this.rules.reopen(x,targetDay,kind,expectedFinishedAt));
   }
+  async dismissForgottenNotice({targetDay,expectedStartedAt,selectedDay=targetDay}){
+   return this.mutate(selectedDay,x=>{
+    const s=x.sessions?.[targetDay];if(!s||!this.rules.isOpen(s.status)||s.startedAt!==expectedStartedAt)throw Error('Treino indisponível');
+    const start=new Date(s.startedAt),notice=new Date(start),cutoff=new Date(start);notice.setHours(23,30,0,0);cutoff.setHours(23,59,0,0);
+    const now=this.rules.now();if(!Number.isFinite(+start)||now<+notice||now>=+cutoff)throw Error('Aviso fora do período');
+    if(s.forgottenNoticeDismissedFor===s.startedAt)return false;
+    s.forgottenNoticeDismissedFor=s.startedAt;
+   });
+  }
   async finish({targetDay,automatic=false,finishedAt=null,confirmedCancellation=false,selectedDay=targetDay}){
    this.storage.guard();
    const candidate=this.confirmed();
