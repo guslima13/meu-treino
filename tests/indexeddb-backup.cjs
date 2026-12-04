@@ -20,7 +20,7 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+(req
    validateWorkout:x=>isValidWorkoutData(x)&&!auditIntegrity138(x).length,
    validateDraft:(x,d)=>auditDraftValid138(x,d),newGeneration:()=>newExerciseId('draft-base'),
    fresh:()=>freshWorkoutState(),normalize:x=>normalizeState(x),isOpen:isWorkoutOpenStatus,
-   start:prepareStartedWorkout,mark:prepareSetMark,changeLoad:prepareLoadChange,finish:prepareFinishedWorkout,registerExercise:prepareCatalogRegistration,libraryAction:prepareLibraryAction,libraryCommit:prepareLibraryCommit,beginEdit:prepareBeginEditing,finishEdit:prepareConcludeEditing,cancelEdit:prepareRestoreEditing,finishBuild:prepareConcludeBuild,cancelBuild:prepareCancelBuild,fichaCard:prepareFichaCard,backupPayload:prepareBackupPayload,backupImport:prepareBackupImport,backupRestore:prepareBackupRestore,protectedSession:s=>actionDeadline(s)>Date.now(),prepare:prepareWorkoutForSave,clockUnsafe:clockUnsafe110,now:()=>Date.now()
+   start:prepareStartedWorkout,mark:prepareSetMark,changeLoad:prepareLoadChange,finish:prepareFinishedWorkout,registerExercise:prepareCatalogRegistration,libraryAction:prepareLibraryAction,libraryCommit:prepareLibraryCommit,beginEdit:prepareBeginEditing,finishEdit:prepareConcludeEditing,cancelEdit:prepareRestoreEditing,finishBuild:prepareConcludeBuild,cancelBuild:prepareCancelBuild,fichaCard:prepareFichaCard,currentFutureTarget:(x,t)=>futureCurrent(x)?.meta.id===t.ficha&&futureTargetValid(x,t),backupPayload:prepareBackupPayload,backupImport:prepareBackupImport,backupRestore:prepareBackupRestore,protectedSession:s=>actionDeadline(s)>Date.now(),prepare:prepareWorkoutForSave,clockUnsafe:clockUnsafe110,now:()=>Date.now()
   };
   day='Segunda';check(futureCommit(x=>{const e={id:'integration-a',name:'Supino integração',muscle:'Peitoral',equipment:'Barra',execution:'Bilateral',grip:'Pronada',note:'',sets:2,loads:['20','25']};x.exerciseCatalog=[e];x.workouts=Object.fromEntries(days.map(d=>[d,[]]));x.workouts.Segunda=[structuredClone(e)];x.selectedDay=day;delete x.emptyNewLibrary;x.futureAdjustments=[];}),'Preparação da ficha');
   const raw=localStorage.getItem(K),name='integrated-backup-test';
@@ -63,6 +63,11 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+(req
   const legacy=prepareBackupRestore(prepareBackupImport(input),original,{future:true,layout:true,profile:true});
   check(auditCanonical138(legacy.imported.workouts)===auditCanonical138(confirmed.workouts),'Paridade ficha');
   check(auditCanonical138(legacy.imported.futureAdjustments)===auditCanonical138(confirmed.futureAdjustments),'Paridade ajustes');
+  const emergency=structuredClone(target);emergency.futureDraft={ficha:original.trainingLibrary.current.id,exerciseId:'integration-a',day:null,id:'backup-note',text:'Rascunho emergencial'};
+  await session.restoreBackup({raw:JSON.stringify(emergency),choices:{future:true},expectedRevision:session.revision,confirmed:true});
+  check(session.confirmed().futureDraft?.text==='Rascunho emergencial','Rascunho de backup emergencial restaurado');
+  session.close();repository=await MeuTreinoIndexedDB.open({name});({session}=await MeuTreinoStorageSession.open({repository,legacyStorage:localStorage,rules}));
+  check(session.confirmed().futureDraft?.text==='Rascunho emergencial','Rascunho emergencial após reabertura');
   session.close();check(localStorage.getItem(K)===raw,'Fonte preservada');
   return {export:true,legacy:true,invalid:true,newer:true,restore:true,choices:true,rollback:true,reopen:true,parity:true};
  });
