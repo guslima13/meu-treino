@@ -6100,24 +6100,24 @@ function save(source='ordinary'){
 // CONTROLE DE PROGRESSO SEMANAL
 // ========================================
 
-function weekData(){
+function weekData(source=state){
 
-state.weeklyChecks=state.weeklyChecks||{};
+source.weeklyChecks=source.weeklyChecks||{};
 
 const k=weekKey();
 
-if(!state.weeklyChecks[k])
-state.weeklyChecks[k]={};
+if(!source.weeklyChecks[k])
+source.weeklyChecks[k]={};
 
-return state.weeklyChecks[k];
+return source.weeklyChecks[k];
 
 }
 
-function checksFor(dayName,i){
+function checksFor(dayName,i,source=state){
 
-const data=weekData();
-const session=state.sessions?.[dayName];
-const targetData=isWorkoutOpenStatus(session?.status)&&session.week!==weekKey()?(state.weeklyChecks[session.week]||={}):data;
+const data=weekData(source);
+const session=source.sessions?.[dayName];
+const targetData=isWorkoutOpenStatus(session?.status)&&session.week!==weekKey()?(source.weeklyChecks[session.week]||={}):data;
 const k=dayName+'_'+i;
 
 if(!Array.isArray(targetData[k]))
@@ -9251,6 +9251,9 @@ function prepareCancelBuild(source){
  Object.assign(next,structuredClone(r.snapshot));if(!Array.isArray(r.cardCatalogDrafts))syncRestoredWorkouts110(next);next.todayNoticeDismissedDate=r.todayNoticeDismissedDate;next.todayNoticeResumeAt=r.todayNoticeResumeAt;
  if(r.emptyNewLibrary)next.emptyNewLibrary=true;else delete next.emptyNewLibrary;
  next.buildMode=false;delete next.buildRollback;
+ // Legacy rendering creates empty check arrays for the restored ficha.
+ // Materialize them on the candidate before saving, preserving existing marks.
+ for(const d of days)(next.workouts[d]||[]).forEach((_,i)=>checksFor(d,i,next));
  return next;
 }
 function cancelBuild(){
