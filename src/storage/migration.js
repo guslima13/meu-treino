@@ -7,7 +7,7 @@
  'use strict';
  const DATA='smartWorkoutData',RECOVERY='smartWorkoutRecoveryV2',ORIGINAL='meuTreinoRecoveryOriginal',JOURNAL='smartWorkoutImportJournalV2',DRAFT='smartWorkoutFutureDraftV1';
  const SETTINGS=['smartWorkoutNewExercisePickerSignatures','smartWorkoutUiState_v1','meuTreinoHistoryReviewAtV1'];
- const FINGERPRINT='meuTreinoMigrationSourceFingerprintV1';
+ const FINGERPRINT='meuTreinoMigrationSourceFingerprintV1',RESET='meuTreinoResetPendingV1';
  const PROFILE='smartWorkoutProfileV1',DRAFT_ORIGINAL='meuTreinoRecoveryDraftOriginalV1';
  const KEYS=Object.freeze([DATA,RECOVERY,ORIGINAL,JOURNAL,DRAFT,PROFILE,...SETTINGS,'smartWorkoutUndoHistory','meuTreinoLastWriteAt','meuTreinoLastExport','meuTreinoBackupSnooze','meuTreinoBackupFirstUse','meuTreinoStorageAlertAt','meuTreinoMenuDescriptionsExpanded','meuTreinoStoragePersistenceRequestedV1']);
  const journalKeys=new Set([DATA,PROFILE,...SETTINGS]);
@@ -49,6 +49,59 @@
   if(validateMetadata(values)!==true)throw new MigrationError('METADATA_INVALID');
   return {values,events};
  }
+ // Reset is the sole explicitly authorized exception to preserving legacy data.
+ // Cross-store erasure is not atomic: commit a durable deletion intent first.
+ // Only hashes are retained, so interrupted erasure can resume without
+ // deleting new or changed legacy data that appeared after confirmation.
+ async function valueHash(value){
+  const bytes=new TextEncoder().encode(JSON.stringify(value??null));
+  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+ }
+ async function resetPreview({repository,storage}){
+  const current=await repository.read(),source=capture(storage);
+  return {revision:current?.revision??null,legacyFingerprint:await fingerprint(source)};
+ }
+ async function finishReset(repository,storage,current){
+  let intent;
+  try{intent=JSON.parse(current.values[RESET]);}catch(_){throw new MigrationError('RESET_INTENT_INVALID');}
+  if(!intent||intent.version!==1||!intent.hashes||Object.keys(intent.hashes).length!==KEYS.length||KEYS.some(k=>typeof intent.hashes[k]!=='string'||!/^[a-f0-9]{64}$/.test(intent.hashes[k]))||Object.keys(current.values).some(k=>k!==RESET))throw new MigrationError('RESET_INTENT_INVALID');
+  const source=capture(storage);
+  // Validate all remaining entries before deleting any of them.
+  for(const k of KEYS)if(source[k]!=null&&await valueHash(source[k])!==intent.hashes[k])throw new MigrationError('RESET_LEGACY_CHANGED');
+  if(!equal(source,capture(storage)))throw new MigrationError('RESET_LEGACY_CHANGED');
+  for(const k of KEYS)if(source[k]!=null){
+   if(storage.getItem(k)!==source[k])throw new MigrationError('RESET_LEGACY_CHANGED');
+   storage.removeItem(k);
+   if(storage.getItem(k)!==null)throw new MigrationError('RESET_LEGACY_INCOMPLETE');
+  }
+  const empty=capture(storage);
+  if(KEYS.some(k=>empty[k]!==null))throw new MigrationError('RESET_LEGACY_INCOMPLETE');
+  const hash=await fingerprint(empty);
+  if(!equal(empty,capture(storage)))throw new MigrationError('RESET_LEGACY_CHANGED');
+  const done=await repository.commit(current.revision,{[RESET]:null,[FINGERPRINT]:hash});
+  const reread=await repository.read();
+  if(!reread||reread.revision!==done.revision||Object.keys(reread.values).length!==1||reread.values[FINGERPRINT]!==hash||!equal(empty,capture(storage)))throw new MigrationError('RESET_VERIFY_FAILED');
+  return {created:false,snapshot:reread,events:['reset-completed']};
+ }
+ async function reset({repository,storage,expectedRevision,expectedLegacyFingerprint,confirmed=false,confirmationText=''}){
+  if(confirmed!==true||confirmationText!=='APAGAR TUDO')throw new MigrationError('RESET_CONFIRMATION_REQUIRED');
+  const current=await repository.read(),source=capture(storage);
+  if(current?.values[RESET]!=null)throw new MigrationError('RESET_ALREADY_PENDING');
+  if((current?.revision??null)!==expectedRevision||await fingerprint(source)!==expectedLegacyFingerprint)throw new MigrationError('RESET_PREVIEW_STALE');
+  const hashes=Object.fromEntries(await Promise.all(KEYS.map(async k=>[k,await valueHash(source[k])])));
+  if(!equal(source,capture(storage)))throw new MigrationError('RESET_PREVIEW_STALE');
+  const marker=JSON.stringify({version:1,hashes});
+  let committed;
+  if(current===null){
+   const created=await repository.migrate({[RESET]:marker});
+   if(!created.created)throw new MigrationError('RESET_PREVIEW_STALE');
+   committed=created.snapshot;
+  }else{
+   const patch=Object.fromEntries(Object.keys(current.values).map(k=>[k,null]));patch[RESET]=marker;
+   committed=await repository.commit(current.revision,patch);
+  }
+  return finishReset(repository,storage,committed);
+ }
  // Recovery never substitutes a backup for a newer schema or a conflicting history.
  async function recoverExisting(repository,current,validateWorkout,validateMetadata){
   const v=current.values,primary=classify(v[DATA],validateWorkout),recovery=classify(v[RECOVERY],validateWorkout);
@@ -86,6 +139,7 @@
  async function migrate({repository,storage,validateWorkout,validateMetadata}){
   const current=await repository.read();
   if(current!==null){
+   if(current.values[RESET]!=null)return finishReset(repository,storage,current);
    // Do not consult or restore localStorage over an already migrated snapshot.
    // Existing DB corruption or unsupported schema must be handled by the caller.
    // Until a cutover policy exists, detect legacy changes instead of silently ignoring them.
@@ -105,5 +159,5 @@
   if(!equal(before,capture(storage)))throw new MigrationError('SOURCE_CHANGED_AFTER_COMMIT');
   return {created:true,snapshot:confirmed,events:prepared.events};
  }
- root.MeuTreinoMigration=Object.freeze({migrate,plan,emergencyEvidence,keys:KEYS,MigrationError});
+ root.MeuTreinoMigration=Object.freeze({migrate,plan,emergencyEvidence,resetPreview,reset,keys:KEYS,MigrationError});
 })(globalThis);
