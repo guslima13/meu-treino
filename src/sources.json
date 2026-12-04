@@ -87,5 +87,12 @@
   "__MT_SOURCE_BLOCK_63__": "src/styles/43-weekly-evolution-finish-136.css",
   "__MT_SOURCE_BLOCK_64__": "src/styles/44-weekly-evolution-alignment-137.css",
   "__MT_SOURCE_BLOCK_65__": "src/styles/45-audit-accessibility-138.css",
-  "__MT_SOURCE_BLOCK_66__": "src/scripts/22-mt-session-bootstrap.js"
+  "__MT_SOURCE_BLOCK_66__": [
+    "src/storage/indexeddb.js",
+    "src/storage/migration.js",
+    "src/storage/workout-storage.js",
+    "src/storage/session.js",
+    "src/storage/app-rules.js",
+    "src/scripts/22-mt-session-bootstrap.js"
+  ]
 }
