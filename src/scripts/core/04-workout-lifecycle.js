@@ -105,6 +105,7 @@ if(state.buildMode||editingWorkout)return;
     return;
   }
 
+  if(globalThis.MeuTreinoWorkoutUI?.route('start',{targetDay:day}))return;
   prepareStartedWorkout(state,day);
   save();
   render();
@@ -158,12 +159,14 @@ if(state.buildMode)return;
   if(!(state.workouts[targetDay]||[]).some((e,i)=>(marks[targetDay+'_'+i]||[]).slice(0,Number(e.sets)||1).some(v=>v===true))){
     const cancel=()=>{
       if(!isWorkoutOpenStatus(session.status))return;
+      if(globalThis.MeuTreinoWorkoutUI?.route('finish',{targetDay,automatic:!!options.automatic,finishedAt:forcedFinishedAt,confirmedCancellation:true,selectedDay:day}))return;
       prepareCancelledWorkout(state,targetDay,options);
       save();render();
     };if(options.automatic)cancel();else ruleConfirm('Cancelar treino',session.actionRecovery?'Nenhuma série foi realizada. Ao cancelar, o registro da última finalização será restaurado.':'Nenhuma série foi concluída. Deseja cancelar o treino sem registrar a realização?',cancel);return;
   }
+  if(globalThis.MeuTreinoWorkoutUI?.route('finish',{targetDay,automatic:!!options.automatic,finishedAt:forcedFinishedAt,selectedDay:day}))return;
   prepareFinishedWorkout(state,targetDay,options,forcedFinishedAt);
-  save();
+  if(!save())return;
   if(document.getElementById('forgottenWorkoutConfirm')) document.getElementById('forgottenWorkoutConfirm').hidden=true;
   render();
 }
