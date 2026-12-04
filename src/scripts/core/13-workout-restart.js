@@ -24,6 +24,7 @@ function confirmResetDay(){
  const target=resetDialogDay,kind=resetDialogKind,session=state.sessions?.[target];
  if(!workoutActionSafe()||hasWorkoutInProgress()||!target||target!==day||!kind||session?.finishedAt!==resetDialogFinishedAt||Date.now()>=resetDialogDeadline||actionDeadline(session)<=Date.now()||(kind==='restart'&&Number(session.restartCount)>0)){expireResetDialog();return;}
  closeResetDialog();
+ if(globalThis.MeuTreinoWorkoutUI?.route('reopen',{targetDay:target,kind,expectedFinishedAt:session.finishedAt,confirmed:true,selectedDay:day}))return;
  try{prepareReopenedWorkout(state,target,kind,session.finishedAt);}catch(e){showCatalogNotice('Registro indisponível','Não foi possível localizar ou reabrir a última finalização. Nenhum dado foi alterado.');return;}
  hideUndo();
  if(save())render();else if(tabConflict&&!unsaved110&&durableState){state=auditDurableSnapshot138();render();}

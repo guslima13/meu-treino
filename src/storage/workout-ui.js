@@ -4,10 +4,12 @@
 (function(root){
  'use strict';
  let connected=null,inFlight=null;
- const allowed=new Set(['start','mark','markExercise','changeLoad','finish']);
+ const allowed=new Set(['start','mark','markExercise','changeLoad','finish','reopen']);
  function publish(session){
   const next=session.confirmed();
+  const reopened=Object.entries(next.sessions||{}).some(([d,s])=>s?.status==='active'&&s.actionRecovery&&state.sessions?.[d]?.status==='finished');
   state=next;editingWorkout=!!state.editRollback;
+  if(reopened)hideUndo();
   durableState=JSON.stringify(next);
   if(typeof futureRefreshMenu==='function')futureRefreshMenu();
   auditRenderNavigation();

@@ -35,10 +35,28 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+(req
  await p.locator('#finishWorkoutBtn').click();await settled();
  const final=await read();assert.equal(final.status,'finished');assert.equal(final.history.length,1);assert.deepEqual(final.history[0].exercises[0].loads,['20','35']);
  assert.equal(final.legacy,initial);
+ // Exercise both existing confirmation dialogs with the IndexedDB bridge active.
+ const originalId=final.history[0].id;
+ await p.evaluate(()=>resetDay());
+ await p.locator('#resetConfirm').waitFor({state:'visible'});
+ await p.evaluate(()=>{window.originalPut=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(...args){const request=window.originalPut.apply(this,args);this.transaction.abort();return request;};confirmResetDay();});
+ await settled();
+ await p.locator('#auditIndexedDBSaveFailure').waitFor({state:'visible'});
+ const failedRestart=await read();assert.equal(failedRestart.status,'finished');assert.equal(failedRestart.revision,final.revision);assert.deepEqual(failedRestart.history,final.history);
+ await p.evaluate(()=>{IDBObjectStore.prototype.put=window.originalPut;});
+ await p.locator('#auditIndexedDBSaveFailure').getByRole('button',{name:'Tentar novamente'}).click();await settled();
+ const restarted=await read();assert.equal(restarted.status,'active');assert.equal(restarted.history.length,0);assert.equal(restarted.marks[0]===true,false);
+ await p.evaluate(()=>finishWorkout());await p.locator('#ruleConfirmation .primary').click();await settled();
+ const restored=await read();assert.equal(restored.status,'finished');assert.deepEqual(restored.history,final.history);
+ await p.evaluate(()=>returnDay());await p.locator('#returnConfirm').waitFor({state:'visible'});
+ await p.locator('#returnConfirm .primary').click();await settled();
+ const returned=await read();assert.equal(returned.status,'active');assert.deepEqual(returned.marks.slice(0,2),[true,true]);
+ await p.locator('#finishWorkoutBtn').click();await settled();
+ const finishedAgain=await read();assert.equal(finishedAgain.status,'finished');assert.equal(finishedAgain.history.length,1);assert.equal(finishedAgain.history[0].id,originalId);assert.equal(finishedAgain.legacy,initial);
  const persisted=await p.evaluate(async()=>{const s=await testWorkoutSession.storage.repository.read();return JSON.parse(s.values.smartWorkoutData);});
  assert.equal(persisted.completedWorkouts.length,1);
  assert.deepEqual(persisted.completedWorkouts[0].exercises[0].loads,['20','35']);
- console.log(JSON.stringify({engine,realUI:true,start:true,mark:true,load:true,bulk:true,finish:true,retry:true,legacyUntouched:true}));
+ console.log(JSON.stringify({engine,realUI:true,start:true,mark:true,load:true,bulk:true,finish:true,retry:true,restart:true,return:true,cancelRestoresHistory:true,legacyUntouched:true}));
  }finally{await ctx.close();}
  }finally{await browser?.close();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
