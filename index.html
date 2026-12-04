@@ -6344,6 +6344,19 @@ if(state.buildMode)return;
       save();render();
     };if(options.automatic)cancel();else ruleConfirm('Cancelar treino',session.actionRecovery?'Nenhuma série foi realizada. Ao cancelar, o registro da última finalização será restaurado.':'Nenhuma série foi concluída. Deseja cancelar o treino sem registrar a realização?',cancel);return;
   }
+  prepareFinishedWorkout(state,targetDay,options,forcedFinishedAt);
+  save();
+  if(document.getElementById('forgottenWorkoutConfirm')) document.getElementById('forgottenWorkoutConfirm').hidden=true;
+  render();
+}
+
+// Regra compartilhada de finalização: altera apenas o candidato recebido.
+// A confirmação de persistência e a interface são responsabilidade do chamador.
+function prepareFinishedWorkout(state,targetDay,options={},forcedFinishedAt=null){
+  const session=state.sessions?.[targetDay];
+  if(!session||!isWorkoutOpenStatus(session.status))throw Error('Não há treino em andamento');
+  const marks=state.weeklyChecks?.[session.week||weekKey()]||{};
+  if(!(state.workouts[targetDay]||[]).some((e,i)=>(marks[targetDay+'_'+i]||[]).slice(0,Number(e.sets)||1).some(v=>v===true)))throw Error('Nenhuma série realizada');
   session.status='finished';
   session.cancelAvailableUntil=null;
   session.preStartSnapshot=null;
@@ -6359,14 +6372,14 @@ if(state.buildMode)return;
     const completed=Array.from({length:count},(_,setIndex)=>checks[setIndex]===true);
     // Registra cada série confirmada individualmente; séries não realizadas ficam vazias.
     const loads=Array.from({length:count},(_,setIndex)=>completed[setIndex]?String(session.performedLoads?.[exercise.id]?.[setIndex]??(exercise.loads||[])[setIndex]??'').trim():'');
-    const measureUnit123=exerciseUnit123(exercise);
+    const measureUnit123=exerciseUnit123(exercise,state);
     const numericLoads=loads.filter(value=>value!=='').map(value=>measureUnit123==='time'?parseTimeMinutes(value):weeklyNumber(value)).filter(Number.isFinite);
     return [{
       exerciseId:exercise.id||(exercise.id='exercise_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,9)),
       exerciseName:String(exercise.name||'Exercício'),
       muscle:String(exercise.muscle||''),measureUnit123,
       equipment:String(exercise.equipment||''),
-      execution:String(exercise.execution||'-'),grip:String(exercise.grip||'-'),variationSignature:exerciseVariationSignature(exercise),evolutionVersion:evolutionVersion(exercise),
+      execution:String(exercise.execution||'-'),grip:String(exercise.grip||'-'),variationSignature:exerciseVariationSignature(exercise),evolutionVersion:evolutionVersion(exercise,state),
       loads,
       completedSets:completed,
       average:numericLoads.length?numericLoads.reduce((sum,value)=>sum+value,0)/numericLoads.length:null
@@ -6400,9 +6413,7 @@ if(state.buildMode)return;
   session.resetExpiresAt=options.automatic||Number(session.restartCount)>0?null:session.returnExpiresAt;
   const todayName={1:'Segunda',2:'Terça',3:'Quarta',4:'Quinta',5:'Sexta',6:'Sábado'}[new Date().getDay()];
   if(!options.automatic && targetDay===todayName) state.todayNoticeDismissedDate=localDateKey();
-  save();
-  if(document.getElementById('forgottenWorkoutConfirm')) document.getElementById('forgottenWorkoutConfirm').hidden=true;
-  render();
+  return state;
 }
 
 function isDayWorkoutCompleted(targetDay, source=state){
