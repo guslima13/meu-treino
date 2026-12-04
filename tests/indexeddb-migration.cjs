@@ -48,9 +48,49 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+(req
   await scenario('metadata',{[K]:raw,[P]:'{}'},async({run})=>{await expect(run,'METADATA_INVALID');});
   await scenario('draft',{[K]:raw,[D]:JSON.stringify({generation:original.auditDraftGeneration138,draft:null})},async({run})=>{const x=await run();check(x.snapshot.values[D]!=null,'rascunho preservado');});
   await scenario('divergence',{[K]:raw},async({run,map})=>{await run();map.set(K,'modificado');await expect(run,'LEGACY_DIVERGED');});
+  const originalKey='meuTreinoRecoveryOriginal',draftEvidence='meuTreinoRecoveryDraftOriginalV1';
+  await scenario('existing-recovery',{[K]:raw},async({run,repository})=>{
+   await run();const damaged=await repository.commit(1,{[K]:'{corrupt',[R]:raw,[P]:profile});
+   const x=await run();check(x.events.includes('recovered-indexeddb')&&x.snapshot.revision===damaged.revision+1,'recuperação da base existente');
+   check(x.snapshot.values[K]===raw&&x.snapshot.values[R]===raw&&x.snapshot.values[originalKey]==='{corrupt'&&x.snapshot.values[P]===profile,'cópia e metadados preservados');
+   const y=await run();check(y.snapshot.revision===x.snapshot.revision&&!y.events.length,'recuperação idempotente');
+  });
+  await scenario('existing-draft-recovery',{[K]:raw},async({run,repository})=>{
+   await run();const sidecar=JSON.stringify({generation:'lost-generation',draft:{ficha:original.trainingLibrary.current.id,exerciseId:null,day:'Segunda',id:null,text:'Rascunho não confirmado'}});
+   await repository.commit(1,{[K]:'{corrupt',[R]:raw,[D]:sidecar});
+   const x=await run();check(x.events.includes('draft-preserved-for-rescue')&&x.snapshot.values[D]==null&&x.snapshot.values[draftEvidence]===sidecar,'rascunho divergente preservado como evidência');
+   const evidence=await api.emergencyEvidence({repository,storage:{getItem:k=>k===K?raw:null}});
+   check(evidence.format==='meu-treino-emergency-evidence-v1'&&evidence.indexedDB.values[draftEvidence]===sidecar&&!Object.hasOwn(evidence,'workouts'),'evidência distinta de backup');
+  });
+  await scenario('existing-compatible-draft',{[K]:raw},async({run,repository})=>{
+   await run();const sidecar=JSON.stringify({generation:original.auditDraftGeneration138,draft:{ficha:original.trainingLibrary.current.id,exerciseId:null,day:'Segunda',id:null,text:'Rascunho recuperável'}});
+   await repository.commit(1,{[K]:'{corrupt',[R]:raw,[D]:sidecar});
+   const x=await run();check(x.snapshot.values[D]===sidecar&&!x.events.includes('draft-preserved-for-rescue'),'rascunho compatível mantido');
+  });
+  await scenario('existing-unrecoverable',{[K]:raw},async({run,repository,map})=>{
+   await run();const damaged=await repository.commit(1,{[K]:'{corrupt',[R]:'{bad'});
+   await expect(run,'EXISTING_INVALID');const x=await repository.read();check(x.revision===damaged.revision&&x.values[K]==='{corrupt','nenhuma substituição automática');
+   const evidence=await api.emergencyEvidence({repository,storage:{getItem:k=>map.get(k)??null}});
+   check(evidence.indexedDB.values[K]==='{corrupt'&&evidence.legacy[K]===raw&&!Object.hasOwn(evidence.legacy,'otherAppKey'),'exportação de dados brutos sem outros apps');
+  });
+  await scenario('existing-newer',{[K]:raw},async({run,repository})=>{
+   await run();await repository.commit(1,{[K]:newer,[R]:raw});await expect(run,'NEWER_SCHEMA');check((await repository.read()).values[K]===newer,'versão nova intacta');
+  });
+  await scenario('existing-multiple-originals',{[K]:raw},async({run,repository})=>{
+   await run();await repository.commit(1,{[K]:'{corrupt',[R]:raw,[originalKey]:'{previous'});
+   await expect(run,'MULTIPLE_ORIGINALS');check((await repository.read()).values[originalKey]==='{previous','evidência anterior não sobrescrita');
+  });
+  await scenario('existing-recovery-abort',{[K]:raw},async({run,repository})=>{
+   await run();const damaged=await repository.commit(1,{[K]:'{corrupt',[R]:raw});
+   const put=IDBObjectStore.prototype.put;let rejected=false;
+   IDBObjectStore.prototype.put=function(...args){const request=put.apply(this,args);this.transaction.abort();return request;};
+   try{await run();}catch(_){rejected=true;}finally{IDBObjectStore.prototype.put=put;}
+   const unchanged=await repository.read();check(rejected&&unchanged.revision===damaged.revision&&unchanged.values[K]==='{corrupt'&&unchanged.values[originalKey]==null,'falha atômica');
+   const recovered=await run();check(recovered.snapshot.values[K]===raw,'nova tentativa');
+  });
   return passed;
  });
- assert.equal(results.length,11);console.log(JSON.stringify({engine,passed:results}));
+ assert.equal(results.length,18);console.log(JSON.stringify({engine,passed:results}));
  }finally{await ctx.close();}
  }finally{await browser?.close();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
