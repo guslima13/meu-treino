@@ -14,7 +14,19 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+(new
  await p.goto(url);await ready();const first=await read();assert.equal(first.day,'Quinta');assert.deepEqual(first.legacy,first.before);assert.equal(JSON.parse(first.values.smartWorkoutData).workouts.Quinta[0].id,'cutover-a');assert.equal(JSON.parse(first.values.smartWorkoutProfileV1).profileName,'Perfil migração');
  await p.locator('#startWorkoutBtn').click();await p.waitForFunction(()=>!MeuTreinoWorkoutUI.busy);await p.evaluate(()=>document.querySelector('#exerciseList .set-done-btn').click());await p.waitForFunction(()=>!MeuTreinoWorkoutUI.busy);const marked=await read();assert.equal(JSON.parse(marked.values.smartWorkoutData).weeklyChecks['2026-11-29'].Quinta_0[0],true);assert.deepEqual(marked.legacy,first.legacy);
  await p.reload();await ready();const reopened=await read();assert.equal(JSON.parse(reopened.values.smartWorkoutData).sessions.Quinta.status,'active');assert.equal(JSON.parse(reopened.values.smartWorkoutData).weeklyChecks['2026-11-29'].Quinta_0[0],true);assert.deepEqual(reopened.legacy,first.legacy);assert.equal(reopened.values.meuTreinoMigrationSourceFingerprintV1,first.values.meuTreinoMigrationSourceFingerprintV1);
- await p.close();const oldMode=await ctx.newPage();await oldMode.goto(base);await oldMode.waitForFunction(()=>document.getElementById('mtSessionGate').dataset.blocked==='true');assert.match(await oldMode.locator('#mtSessionMessage').textContent(),/IndexedDB/);await oldMode.close();
+ await p.close();const oldMode=await ctx.newPage();await oldMode.goto(base);await oldMode.waitForFunction(()=>document.getElementById('mtSessionGate').dataset.blocked==='true');
+ // WebKit may release a destroyed document's native lock asynchronously.
+ // Exercise the real explicit retry path rather than accepting a different
+ // block reason as proof that the downgrade guard was reached.
+ if((await oldMode.locator('#mtSessionMessage').textContent()).includes('já está aberto')){
+  await oldMode.locator('#mtSessionRetry').click();
+  await oldMode.waitForFunction(()=>document.getElementById('mtSessionMessage').textContent.includes('IndexedDB'),{},{timeout:10000});
+ }
+ assert.match(await oldMode.locator('#mtSessionMessage').textContent(),/IndexedDB/);
+ assert.equal(await oldMode.locator('#mtSessionGate').isVisible(),true);
+ assert.equal(await oldMode.evaluate(()=>MeuTreinoWorkoutUI.active),false);
+ assert.equal(await oldMode.evaluate(()=>{return typeof state;}),'undefined');
+ await oldMode.close();
  console.log(JSON.stringify({engine,automaticMigration:true,legacyUntouched:true,profile:true,workout:true,reopen:true,downgradeBlocked:true}));
  }finally{await ctx.close();}
  }finally{await browser?.close();server.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
