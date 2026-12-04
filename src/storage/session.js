@@ -40,6 +40,9 @@
   async mark({targetDay,index,set,done,selectedDay=targetDay}){
    return this.mutate(selectedDay,x=>{this.rules.mark(x,targetDay,index,set,done);});
   }
+  async markExercise({targetDay,index,selectedDay=targetDay}){
+   return this.mutate(selectedDay,x=>{this.rules.markExercise(x,targetDay,index);});
+  }
   async changeLoad({targetDay,index,set,value,selectedDay=targetDay}){
    return this.mutate(selectedDay,x=>{
     const s=x.sessions?.[targetDay];
