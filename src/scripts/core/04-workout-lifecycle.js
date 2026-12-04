@@ -158,6 +158,22 @@ if(state.buildMode)return;
   if(!(state.workouts[targetDay]||[]).some((e,i)=>(marks[targetDay+'_'+i]||[]).slice(0,Number(e.sets)||1).some(v=>v===true))){
     const cancel=()=>{
       if(!isWorkoutOpenStatus(session.status))return;
+      prepareCancelledWorkout(state,targetDay,options);
+      save();render();
+    };if(options.automatic)cancel();else ruleConfirm('Cancelar treino',session.actionRecovery?'Nenhuma série foi realizada. Ao cancelar, o registro da última finalização será restaurado.':'Nenhuma série foi concluída. Deseja cancelar o treino sem registrar a realização?',cancel);return;
+  }
+  prepareFinishedWorkout(state,targetDay,options,forcedFinishedAt);
+  save();
+  if(document.getElementById('forgottenWorkoutConfirm')) document.getElementById('forgottenWorkoutConfirm').hidden=true;
+  render();
+}
+
+// Cancellation mutates only the candidate, restoring the exact prior record when present.
+function prepareCancelledWorkout(state,targetDay,options={}){
+  const session=state.sessions?.[targetDay];
+  if(!session||!isWorkoutOpenStatus(session.status)||state.buildMode||state.editRollback)throw Error('Treino indisponível para cancelamento');
+  const marks=(state.weeklyChecks||={})[session.week||weekKey()]||={};
+  if((state.workouts[targetDay]||[]).some((e,i)=>(marks[targetDay+'_'+i]||[]).slice(0,Number(e.sets)||1).some(v=>v===true)))throw Error('Há séries realizadas');
       const protectedRecord=session.actionRecovery;
       if(protectedRecord){
         Object.keys(marks).filter(k=>k.startsWith(targetDay+'_')).forEach(k=>delete marks[k]);
@@ -169,7 +185,7 @@ if(state.buildMode)return;
         state.workouts[targetDay]=structuredClone(protectedRecord.workouts);
         state.todayNoticeDismissedDate=protectedRecord.todayNoticeDismissedDate;state.todayNoticeResumeAt=protectedRecord.todayNoticeResumeAt;
         if(!state.completedWorkouts.some(w=>w.id===protectedRecord.record.id))state.completedWorkouts.push(structuredClone(protectedRecord.record));
-        save();render();return;
+        return state;
       }
       const snapshot=session.preStartSnapshot;
       Object.keys(marks).filter(k=>k.startsWith(targetDay+'_')).forEach(k=>delete marks[k]);
@@ -177,14 +193,8 @@ if(state.buildMode)return;
       if(snapshot?.sessionBefore){state.sessions[targetDay]=structuredClone(snapshot.sessionBefore);}else Object.assign(session,{status:'idle',startedAt:null,finishedAt:null,resetExpiresAt:null,cancelAvailableUntil:null,preStartSnapshot:null,performedLoads:{}});
       // Cancelar o treino de hoje sem séries deve reativar o aviso, sem afetar a recuperação de um treino já registrado.
       const todayName={1:'Segunda',2:'Terça',3:'Quarta',4:'Quinta',5:'Sexta',6:'Sábado'}[new Date().getDay()];
-      if(targetDay===todayName&&state.sessions[targetDay]?.status==='idle'&&!isDayWorkoutCompleted(targetDay)){state.todayNoticeDismissedDate=null;state.todayNoticeResumeAt=null;}
-      save();render();
-    };if(options.automatic)cancel();else ruleConfirm('Cancelar treino',session.actionRecovery?'Nenhuma série foi realizada. Ao cancelar, o registro da última finalização será restaurado.':'Nenhuma série foi concluída. Deseja cancelar o treino sem registrar a realização?',cancel);return;
-  }
-  prepareFinishedWorkout(state,targetDay,options,forcedFinishedAt);
-  save();
-  if(document.getElementById('forgottenWorkoutConfirm')) document.getElementById('forgottenWorkoutConfirm').hidden=true;
-  render();
+      if(targetDay===todayName&&state.sessions[targetDay]?.status==='idle'&&!isDayWorkoutCompleted(targetDay,state)){state.todayNoticeDismissedDate=null;state.todayNoticeResumeAt=null;}
+      return state;
 }
 
 // Regra compartilhada de finalização: altera apenas o candidato recebido.
