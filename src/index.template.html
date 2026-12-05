@@ -261,13 +261,21 @@
   <div class="summary-page-topline"><span class="eyebrow">GERENCIAMENTO</span><button type="button" class="btn summary-back-btn" id="storageClose" aria-describedby="storageCloseHelp">Voltar</button></div>
   <h1 id="storageDetailsTitle">ARMAZENAMENTO</h1>
   <p class="summary-page-intro">Consulte o espaço utilizado e gerencie históricos com segurança.</p>
-  <span id="storageCloseHelp" class="storage-help">Retorna ao treino sem excluir dados.</span>
   <div id="storageDetailsContent" aria-live="polite"></div>
   <section class="storage-block storage-actions" aria-labelledby="storageActionsTitle">
    <h2 id="storageActionsTitle">Ações</h2>
-   <div class="storage-action"><button type="button" class="btn" id="storageRefresh" aria-describedby="storageRefreshHelp">Atualizar</button><p id="storageRefreshHelp" class="storage-note">Recalcula os valores exibidos, sem excluir dados.</p></div>
-   <div class="storage-action"><button type="button" class="btn" id="storageBackup" aria-describedby="storageBackupHelp">Exportar backup</button><p id="storageBackupHelp" class="storage-note">Abre a confirmação para baixar uma cópia de segurança.</p></div>
-   <div class="storage-action"><button type="button" class="btn primary" id="storageReview" aria-describedby="storageReviewHelp" disabled>Revisar limpeza</button><p id="storageReviewHelp" class="storage-note">Mostra o período e os registros elegíveis. Só exclui após sua confirmação.</p></div>
+   <div class="confirm-actions storage-buttons">
+    <button type="button" class="btn" id="storageRefresh" aria-describedby="storageRefreshHelp">Atualizar</button>
+    <button type="button" class="btn" id="storageBackup" aria-describedby="storageBackupHelp">Exportar backup</button>
+    <button type="button" class="btn primary" id="storageReview" aria-describedby="storageReviewHelp" disabled>Revisar limpeza</button>
+   </div>
+   <details id="storageActionsHelp" class="storage-disclosure">
+    <summary>O que cada botão faz?</summary>
+    <p id="storageRefreshHelp" class="storage-note"><strong>Atualizar:</strong> recalcula os valores, sem excluir dados.</p>
+    <p id="storageBackupHelp" class="storage-note"><strong>Exportar backup:</strong> abre a confirmação para baixar uma cópia de segurança.</p>
+    <p id="storageReviewHelp" class="storage-note"><strong>Revisar limpeza:</strong> mostra o período e os registros elegíveis. Só exclui após sua confirmação.</p>
+    <p id="storageCloseHelp" class="storage-note"><strong>Voltar:</strong> retorna ao treino sem excluir dados.</p>
+   </details>
   </section>
  </div>
 </section>
