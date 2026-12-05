@@ -11729,7 +11729,7 @@ body.storage-page-open{overflow:hidden}
 #storageDetails .summary-page-topline{gap:10px}
 #storageDetails .summary-page-topline .eyebrow{color:var(--accent,#d7ff00)!important;min-width:0;overflow-wrap:break-word}
 #storageDetails .summary-page-topline .summary-back-btn{flex-shrink:0}
-#storageDetails h1{font-size:clamp(23px,6.4vw,27px)!important;line-height:1.15!important;font-weight:800!important;letter-spacing:0!important;margin:-1px 0 12px!important;text-align:left!important;overflow-wrap:break-word}
+#storageDetails h1{font-size:clamp(23px,6.4vw,27px)!important;line-height:1.15!important;font-weight:800!important;letter-spacing:0!important;margin:-1px 0 19px!important;text-align:left!important;overflow-wrap:break-word}
 #storageDetailsContent{display:grid;gap:8px;min-width:0}
 #storageDetails .storage-block,#storageDetails .storage-disclosure{margin:0;border:1px solid var(--line);border-radius:12px;background:var(--panel);text-align:left;min-width:0}
 #storageDetails .storage-block{padding:12px}
@@ -11894,7 +11894,7 @@ function localHistoryDate(d){return [d.getFullYear(),String(d.getMonth()+1).padS
    const measurement=disclosure(body,'Como os valores são calculados','measurement');note(measurement,'O tamanho lógico não inclui chaves, índices, overhead ou arquivos do aplicativo. A estimativa do navegador pode incluir outros dados da origem, inclusive cache. A cota pode variar.');
    const list=disclosure(body,'Detalhamento dos dados','categories');for(const row of data.rows)line(list,row.label,fmt(row.bytes));
    const clean=block('Limpeza de históricos');note(clean,'Mantém os seis últimos meses completos, o mês atual e a semana de transição. Nenhuma exclusão automática.');
-   const rules=disclosure(body,'O que será preservado','rules');note(rules,'Fichas, cadastros, cargas, ajustes e registros necessários à evolução de carga. Cópias de recuperação, dados da migração e cache não podem ser apagados nesta tela.');
+   const rules=block('O que será preservado');note(rules,'Fichas, cadastros, cargas, ajustes e registros necessários à evolução de carga. Cópias de recuperação, dados da migração e cache não podem ser apagados nesta tela.');
    review.disabled=auditBusy(panel);
    if(review.disabled)note(clean,'Conclua o treino, edição ou operação pendente antes de revisar a limpeza.');
   }catch(_){if(seq===serial&&!panel.hidden)body.textContent='Não foi possível consultar os dados confirmados. Tente novamente após concluir operações pendentes.';}
@@ -13981,7 +13981,8 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
 #weeklyEvolutionPage .weekly131-chart .weekly-axis-x.current-label{fill:var(--accent);font-weight:700}
 #weeklyEvolutionPage .weekly131-chart .weekly-axis-current{font-size:10px;font-weight:600}
 #weeklyEvolutionPage .weekly131-chart-note{border-top:1px solid var(--line);padding-top:9px}
-#weeklyEvolutionPage .weekly131-legend-current{background:#222a1b;border-radius:8px;padding-inline:8px}
+#weeklyEvolutionPage .weekly131-legend-row{padding-inline:8px}
+#weeklyEvolutionPage .weekly131-legend-current{background:#222a1b;border-radius:8px}
 #weeklyEvolutionPage .weekly131-legend-current strong,#weeklyEvolutionPage .weekly-legend-latest .weekly132-average{color:var(--accent)}
 </style>
 <style id="audit-accessibility-138">

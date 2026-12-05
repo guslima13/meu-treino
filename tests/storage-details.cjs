@@ -55,7 +55,11 @@ const server=http.createServer((req,res)=>{const pathname=new URL(req.url,'http:
  assert.equal(await p.locator('#storageDetails details[open]').count(),0);
  assert.equal(await p.locator('#storageActionsHelp,#storageCloseHelp,#storageDetails .summary-page-intro').count(),0);
  const storageSubtitle=await p.locator('#storageDetails .summary-page-topline .eyebrow').evaluate(el=>({text:el.textContent.trim().toLocaleLowerCase('pt-BR'),menu:document.getElementById('menuDescriptionStorage').textContent.trim().toLocaleLowerCase('pt-BR'),color:getComputedStyle(el).color}));assert.equal(storageSubtitle.text,storageSubtitle.menu);assert.equal(storageSubtitle.color,'rgb(215, 255, 0)');
- assert.equal(await p.locator('#storageDetails details').count(),3);
+ assert.equal(await p.locator('#storageDetails details').count(),2);
+ const preserved=p.locator('#storageDetails .storage-block').filter({has:p.getByRole('heading',{name:'O que será preservado',exact:true})});
+ assert.equal(await preserved.count(),1);assert.equal(await preserved.locator('.storage-note').isVisible(),true);assert.match(await preserved.textContent(),/Fichas, cadastros, cargas, ajustes/);assert.equal(await preserved.locator('details,summary').count(),0);
+ const headingGap=await p.evaluate(()=>{const h=document.getElementById('storageDetailsTitle'),first=document.querySelector('#storageDetailsContent .storage-block'),ref=document.querySelector('#summaryPage h1');return {gap:first.getBoundingClientRect().top-h.getBoundingClientRect().bottom,expected:parseFloat(getComputedStyle(ref).marginBottom),margin:parseFloat(getComputedStyle(h).marginBottom)};});
+ assert.equal(headingGap.margin,headingGap.expected,JSON.stringify(headingGap));assert.ok(Math.abs(headingGap.gap-headingGap.expected)<=1,JSON.stringify(headingGap));
  const bars=await p.locator('#storageDetails details summary').evaluateAll(els=>els.map(el=>{const c=getComputedStyle(el),r=el.getBoundingClientRect(),a=getComputedStyle(el,'::after');return {left:r.left,right:r.right,height:r.height,gap:c.gap,display:c.display,justify:c.justifyContent,marker:a.content,flex:a.flexShrink};}));assert.ok(bars.every(v=>v.left===bars[0].left&&v.right===bars[0].right&&v.height===bars[0].height&&v.height>=44&&v.gap==='12px'&&v.display==='flex'&&v.justify==='space-between'&&v.marker!=='none'&&v.flex==='0'),JSON.stringify(bars));
  assert.equal(await p.locator('#storageReview').evaluate(el=>el.classList.contains('primary')),true);
  await p.locator('#storageRefresh').click();await p.locator('#storageDetails .storage-total').waitFor({state:'visible'});assert.deepEqual((await snapshot()).snap,before.snap);
@@ -64,6 +68,16 @@ const server=http.createServer((req,res)=>{const pathname=new URL(req.url,'http:
  await categories.click();assert.equal(await categories.locator('..').getAttribute('open'),null);
  for(const id of ['storageClose','storageRefresh','storageBackup','storageReview']){assert.equal(await p.locator('#'+id).getAttribute('aria-describedby'),null);assert.ok(await p.locator('#'+id).textContent());}
  await p.locator('#storageClose').click();await p.locator('#storageDetails').waitFor({state:'hidden'});assert.deepEqual((await snapshot()).snap,before.snap);
+ // Exercise the real weekly chart legend in the same fixture, not synthetic markup.
+ await p.evaluate(()=>{openWeeklyEvolution();selectWeeklyExercise(weeklyGroups()[0].key);});
+ await p.locator('#weeklyChartTab').click();
+ await p.locator('#weeklyEvolutionPage .weekly131-legend-row').first().waitFor({state:'visible'});
+ for(const [width,height] of [[320,640],[390,844],[844,390],[1280,800]]){
+  await p.setViewportSize({width,height});
+  const geom=await p.locator('#weeklyEvolutionPage .weekly131-legend-row').evaluateAll(rows=>rows.map(r=>{const a=r.firstElementChild.getBoundingClientRect(),v=r.lastElementChild.getBoundingClientRect(),s=r.querySelector('.weekly132-statuses').getBoundingClientRect(),c=getComputedStyle(r);return {current:r.classList.contains('weekly131-legend-current'),left:a.left,right:v.right,statusRight:s.right,padding:c.paddingInlineStart,paddingEnd:c.paddingInlineEnd};}));
+  assert.equal(geom.length,4);assert.equal(geom[0].current,true);assert.ok(geom.every(x=>Math.abs(x.left-geom[0].left)<=1&&Math.abs(x.right-geom[0].right)<=1&&x.padding===geom[0].padding&&x.paddingEnd===geom[0].paddingEnd),JSON.stringify({width,geom}));
+ }
+ await p.setViewportSize({width:390,height:844});await p.evaluate(()=>closeWeeklyEvolution());assert.deepEqual((await snapshot()).snap,before.snap);
  await open();
  await p.addScriptTag({path:require.resolve('axe-core/axe.min.js')});
  const a11y=await p.evaluate(async()=>{const r=await axe.run(document.getElementById('storageDetails'),{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}});return {violations:r.violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)})),incomplete:r.incomplete.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)}))};});

@@ -36,5 +36,6 @@
 #weeklyEvolutionPage .weekly131-chart .weekly-axis-x.current-label{fill:var(--accent);font-weight:700}
 #weeklyEvolutionPage .weekly131-chart .weekly-axis-current{font-size:10px;font-weight:600}
 #weeklyEvolutionPage .weekly131-chart-note{border-top:1px solid var(--line);padding-top:9px}
-#weeklyEvolutionPage .weekly131-legend-current{background:#222a1b;border-radius:8px;padding-inline:8px}
+#weeklyEvolutionPage .weekly131-legend-row{padding-inline:8px}
+#weeklyEvolutionPage .weekly131-legend-current{background:#222a1b;border-radius:8px}
 #weeklyEvolutionPage .weekly131-legend-current strong,#weeklyEvolutionPage .weekly-legend-latest .weekly132-average{color:var(--accent)}

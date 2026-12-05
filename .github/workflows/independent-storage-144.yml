@@ -1,7 +1,7 @@
 name: Consolidação — armazenamento e refinamento visual
 on:
   push:
-    branches: ['audit/consolidacao-145']
+    branches: ['audit/consolidacao-145', 'audit/refinamentos-visuais-146']
 permissions:
   contents: read
 jobs:
