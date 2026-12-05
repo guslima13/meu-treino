@@ -16,3 +16,6 @@ Teste específico aprovado em Chromium, Firefox e WebKit no commit daee32bc931c2
 
 ## Validação final pendente
 Numeração exclusiva 1.1.44 e cache v55. Regressão geral (cinco jobs) e segurança em três motores, incluindo atualização consentida real a partir de 1.1.41/v51, 1.1.42/v53 e 1.1.43/v54, com dados confirmados e caches de terceiros preservados e reabertura offline. Verificar resultado no commit final antes de solicitar autorização expressa. Sem publicação, merge, tag ou release. Recomendar backup JSON conferido antes da atualização; não limpar dados nem retornar à arquitetura legada.
+
+## Primeira regressão final
+Workflow 47559829630 (b3d333e9f69309df22945f1faaa37692a761dd3c): 7/8 jobs, integridade 50/51. Única falha: expectativa histórica de Duração em linha separada, contrariando o ajuste 7 expressamente autorizado. Corrigida somente a asserção para exigir Série: 1 (60 min.), Série: 1 sem duração em musculação, ausência de rótulo Duração e preservação dos dados. Sem mudança executável, sem remoção de teste. Três motores confirmaram atualização real 1.1.43/v54 → 1.1.44/v55, snapshot idêntico, legado e caches alheios preservados e reabertura offline. Repetição integral necessária no novo commit.
