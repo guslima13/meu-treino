@@ -1,0 +1,142 @@
+// Controlled A/B benchmark: exact pinned HTML, same browser/runner, sequential,
+// alternating order, shared synthetic backup, isolated contexts, real UI paths.
+const fs=require('node:fs'),http=require('node:http'),path=require('node:path'),assert=require('node:assert/strict');
+const {execFileSync}=require('node:child_process'),{performance}=require('node:perf_hooks');
+const playwright=require('playwright'),engine=process.argv[2]||'webkit',root=path.resolve(__dirname,'..');
+const commits={before:'a1fcb83059d236c28fcc37feed605961d4f9621a',after:'5f9dc61acebca8368d63b133c7ab70538d858f05'};
+const html=Object.fromEntries(Object.entries(commits).map(([key,sha])=>[key,execFileSync('git',['show',sha+':index.html'],{cwd:root,maxBuffer:20*1024*1024})]));
+assert.notDeepEqual(html.before,html.after);
+const timeout=120000,report=path.join(root,'reports','indexeddb-ab-'+engine+'.json');
+const result={engine,commits,method:'Sequential paired runs in the same runner; four pairs per size, AB/BA/AB/BA; identical backup; 2 warmup and 6 measured series toggles per trial; wall clock, no instrumentation; fresh isolated context per trial; no physical device claim',trials:[],summaries:[]};
+const write=()=>{fs.mkdirSync(path.dirname(report),{recursive:true});fs.writeFileSync(report,JSON.stringify(result,null,2)+'\n');};
+function serverFor(variant){return http.createServer((req,res)=>{
+ const pathname=new URL(req.url,'http://localhost').pathname;
+ if(pathname==='/'||pathname==='/index.html'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});return res.end(html[variant]);}
+ const file=path.resolve(root,'.'+pathname);if(!file.startsWith(root+path.sep))return res.writeHead(403).end();
+ let body;try{body=fs.readFileSync(file);}catch{return res.writeHead(404).end();}
+ const mime={'.js':'text/javascript','.json':'application/json','.svg':'image/svg+xml','.png':'image/png'};
+ res.writeHead(200,{'Content-Type':mime[path.extname(file)]||'application/octet-stream'});res.end(body);
+});}
+const servers=Object.fromEntries(Object.keys(commits).map(k=>[k,serverFor(k)]));
+const url=k=>'http://127.0.0.1:'+servers[k].address().port+'/';
+const median=xs=>{const a=[...xs].sort((a,b)=>a-b),m=Math.floor(a.length/2);return a.length%2?a[m]:(a[m-1]+a[m])/2;};
+const round=x=>Math.round(x*10)/10;
+const ready=async page=>{await page.waitForFunction(()=>document.getElementById('mtSessionGate').hidden||document.getElementById('mtSessionGate').dataset.blocked==='true',null,{timeout});assert.equal(await page.locator('#mtSessionGate').isHidden(),true,await page.locator('#mtSessionMessage').textContent());assert.equal(await page.evaluate(()=>MeuTreinoWorkoutUI.active),true);await page.waitForFunction(()=>!MeuTreinoWorkoutUI.busy,null,{timeout});};
+const newPage=async(browser,variant)=>{
+ const ctx=await browser.newContext({serviceWorkers:'block',timezoneId:'UTC',viewport:{width:390,height:844}});
+ try{const page=await ctx.newPage();page.setDefaultTimeout(timeout);page.setDefaultNavigationTimeout(timeout);await page.clock.setFixedTime(new Date('2026-12-04T15:00:00Z'));await page.goto(url(variant));await ready(page);return {ctx,page};}catch(e){await ctx.close();throw e;}
+};
+async function makeFixture(browser,years){
+ const {ctx,page}=await newPage(browser,'before');
+ try{return await page.evaluate(async({years,scenario})=>{
+    const x=structuredClone(state), active=x.trainingLibrary.current;
+    const first=weeklyStart(new Date());first.setDate(first.getDate()-7*(52*years-1));
+    // Library periods use Brazilian calendar dates, unlike ISO workout timestamps.
+    const libraryDateOf=d=>d.toLocaleDateString('pt-BR',{timeZone:'UTC',day:'2-digit',month:'2-digit',year:'numeric'});
+    const dateAt=(w,d=0)=>{const t=new Date(first);t.setDate(t.getDate()+7*w+d);return t;};
+    const byDay=Object.fromEntries(days.map((d,i)=>[d,i<scenario.daysPerWeek?Array.from({length:scenario.exercises},(_,j)=>({id:'sim-'+i+'-'+j,name:'Exercício simulado '+(i+1)+'-'+(j+1),muscle:'Peitoral',equipment:'Barra',execution:'Bilateral',grip:'Pronada',note:'Observação de teste de armazenamento',sets:3,loads:['20','25','30']})):[]]));
+    x.workouts=byDay;x.exerciseCatalog=Object.values(byDay).flat();delete x.emptyNewLibrary;
+    x.completedWorkouts=[];x.weeklyChecks={};x.weeklyPlans={};x.sessions={};x.futureAdjustments=[];
+    x.trainingLibrary.archived=[];x.trainingLibrary.current={...active,id:years,name:'Ficha '+years,created:libraryDateOf(dateAt(52*(years-1))),periods:[{start:libraryDateOf(dateAt(52*(years-1))),end:null}]};x.trainingLibrary.next=years+1;
+    const baseSnapshot={workouts:structuredClone(byDay),checks:{},notes:{},weeklyChecks:{},sessions:{},selectedDay:days[0]};
+    for(let y=0;y<years-1;y++){
+     const created=libraryDateOf(dateAt(52*y)),archived=libraryDateOf(dateAt(52*(y+1)));
+     x.trainingLibrary.archived.push({id:y+1,name:'Ficha '+(y+1),created,archived,periods:[{start:created,end:archived}],snapshot:structuredClone(baseSnapshot)});
+    }
+    for(let w=0;w<52*years;w++){
+     const week=weeklyDateKey(dateAt(w)),trainingId=Math.floor(w/52)+1,plan=[],marks={};
+     for(const [i,d] of days.entries()){
+      if(w===52*years-1&&i+1>dateAt(w).getDay()+new Date().getDay())continue;
+      const exs=byDay[d];if(!exs.length)continue;
+      const started=dateAt(w,i+1);started.setHours(8);if(started>new Date())continue;
+      const finished=new Date(+started+3600000);
+      const exercises=exs.map((e,j)=>{
+       marks[d+'_'+j]=[true,true,true];
+       const measureUnit123=exerciseUnit123(e);
+       const version=evolutionVersion(e,x);
+       plan.push({trainingId,planningCycle:0,finalized:true,id:e.id,name:e.name,muscle:e.muscle,equipment:e.equipment,execution:e.execution,grip:e.grip,sets:e.sets,day:d,measureUnit123,version});
+       return {exerciseId:e.id,exerciseName:e.name,muscle:e.muscle,equipment:e.equipment,execution:e.execution,grip:e.grip,measureUnit123,variationSignature:exerciseVariationSignature(e),evolutionVersion:version,loads:[...e.loads],completedSets:[true,true,true],average:25};
+      });
+      x.completedWorkouts.push({id:'sim-'+w+'-'+i,day:d,trainingId,planningCycle:0,trainingName:'Ficha '+trainingId,week,startedAt:started.toISOString(),finishedAt:finished.toISOString(),durationMs:3600000,exercises});
+     }
+     x.weeklyPlans[week]=plan;x.weeklyChecks[week]=marks;
+     if(w%4===0)x.futureAdjustments.push({id:'note-'+w,ficha:trainingId,exerciseId:null,day:days[0],text:'Anotação simulada de acompanhamento e revisão da ficha.',done:true});
+    }
+
+    // The app preserves but does not interpret the legacy loadHistory array.
+    // One opaque synthetic entry per performed exercise models retained bytes.
+    x.loadHistory=x.completedWorkouts.flatMap(w=>w.exercises.map(e=>({exerciseId:e.exerciseId,date:w.finishedAt,trainingId:w.trainingId,loads:[...e.loads],unit:e.measureUnit123})));
+    const issues=auditIntegrity138(x);if(!isValidWorkoutData(x)||issues.length)throw Error('Fixture inválida: '+issues.slice(0,5).join('; '));
+    const expectedWorkouts=52*years*scenario.daysPerWeek;
+    if(x.completedWorkouts.length!==expectedWorkouts||x.loadHistory.length!==expectedWorkouts*scenario.exercises)throw Error('Volume sintético inesperado');
+    const normalized=normalizeState(structuredClone(x));
+    if(normalized.completedWorkouts.length!==expectedWorkouts||normalized.loadHistory.length!==x.loadHistory.length||normalized.trainingLibrary.archived.length!==years-1)throw Error('Normalização alterou volumes esperados');
+    const payload=prepareBackupPayload(normalized,null,{});
+    const enc=new TextEncoder(),hash=async v=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(JSON.stringify(v)))),b=>b.toString(16).padStart(2,'0')).join('');
+    const history=normalized.completedWorkouts.map(w=>[w.id,w.week,w.trainingId,w.startedAt,w.finishedAt,w.exercises.map(e=>[e.exerciseId,e.loads,e.completedSets])]);
+
+    return {raw:JSON.stringify(payload),workouts:normalized.completedWorkouts.length,loads:normalized.loadHistory.length,historyHash:await hash(history),loadsHash:await hash(normalized.loadHistory)};
+ },{years,scenario:{daysPerWeek:5,exercises:8}});}finally{await ctx.close();}
+}
+const read=page=>page.evaluate(async()=>{
+ const repo=await MeuTreinoIndexedDB.open();let snap;try{snap=await repo.read();}finally{repo.close();}
+ const x=JSON.parse(snap.values.smartWorkoutData);
+ const hash=async v=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(v)))),b=>b.toString(16).padStart(2,'0')).join('');
+ const projection=x.completedWorkouts.map(w=>[w.id,w.week,w.trainingId,w.startedAt,w.finishedAt,w.exercises.map(e=>[e.exerciseId,e.loads,e.completedSets])]);
+ return {revision:snap.revision,workouts:x.completedWorkouts.length,loads:x.loadHistory.length,historyHash:await hash(projection),loadsHash:await hash(x.loadHistory),primaryHash:await hash(snap.values.smartWorkoutData),recoveryHash:await hash(snap.values.smartWorkoutRecoveryV2??null),valid:isValidWorkoutData(x)&&auditIntegrity138(x).length===0,legacy:Object.fromEntries(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)])),active:Object.entries(x.sessions||{}).filter(([d,s])=>s.status==='active').map(([d,s])=>({day:d,marks:x.weeklyChecks[s.week]?.[d+'_0']??[]}))};
+});
+async function trial(browser,variant,years,pair,fixture){
+ const {ctx,page}=await newPage(browser,variant);let stage='import';
+ try{
+  const legacy=(await read(page)).legacy;
+  await page.evaluate(raw=>importData(new File([raw],'synthetic-ab.json',{type:'application/json'})),fixture.raw);
+  await page.waitForFunction(()=>!document.getElementById('importBackupConfirm').hidden||!document.getElementById('catalogNotice').hidden,null,{timeout});
+  assert.equal(await page.locator('#importBackupConfirm').isVisible(),true,await page.locator('#catalogNotice').textContent());
+  await page.evaluate(()=>{document.getElementById('auditRestoreFuture').checked=true;confirmImportBackup();});
+  await page.waitForFunction(()=>!MeuTreinoWorkoutUI.busy&&!document.getElementById('catalogNotice').hidden,null,{timeout});
+  assert.equal(await page.locator('#importBackupConfirm').isHidden(),true,await page.locator('#catalogNotice').textContent());
+  await page.evaluate(()=>closeCatalogNotice());
+  stage='start';
+  await page.clock.setFixedTime(new Date('2026-12-07T15:00:00Z'));await page.reload();await ready(page);
+  const base=await read(page);
+  assert.equal(base.valid,true);for(const key of ['workouts','loads','historyHash','loadsHash'])assert.equal(base[key],fixture[key],key);assert.deepEqual(base.legacy,legacy);
+  await page.evaluate(()=>{day=days[0];auditRenderNavigation();});await page.waitForFunction(()=>!MeuTreinoWorkoutUI.busy,null,{timeout});
+  await page.locator('#startWorkoutBtn').click();await page.waitForFunction(()=>!MeuTreinoWorkoutUI.busy&&state.sessions[day]?.status==='active',null,{timeout});
+  const started=await read(page);
+  // Each pair starts from equivalent logical data. Same series is toggled
+  // on/off, with two warmup operations excluded from the measurements.
+  stage='mark';const samples=[],warmup=[];
+  for(let i=0;i<8;i++){
+   const done=i%2===0,start=performance.now();
+   await page.evaluate(done=>toggleSet(0,0,done),done);
+   await page.waitForFunction(done=>!MeuTreinoWorkoutUI.busy&&(state.weeklyChecks[state.sessions[day].week]?.[day+'_0']?.[0]===true)===done,done,{timeout});
+   const elapsed=round(performance.now()-start);(i<2?warmup:samples).push(elapsed);
+   assert.equal(await page.locator('#auditIndexedDBSaveFailure').count(),0);
+  }
+  stage='verify';const after=await read(page);
+  assert.equal(after.revision,started.revision+8);
+  assert.equal(after.valid,true);for(const key of ['workouts','loads','historyHash','loadsHash'])assert.equal(after[key],fixture[key],key);assert.deepEqual(after.legacy,legacy);
+  assert.equal(after.active.length,1);assert.equal(after.active[0].marks[0],false);assert.notEqual(after.primaryHash,after.recoveryHash);
+  await page.reload();await ready(page);const reopened=await read(page);
+  assert.equal(reopened.primaryHash,after.primaryHash);assert.equal(reopened.recoveryHash,after.recoveryHash);assert.deepEqual(reopened.active,after.active);
+  return {variant,years,pair,samples,warmup,medianMs:round(median(samples)),minMs:Math.min(...samples),maxMs:Math.max(...samples),valid:true};
+ }catch(e){throw Error(variant+' '+years+' years pair '+pair+' stage '+stage+': '+e.stack);}finally{await ctx.close();}
+}
+(async()=>{let browser;
+ try{
+  await Promise.all(Object.values(servers).map(s=>new Promise(r=>s.listen(0,'127.0.0.1',r))));browser=await playwright[engine].launch();
+  for(const years of [1,5,10]){
+   const fixture=await makeFixture(browser,years);
+   for(let pair=1;pair<=4;pair++){
+    const order=pair%2?['before','after']:['after','before'];
+    for(const variant of order){const t=await trial(browser,variant,years,pair,fixture);result.trials.push(t);write();console.log(JSON.stringify({engine,trial:t}));}
+   }
+   const trials=result.trials.filter(t=>t.years===years),before=trials.filter(t=>t.variant==='before'),after=trials.filter(t=>t.variant==='after');
+   const pairs=before.map(b=>{const a=after.find(t=>t.pair===b.pair);return {pair:b.pair,before:b.medianMs,after:a.medianMs,ratio:round(100*a.medianMs/b.medianMs)};});
+   const b=median(before.map(t=>t.medianMs)),a=median(after.map(t=>t.medianMs));
+   const summary={years,beforeMedianMs:round(b),afterMedianMs:round(a),changePercent:round(100*(a/b-1)),pairedMedianChangePercent:round(median(pairs.map(p=>p.ratio))-100),pairs,samplesPerVariant:24,allIntegrityChecks:true};
+   result.summaries.push(summary);write();console.log(JSON.stringify({engine,abSummary:summary}));
+  }
+  assert.equal(result.trials.length,24);result.success=true;
+ }catch(e){result.success=false;result.error=String(e.stack||e);throw e;}finally{await browser?.close();for(const s of Object.values(servers))s.close();write();}
+})().catch(e=>{console.error(e);process.exitCode=1;});
