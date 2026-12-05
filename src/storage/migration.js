@@ -10,6 +10,17 @@
  const FINGERPRINT='meuTreinoMigrationSourceFingerprintV1',RESET='meuTreinoResetPendingV1';
  const PROFILE='smartWorkoutProfileV1',DRAFT_ORIGINAL='meuTreinoRecoveryDraftOriginalV1';
  const KEYS=Object.freeze([DATA,RECOVERY,ORIGINAL,JOURNAL,DRAFT,PROFILE,...SETTINGS,'smartWorkoutUndoHistory','meuTreinoLastWriteAt','meuTreinoLastExport','meuTreinoBackupSnooze','meuTreinoBackupFirstUse','meuTreinoStorageAlertAt','meuTreinoMenuDescriptionsExpanded','meuTreinoStoragePersistenceRequestedV1']);
+ // Separate from the immutable legacy fingerprint and all personal data.
+ const GUARD='meuTreinoMigrationGuardV1';
+ const guardPresent=storage=>storage.getItem(GUARD)!==null;
+ function armGuard(storage){if(!guardPresent(storage)){storage.setItem(GUARD,'1');if(storage.getItem(GUARD)!=='1')throw new MigrationError('MIGRATION_GUARD_UNAVAILABLE');}}
+ async function requestPersistence(storage,manager){
+  try{if(storage.getItem(GUARD)!=='1'||typeof manager?.persisted!=='function'||typeof manager?.persist!=='function')return;
+   const persisted=await manager.persisted();if(storage.getItem(GUARD)!=='1')return;
+   storage.setItem(GUARD,'persistence-requested');if(storage.getItem(GUARD)!=='persistence-requested')return;
+   if(!persisted)await manager.persist();
+  }catch(_){/* Optional protection: denial/unavailability must never stop a valid session. */}
+ }
  const journalKeys=new Set([DATA,PROFILE,...SETTINGS,'meuTreinoMenuDescriptionsExpanded']);
  class MigrationError extends Error{constructor(code){super(code);this.name='MigrationError';this.code=code;}}
  function capture(storage){return Object.fromEntries(KEYS.map(k=>[k,storage.getItem(k)]));}
@@ -99,6 +110,7 @@
   const done=await repository.commit(current.revision,{[RESET]:null,[FINGERPRINT]:hash});
   const reread=await repository.read();
   if(!reread||reread.revision!==done.revision||Object.keys(reread.values).length!==1||reread.values[FINGERPRINT]!==hash||!equal(empty,capture(storage)))throw new MigrationError('RESET_VERIFY_FAILED');
+  if(guardPresent(storage)){storage.removeItem(GUARD);if(guardPresent(storage))throw new MigrationError('RESET_GUARD_INCOMPLETE');}
   return {created:false,snapshot:reread,events:['reset-completed']};
  }
  async function reset({repository,storage,expectedRevision,expectedLegacyFingerprint,confirmed=false,confirmationText=''}){
@@ -151,7 +163,7 @@
  async function emergencyEvidence({repository,storage,pending=null}){
   let indexedDB=null,readError=null,legacy=null,legacyError=null;
   try{indexedDB=await repository.readRaw();}catch(e){readError=String(e?.message||e);}
-  try{legacy=capture(storage);}catch(e){legacyError=String(e?.message||e);}
+  try{legacy=capture(storage);if(guardPresent(storage))legacy[GUARD]=storage.getItem(GUARD);}catch(e){legacyError=String(e?.message||e);}
   return {format:'meu-treino-emergency-evidence-v1',exportedAt:new Date().toISOString(),indexedDB,legacy,pending,readError,legacyError};
  }
  async function migrate({repository,storage,validateWorkout,validateMetadata}){
@@ -167,6 +179,7 @@
    if(current.values[JOURNAL]!=null||validateMetadata(current.values)!==true)throw new MigrationError('EXISTING_INVALID');
    return {created:false,snapshot:current,events:[]};
   }
+  if(guardPresent(storage))throw new MigrationError('MIGRATED_SNAPSHOT_MISSING');
   const before=capture(storage),prepared=plan(before,{validateWorkout,validateMetadata});
   prepared.values[FINGERPRINT]=await fingerprint(before);
   if(!equal(before,capture(storage)))throw new MigrationError('SOURCE_CHANGED');
@@ -177,5 +190,19 @@
   if(!equal(before,capture(storage)))throw new MigrationError('SOURCE_CHANGED_AFTER_COMMIT');
   return {created:true,snapshot:confirmed,events:prepared.events};
  }
- root.MeuTreinoMigration=Object.freeze({migrate,plan,emergencyEvidence,resetPreview,corruptionResetPreview,reset,keys:KEYS,MigrationError});
+ // Recovery of a missing authoritative snapshot is explicit, never from stale legacy data.
+ async function restoreMissing({repository,storage,values,expectedLegacyFingerprint,validateWorkout,validateMetadata,confirmed=false}){
+  if(confirmed!==true||!guardPresent(storage)||await repository.readRaw()!==null)throw new MigrationError('MISSING_RESTORE_NOT_AVAILABLE');
+  const source=capture(storage),hash=await fingerprint(source);
+  if(hash!==expectedLegacyFingerprint)throw new MigrationError('SOURCE_CHANGED');
+  if(!values||Object.keys(values).some(k=>![DATA,RECOVERY,PROFILE,...SETTINGS,'meuTreinoMenuDescriptionsExpanded'].includes(k))||classify(values[DATA],validateWorkout)!=='valid'||values[RECOVERY]!==values[DATA]||validateMetadata(values)!==true)throw new MigrationError('METADATA_INVALID');
+  if(!equal(source,capture(storage))||!guardPresent(storage))throw new MigrationError('SOURCE_CHANGED');
+  const prepared={...values,[FINGERPRINT]:hash};
+  const created=await repository.migrate(prepared);
+  if(!created.created)throw new MigrationError('CONCURRENT_MIGRATION');
+  const saved=await repository.read();
+  if(!saved||saved.revision!==created.snapshot.revision||!equal(saved.values,prepared)||saved.values[FINGERPRINT]!==hash||!equal(source,capture(storage)))throw new MigrationError('VERIFY_FAILED');
+  return saved;
+ }
+ root.MeuTreinoMigration=Object.freeze({migrate,plan,emergencyEvidence,resetPreview,corruptionResetPreview,reset,restoreMissing,armGuard,guardPresent,requestPersistence,guardKey:GUARD,keys:KEYS,MigrationError});
 })(globalThis);

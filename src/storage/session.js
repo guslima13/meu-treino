@@ -189,13 +189,13 @@
   }
   async storageAlert({estimate=null,busy=false}={}){
    if(estimate===null){try{estimate=await navigator.storage.estimate();}catch(_){estimate={};}}
-   return this.rules.storageAlertPolicy(estimate,{meuTreinoStorageAlertAt:this.storage.readValue('meuTreinoStorageAlertAt')},this.rules.now(),busy||this.busy||this.blocked||!!this.pending());
+   return this.rules.storageAlertPolicy(estimate,{meuTreinoStorageAlertAt:this.storage.readValue('meuTreinoStorageAlertAt'),meuTreinoStorageAlertLevelV1:this.storage.readValue('meuTreinoStorageAlertLevelV1')},this.rules.now(),busy||this.busy||this.blocked||!!this.pending());
   }
   async postponeStorageAlert(estimate){
    this.storage.guard();
    const policy=await this.storageAlert({estimate});
    if(!policy.known||policy.level==='normal')return false;
-   await this.storage.begin({meuTreinoStorageAlertAt:String(this.rules.now()+policy.snoozeDays*86400000)},'storage-snooze');
+   await this.storage.begin({meuTreinoStorageAlertAt:String(this.rules.now()+policy.snoozeDays*86400000),meuTreinoStorageAlertLevelV1:policy.level},'storage-snooze');
    return true;
   }
   storageDetails(){
@@ -222,7 +222,7 @@
    if(!plan.count)return x;
    // Explicit cleanup atomically updates both valid copies, without erasing
    // independent corruption evidence or the legacy source during audit.
-   await this.storage.commitWorkout(plan.candidate,{clock:this.rules.now(),clearUndo:true,compactRecovery:true,storageAlertAt:alert?this.rules.now()+alert.snoozeDays*86400000:null});
+   await this.storage.commitWorkout(plan.candidate,{clock:this.rules.now(),clearUndo:true,compactRecovery:true,storageAlertAt:alert?this.rules.now()+alert.snoozeDays*86400000:null,storageAlertLevel:alert?.level??null});
    return this.confirmed();
   }
   async previewReset(){

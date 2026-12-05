@@ -14,6 +14,40 @@
   b.onclick=async()=>{try{const data=await MeuTreinoStorageSession.emergencyEvidence({repository,storage:localStorage});const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='meu-treino-evidencias-emergenciais-'+Date.now()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(_){msg.textContent+=' Não foi possível solicitar a exportação. Não limpe o armazenamento.';}};
   retry.parentNode.append(b);
  }
+ // The gate stays closed until the user explicitly restores a validated external backup.
+ async function offerMissingRestore(repository){
+  const rules=MeuTreinoAppRules.create(),migration=MeuTreinoMigration;
+  const initial=await migration.resetPreview({repository,storage:localStorage});
+  if(initial.revision!==null||!migration.guardPresent(localStorage))return;
+  const panel=document.createElement('div');panel.id='mtMissingRestore';panel.style.marginTop='12px';
+  const label=document.createElement('label');label.htmlFor='mtMissingBackup';label.textContent='Restaurar um backup JSON válido';
+  const input=document.createElement('input');input.type='file';input.id='mtMissingBackup';input.accept='.json,application/json';input.style.maxWidth='100%';
+  const info=document.createElement('p');info.setAttribute('role','status');
+  const choices=document.createElement('div');choices.hidden=true;
+  const options={};for(const [key,title] of [['profile','Restaurar perfil'],['layout','Restaurar preferências visuais'],['future','Restaurar Ajustes Futuros']]){const line=document.createElement('label'),cb=document.createElement('input');cb.type='checkbox';cb.id='mtMissingChoice-'+key;line.style.display='block';line.append(cb,document.createTextNode(' '+title));choices.append(line);options[key]=cb;}
+  const confirm=document.createElement('button');confirm.type='button';confirm.id='mtMissingRestoreConfirm';confirm.className='btn primary';confirm.textContent='Confirmar restauração';confirm.disabled=true;
+  let raw=null,selection=0;
+  input.onchange=async()=>{const id=++selection;raw=null;confirm.disabled=true;choices.hidden=true;info.textContent='';const file=input.files?.[0];if(!file)return;
+   try{const candidate=await file.text(),preview=rules.backupImport(candidate);if(id!==selection)return;
+    options.profile.disabled=!preview.hasProfile;options.profile.checked=false;
+    options.layout.disabled=!Object.hasOwn(preview.settings,'smartWorkoutUiState_v1')&&!Object.hasOwn(preview.settings,'meuTreinoMenuDescriptionsExpanded');options.layout.checked=!options.layout.disabled;
+    options.future.disabled=!preview.hasFuture;options.future.checked=!options.future.disabled;
+    const parsed=JSON.parse(candidate),date=Date.parse(parsed.backupExportedAt);
+    info.textContent='Backup válido · '+(Number.isFinite(date)?'Exportado em '+new Date(date).toLocaleString('pt-BR')+' · ':'')+(preview.imported.completedWorkouts||[]).length+' treinos registrados. Alterações posteriores ao backup podem não ser recuperadas. Os dados antigos locais serão preservados.';
+    choices.hidden=false;raw=candidate;confirm.disabled=false;
+   }catch(_){if(id===selection)info.textContent='Backup inválido ou incompatível. Nenhum dado foi alterado.';}
+  };
+  confirm.onclick=async()=>{if(confirm.disabled||raw===null)return;confirm.disabled=true;input.disabled=true;retry.disabled=true;Object.values(options).forEach(x=>x.disabled=true);
+   try{const preview=rules.backupImport(raw),chosen=Object.fromEntries(Object.entries(options).map(([k,v])=>[k,v.checked]));const {imported,metadata}=rules.backupRestore(preview,rules.fresh(),chosen);
+    imported.auditDraftGeneration138=rules.newGeneration();if(!rules.validateWorkout(imported)||imported.futureDraft!=null&&!rules.validateDraft(imported,imported.futureDraft))throw Error('Backup inválido');
+    const serialized=JSON.stringify(imported);
+    await migration.restoreMissing({repository,storage:localStorage,values:{...metadata,smartWorkoutData:serialized,smartWorkoutRecoveryV2:serialized},expectedLegacyFingerprint:initial.legacyFingerprint,validateWorkout:rules.classifyWorkout,validateMetadata:rules.validateMetadata,confirmed:true});
+    panel.remove();msg.textContent='Backup restaurado. Reabra o aplicativo para verificar os dados.';retry.textContent='Reabrir aplicativo';
+   }catch(_){info.textContent='Não foi possível confirmar a restauração. Reabra o aplicativo para verificar os dados; não limpe o armazenamento.';raw=null;}
+   finally{retry.disabled=false;}
+  };
+  panel.append(label,input,info,choices,confirm);retry.parentNode.append(panel);
+ }
  // Keep the confirmation inside the startup gate: the normal application
  // dialogs are deliberately hidden while the storage session is blocked.
  async function offerCorruptionReset(repository,error){
@@ -102,6 +136,7 @@
       if(!boot(true))throw Error('BOOT_FAILED');
       const result=await MeuTreinoStorageSession.open({repository,legacyStorage:localStorage,rules:MeuTreinoAppRules.create()});
       const session=result.session;
+      MeuTreinoMigration.armGuard(localStorage); // Fail closed before any new user data can be saved.
       clockLastWrite110=Number(session.storage.readValue('meuTreinoLastWriteAt'))||0;
       if(session.storage.readValue('smartWorkoutData')==null)await session.mutate(session.confirmed().selectedDay,()=>{});
       // Resolve expired sessions against their original calendar day before
@@ -125,18 +160,19 @@
       retain=true;globalThis.MeuTreinoStartupPending=false;
       openTodayWorkoutOnStartup();
       gate.hidden=true;root.classList.remove('mt-session-pending');
+      void MeuTreinoMigration.requestPersistence(localStorage,navigator.storage);
       auditScheduleStartupResume(true);
       auditCheckForgottenWorkouts();
       if(result.events.some(e=>e==='recovered'||e==='recovered-indexeddb'||e==='draft-preserved-for-rescue'||e==='interrupted-import'))showCatalogNotice('Dados recuperados','A última base válida foi recuperada. Alterações mais recentes podem não ter sido preservadas. Exporte um backup para sua segurança.');
       return new Promise(()=>{});
      }
-     if(current!==null){
+     if(current!==null||MeuTreinoMigration.guardPresent(localStorage)){
       block('Existe uma base IndexedDB do Meu Treino neste navegador. A abertura no modo anterior foi bloqueada para proteger os dados.',false);
       return new Promise(()=>{});
      }
     }catch(error){
      console.warn('Inicialização bloqueada:',error?.code||error?.message);
-     if(cutover){globalThis.MeuTreinoStartupPending=true;retain=!!repository;block(error?.code==='NEWER_SCHEMA'?'Os dados pertencem a uma versão mais recente. Atualize o aplicativo. Nenhum dado foi alterado.':error?.name==='QuotaExceededError'?'Espaço insuficiente para inicializar com segurança. Os dados armazenados foram preservados. Recomendamos exportar os dados para recuperação, quando disponível, e liberar espaço no dispositivo sem apagar os dados do Meu Treino. Tente novamente.':'Não foi possível inicializar com segurança. Os dados armazenados foram preservados. Não limpe o navegador.',true);if(repository){rescueButton(repository);try{await offerCorruptionReset(repository,error);}catch(_){/* Unknown or recoverable storage: no destructive action. */}}}
+     if(cutover){globalThis.MeuTreinoStartupPending=true;retain=!!repository;block(error?.code==='MIGRATED_SNAPSHOT_MISSING'?'A base atual do Meu Treino não foi encontrada. Para evitar recuperar dados desatualizados, o acesso foi bloqueado. Exporte os dados para recuperação ou restaure um backup válido. Não limpe o navegador.':error?.code==='NEWER_SCHEMA'?'Os dados pertencem a uma versão mais recente. Atualize o aplicativo. Nenhum dado foi alterado.':error?.name==='QuotaExceededError'?'Espaço insuficiente para inicializar com segurança. Os dados armazenados foram preservados. Recomendamos exportar os dados para recuperação, quando disponível, e liberar espaço no dispositivo sem apagar os dados do Meu Treino. Tente novamente.':'Não foi possível inicializar com segurança. Os dados armazenados foram preservados. Não limpe o navegador.',true);if(repository){rescueButton(repository);try{if(error?.code==='MIGRATED_SNAPSHOT_MISSING')await offerMissingRestore(repository);else await offerCorruptionReset(repository,error);}catch(_){/* Unknown or recoverable storage: no destructive action. */}}}
      else block('Não foi possível verificar o armazenamento do Meu Treino. Recarregue a página para tentar novamente.',true);
      retry.onclick=()=>location.reload();
      return new Promise(()=>{});

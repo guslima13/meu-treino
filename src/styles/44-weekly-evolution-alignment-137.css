@@ -21,3 +21,20 @@
  #weeklyEvolutionPage .weekly131-overview .weekly-period-summary>div{padding:5px 5px;min-height:84px}
  #weeklyEvolutionPage .weekly131-overview .weekly-period-summary small{font-size:10px;line-height:13px}
 }
+
+/* Gráfico semanal: unidade nos eixos, destaque da média válida e lacunas reais. */
+#weeklyEvolutionPage .weekly131-chart .gridline{stroke-opacity:.44;stroke-width:.8;stroke-dasharray:3 5}
+#weeklyEvolutionPage .weekly131-chart .trend{stroke:#a6c34b;stroke-width:2.3}
+#weeklyEvolutionPage .weekly131-chart .current-trend{stroke:var(--accent);stroke-dasharray:5 4}
+#weeklyEvolutionPage .weekly131-chart .dot:not(.current-dot):not(.weekly131-latest-dot){fill:#a6c34b;stroke:#171919;stroke-width:1.4}
+#weeklyEvolutionPage .weekly131-chart .weekly131-latest-dot{fill:#171919;stroke:var(--accent);stroke-width:2.4}
+#weeklyEvolutionPage .weekly131-chart .weekly-latest-halo{fill:var(--accent);opacity:.09}
+#weeklyEvolutionPage .weekly131-chart .weekly-latest-chip{fill:#29331c;stroke:#52672b;stroke-width:.7}
+#weeklyEvolutionPage .weekly131-chart .weekly-point-label{fill:var(--text)}
+#weeklyEvolutionPage .weekly131-chart .weekly-latest-value{fill:var(--accent)}
+#weeklyEvolutionPage .weekly131-chart .weekly-axis-x,#weeklyEvolutionPage .weekly131-chart .weekly-axis-y{fill:var(--muted)}
+#weeklyEvolutionPage .weekly131-chart .weekly-axis-x.current-label{fill:var(--accent);font-weight:700}
+#weeklyEvolutionPage .weekly131-chart .weekly-axis-current{font-size:10px;font-weight:600}
+#weeklyEvolutionPage .weekly131-chart-note{border-top:1px solid var(--line);padding-top:9px}
+#weeklyEvolutionPage .weekly131-legend-current{background:#222a1b;border-radius:8px;padding-inline:8px}
+#weeklyEvolutionPage .weekly131-legend-current strong,#weeklyEvolutionPage .weekly-legend-latest .weekly132-average{color:var(--accent)}

@@ -28,7 +28,7 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+(new
   let repository=await MeuTreinoIndexedDB.open({name});
   let {session}=await MeuTreinoStorageSession.open({repository,legacyStorage:localStorage,rules});
   // Fixture: isolate policy from the existing app's first-use timestamp.
-  await session.storage.begin({meuTreinoBackupFirstUse:null,meuTreinoLastExport:null,meuTreinoBackupSnooze:null,meuTreinoStorageAlertAt:null},'fixture');
+  await session.storage.begin({meuTreinoBackupFirstUse:null,meuTreinoLastExport:null,meuTreinoBackupSnooze:null,meuTreinoStorageAlertAt:null,meuTreinoStorageAlertLevelV1:null},'fixture');
   await session.initializeBackupReminder();
   now=base+90*DAY-1;check(!session.reminderDue(),'Antes de 90 dias');
   now++;check(session.reminderDue()&&!session.reminderDue({busy:true}),'Prazo e bloqueio durante atividade');
@@ -48,11 +48,18 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+(new
   check(!(await session.storageAlert({estimate:{usage:95,quota:100},busy:true})).due,'Não interromper atividade');
   check(!(await session.storageAlert({estimate:{usage:50,quota:0}})).known,'Estimativa indisponível');
   await session.postponeStorageAlert({usage:75,quota:100});
+  check(session.storage.readValue('meuTreinoStorageAlertLevelV1')==='attention','Faixa gravada junto ao adiamento');
+  check((await session.storageAlert({estimate:{usage:90,quota:100}})).due,'Escalada imediata após adiar atenção');
+  check(!(await session.storageAlert({estimate:{usage:90,quota:100},busy:true})).due,'Escalada não interrompe atividade');
   now+=30*DAY-1;check(!(await session.storageAlert({estimate:{usage:75,quota:100}})).due,'Adiar atenção por 30 dias');
   now++;check((await session.storageAlert({estimate:{usage:90,quota:100}})).due,'Limite crítico');
   await session.postponeStorageAlert({usage:90,quota:100});
+  check(session.storage.readValue('meuTreinoStorageAlertLevelV1')==='critical','Faixa crítica gravada');
   now+=DAY-1;check(!(await session.storageAlert({estimate:{usage:90,quota:100}})).due,'Adiar crítico por um dia');
   now++;check((await session.storageAlert({estimate:{usage:90,quota:100}})).due,'Retorno do alerta crítico');
+  await session.storage.begin({meuTreinoStorageAlertAt:String(now+30*DAY),meuTreinoStorageAlertLevelV1:null},'fixture-legacy-snooze');
+  check(!(await session.storageAlert({estimate:{usage:75,quota:100}})).due,'Prazo antigo de atenção preservado');
+  check((await session.storageAlert({estimate:{usage:90,quota:100}})).due,'Prazo antigo sem faixa não suprime crítico');
   const revision=session.revision;session.close();repository=await MeuTreinoIndexedDB.open({name});({session}=await MeuTreinoStorageSession.open({repository,legacyStorage:localStorage,rules}));
   check(session.revision===revision&&Date.parse(session.storage.snapshot().values.meuTreinoLastExport)===exp,'Metadados persistidos');
   check(session.storage.snapshot().values[K]===raw,'Nenhuma exclusão ou alteração de treinos');

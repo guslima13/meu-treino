@@ -1,0 +1,36 @@
+name: Consolidação — armazenamento e refinamento visual
+on:
+  push:
+    branches: ['audit/consolidacao-145']
+permissions:
+  contents: read
+jobs:
+  diagnostics:
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/build.cjs --check
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: node tests/indexeddb-reminders.cjs ${{ matrix.browser }}
+      - run: node tests/indexeddb-history-cleanup.cjs ${{ matrix.browser }}
+      - run: node tests/storage-guard-144.cjs ${{ matrix.browser }}
+      - run: node tests/indexeddb-migration.cjs ${{ matrix.browser }}
+      - run: node tests/indexeddb-cutover.cjs ${{ matrix.browser }}
+      - run: node tests/storage-details.cjs ${{ matrix.browser }}
+      - run: node tests/weekly-chart-spacing.cjs ${{ matrix.browser }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: independent-storage-${{ matrix.browser }}
+          path: reports/

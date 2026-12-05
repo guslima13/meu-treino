@@ -30,7 +30,7 @@ const server=http.createServer((req,res)=>{const pathname=new URL(req.url,'http:
  if(await card.evaluate(el=>el.classList.contains('is-collapsed')))await p.locator('#exerciseList .exercise-collapse-all-btn').click();
  await card.locator('.actions button[onclick^="editExercise"]').click();await p.locator('#modal.open').waitFor({state:'visible'});
  const fixedName=await p.locator('#fName').evaluate(el=>{const c=getComputedStyle(el);return {disabled:el.disabled,locked:el.classList.contains('locked-exercise-name'),background:c.backgroundColor,border:c.borderRightWidth,opacity:c.opacity,cursor:c.cursor,value:el.value,icon:c.backgroundImage};});
- assert.equal(fixedName.disabled,true);assert.equal(fixedName.locked,true);assert.equal(fixedName.background,'rgb(43, 56, 48)');assert.equal(fixedName.border,'1px');assert.equal(fixedName.opacity,'1');assert.equal(fixedName.cursor,'not-allowed');assert.match(fixedName.icon,/data:image/);
+ assert.equal(fixedName.disabled,true);assert.equal(fixedName.locked,true);assert.equal(fixedName.background,'rgb(28, 33, 30)');assert.equal(fixedName.border,'1px');assert.equal(fixedName.opacity,'1');assert.equal(fixedName.cursor,'not-allowed');assert.match(fixedName.icon,/data:image/);
  await p.locator('#otherVariationsBtn').click();await p.locator('#otherVariationsTitle').waitFor({state:'visible'});
  const titleColor=await p.locator('#otherVariationsTitle').evaluate(el=>getComputedStyle(el).color);assert.equal(titleColor,'rgb(244, 245, 242)');
  await p.locator('#otherVariationsDialog').getByRole('button',{name:'Fechar'}).click();await p.evaluate(()=>closeModal());assert.deepEqual((await snapshot()).snap,before.snap);
@@ -53,13 +53,16 @@ const server=http.createServer((req,res)=>{const pathname=new URL(req.url,'http:
  assert.equal(await p.locator('#storageDetails').evaluate(el=>el.classList.contains('summary-page')),true);
  assert.equal(await p.locator('#storageDetails').getAttribute('aria-labelledby'),'storageDetailsTitle');
  assert.equal(await p.locator('#storageDetails details[open]').count(),0);
- const help=p.locator('#storageActionsHelp');await help.locator('summary').click();assert.equal(await help.getAttribute('open'),'');assert.match(await help.textContent(),/Só exclui após sua confirmação/);await help.locator('summary').click();assert.equal(await help.getAttribute('open'),null);
+ assert.equal(await p.locator('#storageActionsHelp,#storageCloseHelp,#storageDetails .summary-page-intro').count(),0);
+ const storageSubtitle=await p.locator('#storageDetails .summary-page-topline .eyebrow').evaluate(el=>({text:el.textContent.trim().toLocaleLowerCase('pt-BR'),menu:document.getElementById('menuDescriptionStorage').textContent.trim().toLocaleLowerCase('pt-BR'),color:getComputedStyle(el).color}));assert.equal(storageSubtitle.text,storageSubtitle.menu);assert.equal(storageSubtitle.color,'rgb(215, 255, 0)');
+ assert.equal(await p.locator('#storageDetails details').count(),3);
+ const bars=await p.locator('#storageDetails details summary').evaluateAll(els=>els.map(el=>{const c=getComputedStyle(el),r=el.getBoundingClientRect(),a=getComputedStyle(el,'::after');return {left:r.left,right:r.right,height:r.height,gap:c.gap,display:c.display,justify:c.justifyContent,marker:a.content,flex:a.flexShrink};}));assert.ok(bars.every(v=>v.left===bars[0].left&&v.right===bars[0].right&&v.height===bars[0].height&&v.height>=44&&v.gap==='12px'&&v.display==='flex'&&v.justify==='space-between'&&v.marker!=='none'&&v.flex==='0'),JSON.stringify(bars));
  assert.equal(await p.locator('#storageReview').evaluate(el=>el.classList.contains('primary')),true);
  await p.locator('#storageRefresh').click();await p.locator('#storageDetails .storage-total').waitFor({state:'visible'});assert.deepEqual((await snapshot()).snap,before.snap);
  const categories=p.locator('#storageDetails summary').filter({hasText:'Detalhamento dos dados'});
  await categories.click();assert.equal(await categories.locator('..').getAttribute('open'),'');
  await categories.click();assert.equal(await categories.locator('..').getAttribute('open'),null);
- for(const id of ['storageClose','storageRefresh','storageBackup','storageReview'])assert.ok(await p.locator('#'+id).getAttribute('aria-describedby'));
+ for(const id of ['storageClose','storageRefresh','storageBackup','storageReview']){assert.equal(await p.locator('#'+id).getAttribute('aria-describedby'),null);assert.ok(await p.locator('#'+id).textContent());}
  await p.locator('#storageClose').click();await p.locator('#storageDetails').waitFor({state:'hidden'});assert.deepEqual((await snapshot()).snap,before.snap);
  await open();
  await p.addScriptTag({path:require.resolve('axe-core/axe.min.js')});
@@ -69,9 +72,9 @@ const server=http.createServer((req,res)=>{const pathname=new URL(req.url,'http:
  // including when axe marks them conclusive. No change to production CSS.
  const {calibrate,runRenderedContrast}=require('./rendered-contrast.cjs');
  await calibrate(p);
- const rendered=await runRenderedContrast(p,[['#storageDetailsTitle'],['#storageDetails .summary-page-intro']]);
+ const rendered=await runRenderedContrast(p,[['#storageDetailsTitle'],['#storageDetails .summary-page-topline .eyebrow'],['#storageDetailsContent > .storage-block:first-child > .storage-note:first-of-type']]);
  console.log(JSON.stringify({engine,storageRenderedContrast:rendered}));
- assert.equal(rendered.length,2);
+ assert.equal(rendered.length,3);
  // A rendered-review result requires investigation, not automatic CSS changes.
  assert.ok(!rendered.some(r=>r.status==='rendered-review'),JSON.stringify(rendered));
  fs.mkdirSync(path.join(root,'reports'),{recursive:true});
@@ -79,7 +82,7 @@ const server=http.createServer((req,res)=>{const pathname=new URL(req.url,'http:
  const dates=await p.evaluate(()=>[['2027-01-02','2026-07-01','2026-06-21','2026-06-28'],['2024-03-02','2023-09-01','2023-08-20','2023-08-27'],['2024-08-02','2024-02-01','2024-01-21','2024-01-28']].map(([now,cutoff,older,transition])=>{const x=structuredClone(state);x.weeklyChecks={[older]:{},[transition]:{}};const plan=historyCleanupPlan(x,new Date(now+'T12:00:00'));return {cutoff:plan.cutoff,expected:cutoff,oldRemoved:!Object.hasOwn(plan.candidate.weeklyChecks,older),transitionKept:Object.hasOwn(plan.candidate.weeklyChecks,transition)};}));
  for(const d of dates){assert.equal(d.cutoff,d.expected);assert.equal(d.oldRemoved,true);assert.equal(d.transitionKept,true);}
  console.log(JSON.stringify({engine,calendarBoundaries:dates}));
- const report=await p.evaluate(()=>{const v=MeuTreinoWorkoutUI.storageDetails(),r=storageLogicalBreakdown(v,localStorage);return {total:r.total,sum:r.rows.reduce((n,a)=>n+a.bytes,0),expected:Object.values(v).filter(x=>typeof x==='string').reduce((n,x)=>n+new TextEncoder().encode(x).length,0)+MeuTreinoMigration.keys.reduce((n,k)=>n+(localStorage.getItem(k)===null?0:new TextEncoder().encode(localStorage.getItem(k)).length),0)};});assert.equal(report.total,report.sum);assert.equal(report.total,report.expected);
+ const report=await p.evaluate(()=>{const v=MeuTreinoWorkoutUI.storageDetails(),r=storageLogicalBreakdown(v,localStorage);return {total:r.total,sum:r.rows.reduce((n,a)=>n+a.bytes,0),expected:Object.values(v).filter(x=>typeof x==='string').reduce((n,x)=>n+new TextEncoder().encode(x).length,0)+[...MeuTreinoMigration.keys,MeuTreinoMigration.guardKey].reduce((n,k)=>n+(localStorage.getItem(k)===null?0:new TextEncoder().encode(localStorage.getItem(k)).length),0)};});assert.equal(report.total,report.sum);assert.equal(report.total,report.expected);
  fs.mkdirSync(path.join(root,'reports'),{recursive:true});
  for(const [width,height] of [[320,640],[390,844],[844,390],[1280,800]]){await p.setViewportSize({width,height});const geom=await p.evaluate(()=>{const el=document.querySelector('#storageDetails .summary-page-shell'),r=el.getBoundingClientRect();return {width:r.width,x:r.x,right:r.right,scroll:el.scrollWidth,client:el.clientWidth};});assert.ok(geom.x>=-1&&geom.right<=width+1&&geom.scroll<=geom.client+1,JSON.stringify(geom));await p.screenshot({path:path.join(root,'reports','storage-'+engine+'-'+width+'.png')});}
  await p.locator('#storageReview').click();await p.locator('#storageManualConfirm').getByRole('button',{name:'Cancelar'}).click();assert.deepEqual((await snapshot()).snap,before.snap);
