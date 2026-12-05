@@ -27,7 +27,7 @@ body.storage-page-open{overflow:hidden}
 #storageDetails .summary-page-topline{gap:10px}
 #storageDetails .summary-page-topline .eyebrow{color:var(--accent,#d7ff00)!important;min-width:0;overflow-wrap:break-word}
 #storageDetails .summary-page-topline .summary-back-btn{flex-shrink:0}
-#storageDetails h1{font-size:clamp(23px,6.4vw,27px)!important;line-height:1.15!important;font-weight:800!important;letter-spacing:0!important;margin:-1px 0 12px!important;text-align:left!important;overflow-wrap:break-word}
+#storageDetails h1{font-size:clamp(23px,6.4vw,27px)!important;line-height:1.15!important;font-weight:800!important;letter-spacing:0!important;margin:-1px 0 19px!important;text-align:left!important;overflow-wrap:break-word}
 #storageDetailsContent{display:grid;gap:8px;min-width:0}
 #storageDetails .storage-block,#storageDetails .storage-disclosure{margin:0;border:1px solid var(--line);border-radius:12px;background:var(--panel);text-align:left;min-width:0}
 #storageDetails .storage-block{padding:12px}
