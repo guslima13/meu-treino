@@ -37,7 +37,7 @@ function storageLogicalBreakdown(values,legacy){
   else if(/FutureDraft/i.test(k))add('Ajustes Futuros e rascunhos',size(v));
   else add('Perfil, configurações e metadados',size(v));
  }
- let legacyKnown=true;try{for(const k of MeuTreinoMigration.keys){const v=legacy.getItem(k);if(v!==null)add('Dados da versão anterior',size(v));}}catch(_){legacyKnown=false;}
+ let legacyKnown=true;try{const marker=legacy.getItem(MeuTreinoMigration.guardKey);if(marker!==null)add('Perfil, configurações e metadados',size(marker));for(const k of MeuTreinoMigration.keys){const v=legacy.getItem(k);if(v!==null)add('Dados da versão anterior',size(v));}}catch(_){legacyKnown=false;}
  return {rows:[...rows].map(([label,bytes])=>({label,bytes})).sort((a,b)=>b.bytes-a.bytes),total:[...rows.values()].reduce((a,b)=>a+b,0),legacyKnown};
 }
 
