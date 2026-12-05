@@ -23,6 +23,7 @@ jobs:
       - run: node scripts/build.cjs --check
       - run: npm ci --ignore-scripts
       - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: node tests/weekly-chart-spacing.cjs ${{ matrix.browser }}
       - run: node tests/storage-details.cjs ${{ matrix.browser }}
       - run: node tests/indexeddb-history-cleanup.cjs ${{ matrix.browser }}
       - uses: actions/upload-artifact@v4
