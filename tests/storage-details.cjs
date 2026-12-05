@@ -20,7 +20,29 @@ const server=http.createServer((req,res)=>{const pathname=new URL(req.url,'http:
  const before=await snapshot();
  const preview=await p.evaluate(()=>MeuTreinoWorkoutUI.previewHistoryCleanup(true));assert.equal(preview.removed.workouts,1);assert.equal(preview.protectedWorkouts,1);
  const open=async()=>{await p.locator('#headerMenuTrigger').click();await p.getByRole('button',{name:/ARMAZENAMENTO/}).click();await p.locator('#storageDetails .storage-total').waitFor({state:'visible'});};
+ await p.evaluate(()=>openInfoCatalog());
+ const muscle=p.locator('#newMuscle'),addMuscle=p.locator('[data-catalog-add="muscle"]');
+ for(const empty of ['', '   ']){
+  await muscle.fill(empty);await addMuscle.click();
+  await p.locator('#catalogNotice').waitFor({state:'visible'});
+  assert.match(await p.locator('#catalogNotice').textContent(),/Informe uma opção para Grupo muscular/);
+  assert.equal(await p.locator('#catalogEditDialog').isHidden(),true);
+  await p.locator('#catalogNotice').getByRole('button',{name:'OK',exact:true}).click();
+ }
+ await muscle.fill('Grupo de teste');await addMuscle.click();await p.locator('#catalogEditDialog').waitFor({state:'visible'});
+ assert.equal(await p.locator('#catalogEditInput').inputValue(),'Grupo de teste');
+ await p.locator('#cancelCatalogEditBtn').click();await muscle.fill('');await p.evaluate(()=>closeInfoCatalog());
+ assert.deepEqual((await snapshot()).snap,before.snap);
  await open();assert.equal(await p.locator('#storageReview').isEnabled(),true);
+ assert.equal(await p.locator('#storageDetails').evaluate(el=>el.classList.contains('summary-page')),true);
+ assert.equal(await p.locator('#storageDetails').getAttribute('aria-labelledby'),'storageDetailsTitle');
+ assert.equal(await p.locator('#storageDetails details[open]').count(),0);
+ const categories=p.locator('#storageDetails summary').filter({hasText:'Detalhamento dos dados'});
+ await categories.click();assert.equal(await categories.locator('..').getAttribute('open'),'');
+ await categories.click();assert.equal(await categories.locator('..').getAttribute('open'),null);
+ for(const id of ['storageClose','storageRefresh','storageBackup','storageReview'])assert.ok(await p.locator('#'+id).getAttribute('aria-describedby'));
+ await p.locator('#storageClose').click();await p.locator('#storageDetails').waitFor({state:'hidden'});assert.deepEqual((await snapshot()).snap,before.snap);
+ await open();
  await p.addScriptTag({path:require.resolve('axe-core/axe.min.js')});
  const a11y=await p.evaluate(async()=>{const r=await axe.run(document.getElementById('storageDetails'),{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}});return {violations:r.violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)})),incomplete:r.incomplete.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)}))};});
  console.log(JSON.stringify({engine,storageAccessibility:a11y}));assert.deepEqual(a11y.violations,[]);
@@ -28,7 +50,7 @@ const server=http.createServer((req,res)=>{const pathname=new URL(req.url,'http:
  // including when axe marks them conclusive. No change to production CSS.
  const {calibrate,runRenderedContrast}=require('./rendered-contrast.cjs');
  await calibrate(p);
- const rendered=await runRenderedContrast(p,[['#storageDetailsTitle'],['section[aria-labelledby="storageDetailsTitle"] > p']]);
+ const rendered=await runRenderedContrast(p,[['#storageDetailsTitle'],['#storageDetails .summary-page-intro']]);
  console.log(JSON.stringify({engine,storageRenderedContrast:rendered}));
  assert.equal(rendered.length,2);
  // A rendered-review result requires investigation, not automatic CSS changes.
@@ -40,7 +62,7 @@ const server=http.createServer((req,res)=>{const pathname=new URL(req.url,'http:
  console.log(JSON.stringify({engine,calendarBoundaries:dates}));
  const report=await p.evaluate(()=>{const v=MeuTreinoWorkoutUI.storageDetails(),r=storageLogicalBreakdown(v,localStorage);return {total:r.total,sum:r.rows.reduce((n,a)=>n+a.bytes,0),expected:Object.values(v).filter(x=>typeof x==='string').reduce((n,x)=>n+new TextEncoder().encode(x).length,0)+MeuTreinoMigration.keys.reduce((n,k)=>n+(localStorage.getItem(k)===null?0:new TextEncoder().encode(localStorage.getItem(k)).length),0)};});assert.equal(report.total,report.sum);assert.equal(report.total,report.expected);
  fs.mkdirSync(path.join(root,'reports'),{recursive:true});
- for(const [width,height] of [[320,640],[390,844],[844,390],[1280,800]]){await p.setViewportSize({width,height});const geom=await p.evaluate(()=>{const el=document.querySelector('#storageDetails .confirm-dialog'),r=el.getBoundingClientRect();return {width:r.width,x:r.x,right:r.right,scroll:el.scrollWidth,client:el.clientWidth};});assert.ok(geom.x>=-1&&geom.right<=width+1&&geom.scroll<=geom.client+1,JSON.stringify(geom));await p.screenshot({path:path.join(root,'reports','storage-'+engine+'-'+width+'.png')});}
+ for(const [width,height] of [[320,640],[390,844],[844,390],[1280,800]]){await p.setViewportSize({width,height});const geom=await p.evaluate(()=>{const el=document.querySelector('#storageDetails .summary-page-shell'),r=el.getBoundingClientRect();return {width:r.width,x:r.x,right:r.right,scroll:el.scrollWidth,client:el.clientWidth};});assert.ok(geom.x>=-1&&geom.right<=width+1&&geom.scroll<=geom.client+1,JSON.stringify(geom));await p.screenshot({path:path.join(root,'reports','storage-'+engine+'-'+width+'.png')});}
  await p.locator('#storageReview').click();await p.locator('#storageManualConfirm').getByRole('button',{name:'Cancelar'}).click();assert.deepEqual((await snapshot()).snap,before.snap);
  // Quota failure in the actual manual cleanup, not a mocked domain method.
  await p.evaluate(()=>{window.storageOriginalPut=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(...args){if(this.name==='snapshots')throw new DOMException('Quota simulada','QuotaExceededError');return window.storageOriginalPut.apply(this,args);};});
