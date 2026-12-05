@@ -82,13 +82,43 @@ const settled=p=>p.waitForFunction(()=>!MeuTreinoWorkoutUI.busy,null,{timeout});
     const audit=async(name,selector)=>{
      stage=name;await p.locator(selector).waitFor({state:'visible',timeout});await settled(p);
      const row=await p.evaluate(async selector=>{const el=document.querySelector(selector);const a=await axe.run(el,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}});const bounds=el.getBoundingClientRect();return {overflow:Math.max(0,document.documentElement.scrollWidth-innerWidth),bounds:{x:bounds.x,width:bounds.width},violations:a.violations.map(v=>({id:v.id,impact:v.impact,nodes:v.nodes.map(n=>({target:n.target,summary:n.failureSummary}))})),incomplete:a.incomplete.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)}))};},selector);
-     report.push({viewport,name,...row});
+     // Resolve simple, opaque computed backgrounds without guessing about
+     // overlapping layers, gradients, opacity, SVG or offscreen controls.
+     // Complex cases are explicitly left for rendered/manual review.
+     const contrast=await p.evaluate(targets=>{
+      const parse=s=>{const m=/^rgba?\(\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)(?:\s*,\s*([\d.]+))?\s*\)$/.exec(s);return m?[+m[1],+m[2],+m[3],m[4]===undefined?1:+m[4]]:null;};
+      const linear=v=>{v/=255;return v<=0.04045?v/12.92:((v+0.055)/1.055)**2.4;};
+      const luminance=c=>.2126*linear(c[0])+.7152*linear(c[1])+.0722*linear(c[2]);
+      const ratio=(a,b)=>{const x=luminance(a),y=luminance(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);};
+      return targets.map(target=>{
+       let el;try{if(target.length===1&&typeof target[0]==='string')el=document.querySelector(target[0]);}catch(_){}
+       if(!el)return {target,status:'manual',reason:'selector'};
+       const cs=getComputedStyle(el),text=[...el.childNodes].filter(n=>n.nodeType===Node.TEXT_NODE).map(n=>n.textContent.trim()).join(' ').trim();
+       const fg=parse(cs.color),threshold=parseFloat(cs.fontSize)>=24||parseFloat(cs.fontSize)>=18.6667&&Number(cs.fontWeight)>=700?3:4.5;
+       const backgrounds=[];let opaque=null,complex=false;
+       for(let n=el;n;n=n.parentElement){const c=getComputedStyle(n),bg=parse(c.backgroundColor);backgrounds.push({tag:n.tagName,background:c.backgroundColor,image:c.backgroundImage,opacity:c.opacity});if(c.opacity!=='1'||c.filter!=='none'||c.mixBlendMode!=='normal'||c.backdropFilter&&c.backdropFilter!=='none')complex=true;if(opaque===null){if(c.backgroundImage!=='none'||!bg||bg[3]>0&&bg[3]<1)complex=true;else if(bg[3]===1)opaque=bg;}}
+       const diagnostic={target,text:text.slice(0,100),foreground:cs.color,fontSize:cs.fontSize,fontWeight:cs.fontWeight,threshold,backgrounds:backgrounds.filter(x=>x.image!=='none'||x.opacity!=='1'||x.background!=='rgba(0, 0, 0, 0)').slice(0,6)};
+       if(!text||el.namespaceURI!=='http://www.w3.org/1999/xhtml'||el.getAttribute('aria-hidden')==='true')return {...diagnostic,status:'manual',reason:'symbol or nested text; assess non-text meaning and contrast separately'};
+       if(complex||!fg||fg[3]!==1||!opaque||cs.textShadow!=='none'||(cs.webkitTextFillColor&&cs.webkitTextFillColor!==cs.color))return {...diagnostic,status:'manual',reason:'complex background/foreground; no guessed ratio'};
+       const value=ratio(fg,opaque);return {...diagnostic,status:value>=threshold?'simple-pass':'simple-review',ratio:Math.round(value*100)/100};
+      });
+     },row.incomplete.filter(v=>v.id==='color-contrast').flatMap(v=>v.nodes));
+     report.push({viewport,name,...row,contrast});
+     if(viewport.width===390&&contrast.length){
+      const counts={};for(const r of contrast)counts[r.status]=(counts[r.status]||0)+1;
+      console.log(JSON.stringify({engine,name,contrastCounts:counts,contrastReview:contrast.filter(r=>r.status==='simple-review'),contrastExamples:contrast.filter(r=>r.status==='manual').slice(0,2)}));
+     }
      await p.screenshot({path:path.join(out,viewport.width+'-'+name+'.png'),animations:'disabled'});
-     const serious=row.violations.filter(v=>['critical','serious'].includes(v.impact));if(row.overflow>1||serious.length){failed++;console.error('FAIL '+name+' '+viewport.width+' '+JSON.stringify({overflow:row.overflow,serious}));}else console.log(JSON.stringify({engine,viewport,name,overflow:row.overflow,serious:0,incomplete:row.incomplete.length,incompleteDetails:row.incomplete,otherViolations:row.violations.filter(v=>!['critical','serious'].includes(v.impact))}));
+     const serious=row.violations.filter(v=>['critical','serious'].includes(v.impact));
+     assert.ok(!row.incomplete.some(v=>v.id==='aria-prohibited-attr'&&v.nodes.some(n=>['.summary','.toolbar','.weekly132-key'].includes(n[0]))),'Named groups must have a compatible role');if(row.overflow>1||serious.length){failed++;console.error('FAIL '+name+' '+viewport.width+' '+JSON.stringify({overflow:row.overflow,serious}));}else console.log(JSON.stringify({engine,viewport,name,overflow:row.overflow,serious:0,incomplete:row.incomplete.length,incompleteDetails:row.incomplete,otherViolations:row.violations.filter(v=>!['critical','serious'].includes(v.impact))}));
     };
     await audit('treino','main');
+    assert.equal(await p.getByRole('group',{name:'Resumo das conclusões',exact:true}).count(),1);
+    assert.equal(await p.getByRole('group',{name:'Gerenciar treino',exact:true}).count(),1);
     await p.evaluate(()=>openBackupMenu());await audit('fichas','#backupMenuConfirm');await p.evaluate(()=>closeBackupMenu());
-    await p.evaluate(()=>openInfoCatalog());await audit('cadastro','#infoCatalogModal');await p.evaluate(()=>closeInfoCatalog());
+    await p.evaluate(()=>openInfoCatalog());await audit('cadastro','#infoCatalogModal');
+    for(const label of ['exercício','grupo muscular','equipamento','execução','pegada']){const btn=p.locator('#infoCatalogModal').getByRole('button',{name:'Adicionar '+label,exact:true});assert.equal(await btn.count(),1);assert.equal(await btn.textContent(),'+');}
+    await p.evaluate(()=>closeInfoCatalog());
     await p.evaluate(()=>openSummaryPage());await audit('resumo','#summaryPage');await p.evaluate(()=>closeSummaryPage());await settled(p);
     await p.evaluate(()=>openWeeklyEvolution());await audit('evolucao-inicial','#weeklyEvolutionPage');
     const weekly=await p.evaluate(()=>{const entry=weeklyGroups()[0];selectWeeklyExercise(entry.key);setWeeklyView('numbers');const weeks=weeklyPeriods(),records=weeks.map(d=>weeklyRecords(entry.group,d)),metrics=weeklyPeriodMetrics(records);return {keys:weeks.map(weeklyDateKey),averages:records.map(r=>r.average),metrics,history:state.completedWorkouts.length};});
@@ -96,7 +126,7 @@ const settled=p=>p.waitForFunction(()=>!MeuTreinoWorkoutUI.busy,null,{timeout});
     assert.equal(await p.locator('#weeklyEvolutionContent .weekly-week-card').count(),4);assert.equal(await p.locator('#weeklyEvolutionContent .weekly-current').count(),1);
     await audit('evolucao-numeros','#weeklyEvolutionPage');
     await p.locator('#weeklyChartTab').click();assert.equal(await p.locator('#weeklyEvolutionContent .weekly131-legend-row').count(),4);assert.equal(await p.locator('#weeklyEvolutionContent svg circle.dot').count(),4);
-    await audit('evolucao-grafico','#weeklyEvolutionPage');await p.evaluate(()=>closeWeeklyEvolution());await settled(p);
+    await audit('evolucao-grafico','#weeklyEvolutionPage');assert.equal(await p.getByRole('group',{name:'Legenda dos símbolos',exact:true}).count(),1);await p.evaluate(()=>closeWeeklyEvolution());await settled(p);
     await p.evaluate(()=>openFuturePage());await audit('ajustes','#futurePage');await p.evaluate(()=>futureOpenEditor({ficha:state.trainingLibrary.current.id,exerciseId:null,day:days[0]}));await audit('editor','#futureEditor');await p.evaluate(()=>futureCloseEditor());await settled(p);await p.evaluate(()=>closeFuturePage());
     stage='dialog-keyboard';await p.locator('#startWorkoutBtn').focus();
     await p.evaluate(()=>ruleConfirm('Descartar alterações','Confirme apenas a operação de teste.',()=>{window.uiAuditConfirmed=true;}));

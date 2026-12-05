@@ -324,7 +324,7 @@ function weeklyChartStatuses132(w){
   return item?'<span class="weekly132-status" title="'+esc(item[2])+'">'+item[1]+'</span>':'';
 }
 function weeklyChartKey132(){
-  return '<div class="weekly132-key" aria-label="Legenda dos símbolos">'+weekly133StatusItems().map(row=>'<span>'+row[1]+esc(row[2])+'</span>').join('')+'</div>';
+  return '<div class="weekly132-key" role="group" aria-label="Legenda dos símbolos">'+weekly133StatusItems().map(row=>'<span>'+row[1]+esc(row[2])+'</span>').join('')+'</div>';
 }
 function weekly133Info(){
   const target=document.getElementById('weekly133InfoKey');

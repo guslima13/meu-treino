@@ -3,6 +3,7 @@
 Data: 04/12/2026. Base auditada: `8ab3b4bea0e87e20c1c43379a888b83e44b0230d`. Fonte normativa: [MANUAL_OFICIAL.md](../MANUAL_OFICIAL.md), pontos 01–42 e complementares 43–44. Não altera decisões, não autoriza publicação. Os nomes de testes abaixo referem-se a arquivos em `tests/` (extensão .cjs); fontes em src quando indicadas.
 
 ## Evidência de execução
+- [Segurança complementar 47470989506](https://github.com/guslima13/meu-treino/actions/runs/47470989506) e [regressão 47470989573](https://github.com/guslima13/meu-treino/actions/runs/47470989573) aprovadas; 24 cenários adicionais em três motores. 120 auditorias axe sem violações reportadas; 132 registros inconclusivos (96 contraste, 24 ARIA, 12 rótulo). Correções semânticas e diagnóstico de contraste em andamento.
 - [Auditoria integrada 47470152060](https://github.com/guslima13/meu-treino/actions/runs/47470152060) e [regressão 47470152062](https://github.com/guslima13/meu-treino/actions/runs/47470152062) aprovadas em 3903ed715.
 - [IndexedDB 47440309483](https://github.com/guslima13/meu-treino/actions/runs/47440309483), commit 5186afb: 17 arquivos de teste aprovados em cada um dos três motores, incluindo entrada padrão, migração, recuperação e offline. Parte das suítes cria fixture em runtime legado e conecta a sessão manualmente; não confundir com cobertura completa do fluxo padrão.
 - [Regressão 47441219274](https://github.com/guslima13/meu-treino/actions/runs/47441219274), commit ed46d0d: cinco suítes aprovadas (integridade, visual, navegadores, acessibilidade, cobertura). Alteração posterior ao teste IndexedDB apenas no arquivo de regressão audit-138.cjs. Não constitui nova execução IndexedDB neste commit.
@@ -16,7 +17,7 @@ Data: 04/12/2026. Base auditada: `8ab3b4bea0e87e20c1c43379a888b83e44b0230d`. Fon
 | 02 | Armazenamento | E | indexeddb-capacity; indexeddb-poc | 24 cenários integrados, histórico de cargas sintético, operações e cópias verificadas. Quota física e pico não medidos. |
 | 03 | Minha Evolução | E | indexeddb-integrated-ui; audit-138 | Quatro semanas exatas, médias 20→50 kg e evolução 150%; quinta semana mantida fora da janela; números e gráfico em 12 combinações motor/resolução. |
 | 04 | Sincronização | E | indexeddb-cutover; indexeddb-backup | Persistência local e transferência via backup; funcionamento offline. |
-| 05 | Recuperação | P | indexeddb-workout-storage; migration; cutover; workout-ui | Abortos e reabertura testados; ampliar quota real, interrupção abrupta e dispositivo físico. |
+| 05 | Recuperação | P | indexeddb-workout-storage; migration; cutover; workout-ui | Abortos, fechamento após aborto injetado e reabertura testados; quota física e interrupção elétrica/processo real pendentes. |
 | 06 | Código | P | regression; indexeddb | Alterações graduais e cinco suítes verdes; auditoria das rotas finais em curso. |
 | 07 | Documentação | P | MANUAL_OFICIAL.md; esta matriz | 44 decisões localizadas; consolidar regras preexistentes, resultados e pendências no manual final. |
 | 08 | GitHub | P | README.md; MANUAL_OFICIAL.md | README ainda informa 1.1.38; verificar issues, inclusive #11, antes de encerrar. |
@@ -36,7 +37,7 @@ Data: 04/12/2026. Base auditada: `8ab3b4bea0e87e20c1c43379a888b83e44b0230d`. Fon
 | 22 | Treino interrompido | E | indexeddb-cutover | Substituído pelo 30; retomada preservada, sem nova confirmação incompatível. |
 | 23 | Falha no salvamento | E | indexeddb-workout-ui; workout-storage | Aborto de gravação e nova tentativa sem confirmação prematura. |
 | 24 | Duplicidade | E | indexeddb-workout-ui; cutover; audit-138 | Cliques críticos, retorno/reinício e histórico sem duplicação após reabrir. |
-| 25 | Espaço insuficiente | P | indexeddb-capacity; workout-ui | QuotaExceededError injetado durante marcação e finalização: mensagem específica, cópias preservadas, retry. Outras rotas e quota física pendentes. |
+| 25 | Espaço insuficiente | P | indexeddb-capacity; workout-ui | QuotaExceededError injetado durante marcação, finalização, perfil, rascunho, ajuste, preferência, navegação, restauração e inicialização; mensagem, preservação, retry. Quota física e demais rotas específicas pendentes. |
 | 26 | Retenção | P | indexeddb-capacity; history-cleanup | Seis meses completos + atual, semana de transição, cancelamento e limpeza de bases de 10 anos comprovados. Manter regra provisória até homologação. |
 | 27 | Confirmação de limpeza | E | indexeddb-history-cleanup; workout-ui | Prévia de período, contagem e bytes estimados; confirmação/revisão obsoleta rejeitadas. |
 | 28 | Exclusão total | E | indexeddb-migration; workout-ui | Redefinição normal com confirmação reforçada e cancelamento; base irrecuperável é lacuna específica do 38. |
@@ -64,3 +65,8 @@ Data: 04/12/2026. Base auditada: `8ab3b4bea0e87e20c1c43379a888b83e44b0230d`. Fon
 4. Regularizar README, issues e Manual Oficial; preparar candidata e solicitar aprovação expressa antes de publicar. Main permanece 1.1.41.
 
 Esta matriz é um diagnóstico de rastreabilidade; não substitui o manual, os testes ou homologação física.
+
+## Auditoria complementar de acessibilidade
+- Três grupos nomeados com aria-label em div genérica (.summary, .toolbar, .weekly132-key): papel group explícito para permitir nome acessível. Não usar toolbar sem implementar o modelo específico de navegação por setas.
+- Cinco botões visíveis como + no cadastro compartilhavam nome Adicionar. Nomes acessíveis contextualizados por categoria; símbolo, título visual, CSS e ação preservados. O símbolo + não é rótulo textual; não afirmar falha WCAG 2.5.3 apenas pelo aviso inconclusivo do axe.
+- Contraste: registrar medidas de combinações simples de cor/fundo opaco e separar gradientes, transparências, símbolos e fundos complexos para análise renderizada. Diagnóstico conservador não substitui inspeção manual, não autoriza alteração da paleta. Testes aguardam execução.
