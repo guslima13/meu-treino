@@ -123,7 +123,7 @@ function localHistoryDate(d){return [d.getFullYear(),String(d.getMonth()+1).padS
    if(review.disabled)note(clean,'Conclua o treino, edição ou operação pendente antes de revisar a limpeza.');
   }catch(_){if(seq===serial&&!panel.hidden)body.textContent='Não foi possível consultar os dados confirmados. Tente novamente após concluir operações pendentes.';}
  }
- globalThis.openStorageDetails=()=>{if(!panel.hidden)return;panel.hidden=false;document.body.classList.add('storage-page-open');panel.scrollTop=0;document.getElementById('storageClose').focus({preventScroll:true});refresh();};
+ globalThis.openStorageDetails=()=>{if(!panel.hidden)return;panel.hidden=false;document.body.classList.add('storage-page-open');panel.scrollTop=0;document.getElementById('storageActionsHelp').open=false;document.getElementById('storageClose').focus({preventScroll:true});refresh();};
  document.getElementById('storageClose').onclick=close;
  document.getElementById('storageRefresh').onclick=refresh;
  document.getElementById('storageBackup').onclick=()=>{close();exportData();};
