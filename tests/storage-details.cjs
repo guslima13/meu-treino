@@ -54,6 +54,7 @@ const server=http.createServer((req,res)=>{const pathname=new URL(req.url,'http:
  assert.equal(await p.locator('#storageDetails').getAttribute('aria-labelledby'),'storageDetailsTitle');
  assert.equal(await p.locator('#storageDetails details[open]').count(),0);
  assert.equal(await p.locator('#storageActionsHelp,#storageCloseHelp,#storageDetails .summary-page-intro').count(),0);
+ const storageSubtitle=await p.locator('#storageDetails .summary-page-topline .eyebrow').evaluate(el=>({text:el.textContent.trim().toLocaleLowerCase('pt-BR'),menu:document.getElementById('menuDescriptionStorage').textContent.trim().toLocaleLowerCase('pt-BR'),color:getComputedStyle(el).color}));assert.equal(storageSubtitle.text,storageSubtitle.menu);assert.equal(storageSubtitle.color,'rgb(215, 255, 0)');
  assert.equal(await p.locator('#storageDetails details').count(),3);
  const bars=await p.locator('#storageDetails details summary').evaluateAll(els=>els.map(el=>{const c=getComputedStyle(el),r=el.getBoundingClientRect(),a=getComputedStyle(el,'::after');return {left:r.left,right:r.right,height:r.height,gap:c.gap,display:c.display,justify:c.justifyContent,marker:a.content,flex:a.flexShrink};}));assert.ok(bars.every(v=>v.left===bars[0].left&&v.right===bars[0].right&&v.height===bars[0].height&&v.height>=44&&v.gap==='12px'&&v.display==='flex'&&v.justify==='space-between'&&v.marker!=='none'&&v.flex==='0'),JSON.stringify(bars));
  assert.equal(await p.locator('#storageReview').evaluate(el=>el.classList.contains('primary')),true);
