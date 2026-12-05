@@ -8,12 +8,13 @@ let checked=0;const minimum=8;
 for(const [width,height] of [[320,640],[360,640],[390,844],[450,844],[844,390],[1280,800]]){
  await p.setViewportSize({width,height});
  for(const scenario of cases){
-  const report=await p.evaluate(({v,time})=>{const host=document.getElementById('weeklyEvolutionContent');host.innerHTML='<div class="weekly-chart-wrap weekly131-chart">'+weeklyChartSvg(v.map((average,i)=>({average,current:i===3})),!!time)+'</div>';const svg=host.querySelector('svg'),vb=svg.viewBox.baseVal;
+  const report=await p.evaluate(({v,time})=>{const host=document.getElementById('weeklyEvolutionContent');host.innerHTML='<div class="weekly-chart-wrap weekly131-chart"><div class="weekly131-section-heading"><h3>Média por semana</h3></div>'+weeklyChartSvg(v.map((average,i)=>({average,current:i===3})),!!time)+'</div>';const svg=host.querySelector('svg'),vb=svg.viewBox.baseVal;
    const box=e=>{const r=e.getBBox();return {l:r.x,r:r.x+r.width,t:r.y,b:r.y+r.height,text:e.textContent};};
    const ys=[...svg.querySelectorAll('.weekly-axis-y')].map(box),xs=[...svg.querySelectorAll('.weekly-axis-x')].map(box),labels=[...svg.querySelectorAll('.weekly-point-label')].map(box),points=[...svg.querySelectorAll('circle.dot')];
-   return {width:vb.width,height:vb.height,ys,xs,labels,points:points.length,titles:points.map(p=>p.querySelector('title').textContent),expected:v.filter(x=>x!==null).map(x=>weeklyFmtAvg(x,!!time)),segments:svg.querySelectorAll('line.trend').length,areas:svg.querySelectorAll('.weekly-chart-area').length,chips:[...svg.querySelectorAll('.weekly-latest-chip')].map(box),latest:[...svg.querySelectorAll('.weekly-latest-value')].map(box),current:svg.querySelector('.weekly-axis-current')?.textContent,scroll:document.documentElement.scrollWidth,viewport:innerWidth};
+   const grid=[...svg.querySelectorAll('line.gridline')].map(e=>Number(e.getAttribute('y1'))),weekBaseline=Number(svg.querySelector('.weekly-axis-x').getAttribute('y')),heading=host.querySelector('.weekly131-section-heading'),headingGap=svg.getBoundingClientRect().top-heading.getBoundingClientRect().bottom;
+   return {width:vb.width,height:vb.height,topSpace:grid[0],plotHeight:grid.at(-1)-grid[0],bottomSpace:weekBaseline-grid.at(-1),headingGap,ys,xs,labels,points:points.length,titles:points.map(p=>p.querySelector('title').textContent),expected:v.filter(x=>x!==null).map(x=>weeklyFmtAvg(x,!!time)),segments:svg.querySelectorAll('line.trend').length,areas:svg.querySelectorAll('.weekly-chart-area').length,chips:[...svg.querySelectorAll('.weekly-latest-chip')].map(box),latest:[...svg.querySelectorAll('.weekly-latest-value')].map(box),current:svg.querySelector('.weekly-axis-current')?.textContent,scroll:document.documentElement.scrollWidth,viewport:innerWidth};
   },scenario);
-  const msg=JSON.stringify({width,scenario,report});assert.equal(report.points,report.expected.length,msg);assert.equal(report.ys.length,5,msg);assert.equal(report.xs.length,4,msg);
+  const msg=JSON.stringify({width,scenario,report});assert.equal(report.topSpace,40,msg);assert.equal(report.bottomSpace,45,msg);assert.equal(report.plotHeight,width<=600?212:282,msg);assert.ok(Math.abs(report.headingGap-10)<=1,msg);assert.equal(report.points,report.expected.length,msg);assert.equal(report.ys.length,5,msg);assert.equal(report.xs.length,4,msg);
   assert.ok(report.titles.every((t,i)=>t.endsWith(': '+report.expected[i])),msg);
   assert.equal(report.segments,scenario.v.slice(1).filter((x,i)=>x!==null&&scenario.v[i]!==null).length,msg);
   assert.equal(report.labels.length,report.expected.length,msg);
@@ -27,5 +28,5 @@ for(const [width,height] of [[320,640],[360,640],[390,844],[450,844],[844,390],[
   assert.ok(report.scroll<=report.viewport+1,msg);checked++;
  }
 }
-console.log(JSON.stringify({engine,chartSpacing:checked,viewports:6,axisClearanceSvgUnits:minimum,allDataLabels:true,gapsPreserved:true}));await p.close();
+console.log(JSON.stringify({engine,chartSpacing:checked,viewports:6,axisClearanceSvgUnits:minimum,topSpace:40,bottomSpace:45,plotHeightPreserved:true,headingGap:10,allDataLabels:true,gapsPreserved:true}));await p.close();
 }finally{await b?.close();server.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

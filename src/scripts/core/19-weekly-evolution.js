@@ -352,7 +352,7 @@ function weeklyChartSvg(chartWeeks,aerobic=false){
     const available=chartWeeks.map((w,i)=>({...w,i})).filter(w=>w.average!==null);
     if(!available.length)return '';
     const compact=window.matchMedia('(max-width: 600px)').matches;
-    const height=compact?352:422,top=52,bottom=88,axisFont=compact?11:12,font=compact?11:14;
+    const height=compact?328:398,top=40,bottom=76,axisFont=compact?11:12,font=compact?11:14;
     const vals=available.map(w=>w.average), min=Math.min(...vals),max=Math.max(...vals),pad=Math.max((max-min)*.15,1),low=Math.max(0,min-pad),high=max+pad;
     const measure=document.createElement('canvas').getContext('2d'),family=getComputedStyle(document.body).fontFamily;
     const textWidth=(value,size,weight=400)=>{if(!measure)return value.length*size;measure.font=weight+' '+size+'px '+family;return measure.measureText(value).width;};
