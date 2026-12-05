@@ -4,6 +4,7 @@ const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),
 const root=path.resolve(__dirname,'..'),engine=process.argv[2]||'chromium',timeout=60000;
 const out=path.join(root,'reports','integrated-ui-'+engine);fs.mkdirSync(out,{recursive:true});
 const report=[];let failed=0;
+const {runRenderedContrast,calibrate}=require('./rendered-contrast.cjs');
 const server=http.createServer((req,res)=>{const name=new URL(req.url,'http://localhost').pathname,file=path.resolve(root,'.'+(name==='/'?'/index.html':name));if(!file.startsWith(root+path.sep))return res.writeHead(403).end();try{const body=fs.readFileSync(file);res.writeHead(200,{'Content-Type':({'.html':'text/html; charset=utf-8','.js':'text/javascript','.json':'application/json','.svg':'image/svg+xml','.png':'image/png'})[path.extname(file)]||'application/octet-stream'});res.end(body);}catch{return res.writeHead(404).end();}});
 const ready=async p=>{await p.locator('#mtSessionGate').waitFor({state:'hidden',timeout});assert.equal(await p.evaluate(()=>MeuTreinoWorkoutUI.active),true);await p.waitForFunction(()=>!MeuTreinoWorkoutUI.busy,null,{timeout});};
 const settled=p=>p.waitForFunction(()=>!MeuTreinoWorkoutUI.busy,null,{timeout});
@@ -79,6 +80,7 @@ const settled=p=>p.waitForFunction(()=>!MeuTreinoWorkoutUI.busy,null,{timeout});
     assert.equal(await p.locator('#importBackupConfirm').isHidden(),true);await p.evaluate(()=>closeCatalogNotice());await p.reload();await ready(p);
     await p.evaluate(()=>{day=days[0];auditRenderNavigation();});await settled(p);
     await p.addScriptTag({path:require.resolve('axe-core/axe.min.js')});
+    if(viewport.width===390){const calibration=await calibrate(p);console.log(JSON.stringify({engine,renderedCalibration:calibration}));}
     const audit=async(name,selector)=>{
      stage=name;await p.locator(selector).waitFor({state:'visible',timeout});await settled(p);
      const row=await p.evaluate(async selector=>{const el=document.querySelector(selector);const a=await axe.run(el,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}});const bounds=el.getBoundingClientRect();return {overflow:Math.max(0,document.documentElement.scrollWidth-innerWidth),bounds:{x:bounds.x,width:bounds.width},violations:a.violations.map(v=>({id:v.id,impact:v.impact,nodes:v.nodes.map(n=>({target:n.target,summary:n.failureSummary}))})),incomplete:a.incomplete.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)}))};},selector);
@@ -109,6 +111,14 @@ const settled=p=>p.waitForFunction(()=>!MeuTreinoWorkoutUI.busy,null,{timeout});
       console.log(JSON.stringify({engine,name,contrastCounts:counts,contrastReview:contrast.filter(r=>r.status==='simple-review'),contrastExamples:contrast.filter(r=>r.status==='manual').slice(0,2)}));
      }
      await p.screenshot({path:path.join(out,viewport.width+'-'+name+'.png'),animations:'disabled'});
+     if(viewport.width===390){
+      const rendered=await runRenderedContrast(p,row.incomplete.filter(v=>v.id==='color-contrast').flatMap(v=>v.nodes));
+      const counts={},manualReasons={};for(const r of rendered){counts[r.status]=(counts[r.status]||0)+1;if(r.status==='manual')manualReasons[r.reason]=(manualReasons[r.reason]||0)+1;}
+      const passed=rendered.filter(r=>r.status==='rendered-pass');
+      report[report.length-1].renderedContrast=rendered;
+      console.log(JSON.stringify({engine,name,renderedCounts:counts,manualReasons,minPassingRatio:passed.length?Math.min(...passed.map(r=>r.minRatio)):null,renderedReview:rendered.filter(r=>r.status==='rendered-review').map(({target,text,threshold,minRatio,medianRatio,maxRatio,maxCoverage})=>({target,text,threshold,minRatio,medianRatio,maxRatio,maxCoverage}))}));
+      await settled(p);
+     }
      const serious=row.violations.filter(v=>['critical','serious'].includes(v.impact));
      assert.ok(!row.incomplete.some(v=>v.id==='aria-prohibited-attr'&&v.nodes.some(n=>['.summary','.toolbar','.weekly132-key'].includes(n[0]))),'Named groups must have a compatible role');if(row.overflow>1||serious.length){failed++;console.error('FAIL '+name+' '+viewport.width+' '+JSON.stringify({overflow:row.overflow,serious}));}else console.log(JSON.stringify({engine,viewport,name,overflow:row.overflow,serious:0,incomplete:row.incomplete.length,incompleteDetails:row.incomplete,otherViolations:row.violations.filter(v=>!['critical','serious'].includes(v.impact))}));
     };

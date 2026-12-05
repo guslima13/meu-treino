@@ -6,6 +6,7 @@ on:
       - 'tests/indexeddb-poc.cjs'
       - 'tests/indexeddb-capacity.cjs'
       - 'tests/indexeddb-integrated-ui.cjs'
+      - 'tests/rendered-contrast.cjs'
       - 'tests/indexeddb-storage-layer.cjs'
       - 'src/storage/indexeddb.js'
       - 'src/storage/migration.js'
