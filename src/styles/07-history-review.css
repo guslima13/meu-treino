@@ -35,8 +35,8 @@ body.storage-page-open{overflow:hidden}
 #storageDetails .storage-block .storage-disclosure{margin:10px 0 0;background:transparent}
 #storageDetails .storage-disclosure summary{cursor:pointer;font-size:13px;font-weight:750;color:var(--text);padding:4px 0}
 #storageDetails .storage-disclosure[open] summary{margin-bottom:8px}
-#storageDetails .storage-action{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #394b3e}
-#storageDetails .storage-action:last-child{border-bottom:0;padding-bottom:0}
-#storageDetails .storage-action .btn{width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere}
-#storageDetails .storage-action .storage-note{margin:0}
-@media(max-width:350px){#storageDetails .storage-action{grid-template-columns:minmax(0,1fr);gap:5px}}
+#storageDetails .storage-buttons{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0 0}
+#storageDetails .storage-buttons .btn{min-width:0!important;max-width:100%!important;white-space:normal!important;overflow-wrap:anywhere}
+#storageDetails #storageReview{grid-column:1/-1}
+#storageDetails #storageActionsHelp .storage-note{margin:8px 0}
+#storageDetails #storageActionsHelp .storage-note strong{color:var(--text)}
