@@ -4,7 +4,7 @@ const fs=require('node:fs'),http=require('node:http'),path=require('node:path'),
 const {execFileSync}=require('node:child_process'),{performance}=require('node:perf_hooks');
 const playwright=require('playwright'),engine=process.argv[2]||'webkit',root=path.resolve(__dirname,'..');
 // Baseline is the approved first optimization; compare the checked-out candidate.
-const commits={before:'244325b8643c1d615c848c16c3bdfb89bf9d17d1',after:execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim()};
+const commits={before:'beffa3731fd11842d5574bab662bc4591e4cae2d',after:execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim()};
 const html=Object.fromEntries(Object.entries(commits).map(([key,sha])=>[key,execFileSync('git',['show',sha+':index.html'],{cwd:root,maxBuffer:20*1024*1024})]));
 assert.notDeepEqual(html.before,html.after);
 const timeout=120000,report=path.join(root,'reports','performance-storage-'+engine+'.json');
@@ -113,7 +113,20 @@ async function trial(browser,variant,years,pair,fixture){
    const measure=(fn,n)=>{let value;const t=performance.now();for(let i=0;i<n;i++)value=fn();return {ms:(performance.now()-t)/n,value};};
    const meta=measure(()=>MeuTreinoWorkoutUI.readSetting('meuTreinoMenuDescriptionsExpanded'),20);
    const summary=measure(()=>summaryLoadsMarkup(),5);
-   const evolution=measure(()=>weeklyGroups().map(g=>weeklyPeriods().map(d=>weeklyRecords(g.group,d))),3);
+   const evolution=measure(()=>{const periods=weeklyPeriods(),buckets=typeof weeklyQueryWorkouts==='function'?weeklyQueryWorkouts(periods):null;return weeklyGroups().map(g=>periods.map(d=>weeklyRecords(g.group,d,buckets?.get(weeklyDateKey(d)))));},3);
+   // Check exact parity with original full-history traversal in this same
+   // fixture, including records without week and boundary dates.
+   if(typeof weeklyQueryWorkouts==='function'){
+    const periods=weeklyPeriods(),original=state.completedWorkouts;
+    try{
+     const sample=original[0],d=periods[0],end=new Date(d);end.setDate(end.getDate()+7);
+     if(sample){state.completedWorkouts=[...original,...[d,new Date(+end-1),end].map((date,i)=>({...sample,id:'query-legacy-'+i,week:undefined,finishedAt:date.toISOString()}))];}
+     const groups=weeklyGroups(),buckets=weeklyQueryWorkouts(periods);
+     const direct=groups.map(g=>periods.map(d=>weeklyRecords(g.group,d)));
+     const scoped=groups.map(g=>periods.map(d=>weeklyRecords(g.group,d,buckets.get(weeklyDateKey(d)))));
+     if(JSON.stringify(direct)!==JSON.stringify(scoped))throw Error('Scoped weekly query differs from full scan');
+    }finally{state.completedWorkouts=original;}
+   }
    const hash=async v=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(v)))),b=>b.toString(16).padStart(2,'0')).join('');
    return {metadataMs:meta.ms,summaryMs:summary.ms,evolutionMs:evolution.ms,summaryHash:await hash(summary.value),evolutionHash:await hash(evolution.value)};
   });

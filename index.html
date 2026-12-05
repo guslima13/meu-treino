@@ -10244,8 +10244,8 @@ function weeklyPeriodSummary139(metrics,aerobic){
  const icon=kind=>`<svg class="weekly139-metric-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${kind==='trend'?'<path d="m3 18 6-6 4 4 8-10M15 6h6v6"/>':'<rect x="3" y="14" width="4" height="7" rx="1"/><rect x="10" y="9" width="4" height="12" rx="1"/><rect x="17" y="3" width="4" height="18" rx="1"/>'}</svg>`;
  return `<div class="weekly131-overview"><div class="weekly-period-summary"><div>${icon('bars')}<small>Primeira média válida</small><strong>${metricValue(metrics.first)}</strong></div><div>${icon('bars')}<small>Última média válida</small><strong>${metricValue(metrics.last)}</strong></div><div>${icon('trend')}<small>Evolução no período</small><strong class="${tone}"${metrics.fromZero===null&&metrics.evolution===null?' aria-label="Sem dados suficientes"':''}>${esc(metrics.fromZero!==null?weeklyZeroLabel(metrics.fromZero,aerobic):metrics.evolution===null?'—':weeklyPercentLabel(metrics.evolution))}</strong></div></div></div>`;
 }
-function weeklyRankingMetrics138(group,periods,sort){
- const weeks=periods.map(d=>weeklyRecords(group,d));
+function weeklyRankingMetrics138(group,periods,sort,buckets=null){
+ const weeks=periods.map(d=>weeklyRecords(group,d,buckets?.get(weeklyDateKey(d))));
  return weeklyPeriodMetrics(sort==='gain'||sort==='loss'?weeks.map(w=>weeklyRecordsForUnit123(w,isAerobicExercise(group))):weeks);
 }
 function weeklyRankBucket(m,sort){
@@ -10428,9 +10428,21 @@ function weeklyMean120(records,aerobic){
  const values=[];for(const r of records){if(r.aerobic!==aerobic)continue;for(let j=0;j<r.loads.length;j++){if(r.done[j]!==true)continue;const v=(aerobic?parseTimeMinutes:weeklyNumber)(r.loads[j]);if(v!==null&&Number.isFinite(v))values.push(v);}}
  return values.length?values.reduce((a,b)=>a+b,0)/values.length:null;
 }
-function weeklyRecords(group,weekDate){
+// Ephemeral query scope: no persistent index, no stale state after edits,
+// migration or week rollover. Preserve original order and legacy date fallback.
+function weeklyQueryWorkouts(periods){
+ const ranges=periods.map(d=>{const end=new Date(d);end.setDate(end.getDate()+7);return {key:weeklyDateKey(d),start:d,end};});
+ const buckets=new Map(ranges.map(r=>[r.key,[]]));
+ for(const w of state.completedWorkouts||[]){
+  if(w.week){buckets.get(w.week)?.push(w);continue;}
+  const t=new Date(w.finishedAt||w.startedAt||'');
+  for(const r of ranges)if(t>=r.start&&t<r.end)buckets.get(r.key).push(w);
+ }
+ return buckets;
+}
+function weeklyRecords(group,weekDate,candidates=null){
  const key=weeklyDateKey(weekDate),end=new Date(weekDate);end.setDate(end.getDate()+7);const records=[];
- (state.completedWorkouts||[]).forEach(workout=>{const t=new Date(workout.finishedAt||workout.startedAt||'');if(workout.week?workout.week!==key:!(t>=weekDate&&t<end))return;(workout.exercises||[]).filter(ex=>group.ids.includes(weeklyEvolutionIdentity(ex))).forEach(ex=>records.push({date:t,loads:ex.loads||[],done:ex.completedSets||[],day:workout.day,trainingId:workout.trainingId,planningCycle:planningCycle122(workout),trainingName:workout.trainingName,aerobic:historicalUnit123(ex,state)==='time'}));});
+ (candidates??state.completedWorkouts??[]).forEach(workout=>{const t=new Date(workout.finishedAt||workout.startedAt||'');if(workout.week?workout.week!==key:!(t>=weekDate&&t<end))return;(workout.exercises||[]).filter(ex=>group.ids.includes(weeklyEvolutionIdentity(ex))).forEach(ex=>records.push({date:t,loads:ex.loads||[],done:ex.completedSets||[],day:workout.day,trainingId:workout.trainingId,planningCycle:planningCycle122(workout),trainingName:workout.trainingName,aerobic:historicalUnit123(ex,state)==='time'}));});
  records.sort((a,b)=>a.date-b.date);const aerobic=isAerobicExercise(group),sessions=consultationSessions120(),ficha=weeklyCurrentFichaId();
  const planned=(state.weeklyPlans?.[key]||[]).filter(e=>group.ids.includes(weeklyEvolutionIdentity(e)));const known=Object.hasOwn(state.weeklyPlans||{},key);const current=key===weekKey();
  const cycle=planningCycle122(futureCurrent(state)?.meta);
@@ -10551,7 +10563,9 @@ function renderWeeklyEvolution(mode='all'){
   select.disabled=false;
   if(!groups.some(entry=>entry.key===weeklySelectedExercise))resetWeeklyFichaSelection();
   const periods=weeklyPeriods();
-  const metrics=new Map(weeklyEvolutionSort==='default'||mode==='content'?[]:groups.map(entry=>[entry.key,weeklyRankingMetrics138(entry.group,periods,weeklyEvolutionSort)]));
+  const rankedQuery=weeklyEvolutionSort!=='default'&&mode!=='content';
+  const buckets=rankedQuery?weeklyQueryWorkouts(periods):null;
+  const metrics=new Map(rankedQuery?groups.map(entry=>[entry.key,weeklyRankingMetrics138(entry.group,periods,weeklyEvolutionSort,buckets)]):[]);
   const sorted=weeklyEvolutionSort==='default'||!metrics.size?groups:sortWeeklyEntries(groups,metrics);
   if(mode!=='content'){
     const optionMarkup=entry=>{
@@ -10577,7 +10591,7 @@ function renderWeeklyEvolution(mode='all'){
     return;
   }
   function renderWeeklyGroup(group,unit=null,sourceWeeks=null){
-  const rawWeeks=sourceWeeks||weeklyPeriods().map(d=>({...weeklyRecords(group,d),date:d,label:d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})+' a '+new Date(d.getTime()+6*86400000).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})}));
+  const rawWeeks=sourceWeeks||periods.map(d=>({...weeklyRecords(group,d,buckets?.get(weeklyDateKey(d))),date:d,label:d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})+' a '+new Date(d.getTime()+6*86400000).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})}));
   const units=weeklyUnitKinds123(group,rawWeeks);
   if(unit===null&&units.length>1)return units.map(a=>'<section class="weekly-exercise-group"><h3>'+ (a?'Tempo':'Carga (kg)')+'</h3>'+renderWeeklyGroup(group,a,rawWeeks)+'</section>').join('');
   const aerobic=unit===null?isAerobicExercise(group):unit;
