@@ -1,23 +1,36 @@
 # Meu Treino
 
-Aplicativo PWA de treino com armazenamento local, fichas, planejamento, histórico, evolução, ajustes e backup. Versão estável: 1.1.38.
+Aplicativo PWA de treino com fichas, planejamento, execução, histórico, evolução, ajustes e backup, com dados locais ao navegador/dispositivo.
 
-Endereço oficial: https://guslima13.github.io/meu-treino/
+**Versão oficial publicada: 1.1.41.** Endereço: https://guslima13.github.io/meu-treino/
 
-## Desenvolvimento
-- Alterações estruturais na ramificação audit/1.1.39-estrutura; não publicar sem aprovação.
-- Fontes: src/index.template.html, src/styles/ (45 blocos), src/scripts/ (22 blocos), src/sources.json (mapa de composição). Os blocos preservam a posição original. O núcleo tem 21 arquivos por responsabilidade, recompostos em um único script clássico para preservar escopo, hoisting e ordem. Dependências de teste: npm ci --ignore-scripts.
-- Gerar index.html: node scripts/build.cjs
-- Conferir geração e sintaxe: node scripts/build.cjs --check
-- O HTML gerado continua versionado para preservar funcionamento offline e compatibilidade com instalações anteriores. Não editar diretamente o HTML gerado; alterar as fontes.
-- O fluxo de regressão verifica integridade, visual, acessibilidade e Firefox/WebKit.
-- Publicação via GitHub Actions na main, após validação, com arquivos públicos selecionados em dist.
+**Consolidação em auditoria:** `audit/consolidacao-1.1.41`. A candidata utiliza IndexedDB por padrão; a versão oficial permanece intacta. A migração não está publicada. A aprovação dos testes automatizados não equivale a autorização de publicação ou homologação física.
+
+## Manual e evidências
+- [Manual Oficial — 44 decisões aprovadas e regras anteriores auditadas](MANUAL_OFICIAL.md).
+- [Matriz de rastreabilidade das 44 decisões](docs/AUDITORIA_FINAL_44_DECISOES.md).
+- [Capacidade e desempenho integrados](docs/CAPACIDADE_INTEGRADA.md).
+- [Diagnóstico IndexedDB e prova de conceito histórica](docs/INDEXEDDB_DIAGNOSTICO.md).
+- Registros históricos: [auditoria 1.1.38](AUDITORIA_1.1.38.md) e [auditoria estrutural 1.1.39](AUDITORIA_ESTRUTURAL_1.1.39.md). Seus estados e versões são datados, não o estado atual.
 
 ## Dados e instalação
-Os dados são locais ao navegador/dispositivo. Não há login nem sincronização automática. Faça backup antes de atualizar e antes de limpar armazenamento. Instale pelo menu do navegador no Android/Chrome ou Compartilhar > Adicionar à Tela de Início no iPhone/Safari.
+Não há login, servidor de dados ou sincronização automática. Os dados permanecem no navegador/dispositivo. A transferência utiliza backup JSON. Recomenda-se exportar antes de atualizar ou de qualquer intervenção no armazenamento. Não apagar os dados do navegador para resolver falhas. A solicitação de exportação não comprova que o arquivo foi efetivamente salvo pelo usuário.
+Instalação pelo menu do navegador compatível no Android/Chrome ou Compartilhar > Adicionar à Tela de Início no iPhone/Safari. A compatibilidade real da candidata em aparelhos físicos está pendente.
 
-Consulte AUDITORIA_1.1.38.md e AUDITORIA_ESTRUTURAL_1.1.39.md.
+## Desenvolvimento
+- Fontes: src/index.template.html, src/styles/, src/scripts/, src/storage/ e src/sources.json (mapa de composição). O núcleo mantém 21 fontes por responsabilidade recompostas em script clássico para preservar escopo, hoisting e ordem.
+- Dependências de teste fixadas por lockfile: `npm ci --ignore-scripts`.
+- Gerar HTML: `node scripts/build.cjs`; conferir geração e sintaxe: `node scripts/build.cjs --check`.
+- HTML gerado versionado para funcionamento offline; alterar as fontes, nunca editar somente o HTML gerado.
+- Inventário: `node scripts/structure.cjs`; cobertura representativa: `node tests/coverage-139.cjs`. Cobertura de execução não significa cobertura integral de testes ou ramos.
+- Regressão: integridade, visual, cobertura, navegadores e acessibilidade. Suíte IndexedDB: três motores, migração, recuperação, operações, backup, quota simulada, capacidade e UI integrada. Comparativos A/B documentados separadamente.
 
-## Diagnóstico estrutural
-- node scripts/structure.cjs gera inventário de fontes e referências textuais em reports/structure.json.
-- node tests/coverage-139.cjs mede cobertura de execução de cenários representativos em Chromium. Não representa cobertura de todos os testes nem de ramos.
+## Estado verificado em 05/12/2026
+- Main oficial: `788094383aa3eabc700fd42a5bf956b435bc7d84`; [regressão oficial](https://github.com/guslima13/meu-treino/actions/runs/47361675834).
+- Base automatizada da candidata: `9b6d60d2dc02c6beb2510b5db346d04f2ae0e345`; [regressão](https://github.com/guslima13/meu-treino/actions/runs/47537838401) e [IndexedDB](https://github.com/guslima13/meu-treino/actions/runs/47537838391) aprovados.
+- 24 cenários de capacidade integrada; 864 medições A/B em duas rodadas; 120 auditorias de tela; 361/429 alvos de contraste renderizado aprovados, 68 revisão manual, nenhuma insuficiência detectada nos alvos mensuráveis.
+- Issue [#11](https://github.com/guslima13/meu-treino/issues/11) encerrada como concluída após verificar a correção e regressão na main e na auditoria. Única issue aberta na consulta anterior ao encerramento.
+- Pendências: homologação física, quota efetiva/pico de armazenamento, interrupção real, análise manual de símbolos/capturas/leitores de tela, inventário integral das regras anteriores e aprovação final. Ver matriz.
+
+## Publicação protegida
+Ruleset 28712192 ativo em 05/12/2026: branch padrão, bloqueio de exclusão e force push, PR obrigatório, conversas resolvidas, checks integridade/visual/cobertura/navegadores/acessibilidade obrigatórios e estritos; sem bypass. A configuração não exige número mínimo de revisores (0); por isso a autorização expressa do responsável é uma regra adicional do projeto, não uma garantia técnica do ruleset. Publicação via GitHub Actions na main, após regressão e preparação dos arquivos públicos selecionados em dist. Não integrar nem publicar sem aprovação expressa. Alterações administrativas não justificam publicação.

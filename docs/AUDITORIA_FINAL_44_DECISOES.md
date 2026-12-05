@@ -1,15 +1,17 @@
 # Marco 6 — Matriz de rastreabilidade das 44 decisões
 
-Data: 04/12/2026. Base auditada: `8ab3b4bea0e87e20c1c43379a888b83e44b0230d`. Fonte normativa: [MANUAL_OFICIAL.md](../MANUAL_OFICIAL.md), pontos 01–42 e complementares 43–44. Não altera decisões, não autoriza publicação. Os nomes de testes abaixo referem-se a arquivos em `tests/` (extensão .cjs); fontes em src quando indicadas.
+Data: 05/12/2026. Base automatizada auditada: `9b6d60d2dc02c6beb2510b5db346d04f2ae0e345`. Fonte normativa: [MANUAL_OFICIAL.md](../MANUAL_OFICIAL.md), pontos 01–42 e complementares 43–44. Não altera decisões, não autoriza publicação. Os nomes de testes abaixo referem-se a arquivos em `tests/` (extensão .cjs); fontes em src quando indicadas.
 
 ## Evidência de execução
+- [Contraste renderizado e IndexedDB 47537838391](https://github.com/guslima13/meu-treino/actions/runs/47537838391) e [regressão 47537838401](https://github.com/guslima13/meu-treino/actions/runs/47537838401) aprovadas. 429 alvos (143 por motor), 361 aprovados, 68 revisão manual, nenhum contraste insuficiente detectado nos mensuráveis; calibração aprovada. 120 auditorias sem violações axe reportadas.
+- [Issue #11](https://github.com/guslima13/meu-treino/issues/11) encerrada como concluída, teste específico aprovado na [main 47361675834](https://github.com/guslima13/meu-treino/actions/runs/47361675834) e candidata. O teste comprova apresentação e não mutação, não round-trip dedicado de reps. Ruleset 28712192 ativo, PR, cinco checks estritos, sem bypass, zero revisores mínimos. Main intacta.
 - [Segurança complementar 47470989506](https://github.com/guslima13/meu-treino/actions/runs/47470989506) e [regressão 47470989573](https://github.com/guslima13/meu-treino/actions/runs/47470989573) aprovadas; 24 cenários adicionais em três motores. 120 auditorias axe sem violações reportadas; 132 registros inconclusivos (96 contraste, 24 ARIA, 12 rótulo). Correções semânticas e diagnóstico de contraste em andamento.
 - [Auditoria integrada 47470152060](https://github.com/guslima13/meu-treino/actions/runs/47470152060) e [regressão 47470152062](https://github.com/guslima13/meu-treino/actions/runs/47470152062) aprovadas em 3903ed715.
 - [IndexedDB 47440309483](https://github.com/guslima13/meu-treino/actions/runs/47440309483), commit 5186afb: 17 arquivos de teste aprovados em cada um dos três motores, incluindo entrada padrão, migração, recuperação e offline. Parte das suítes cria fixture em runtime legado e conecta a sessão manualmente; não confundir com cobertura completa do fluxo padrão.
 - [Regressão 47441219274](https://github.com/guslima13/meu-treino/actions/runs/47441219274), commit ed46d0d: cinco suítes aprovadas (integridade, visual, navegadores, acessibilidade, cobertura). Alteração posterior ao teste IndexedDB apenas no arquivo de regressão audit-138.cjs. Não constitui nova execução IndexedDB neste commit.
 - [Segurança 47460542029](https://github.com/guslima13/meu-treino/actions/runs/47460542029), [rascunho/atualização 47457525200](https://github.com/guslima13/meu-treino/actions/runs/47457525200), [corrupção 47445612485](https://github.com/guslima13/meu-treino/actions/runs/47445612485), [capacidade 47463641861](https://github.com/guslima13/meu-treino/actions/runs/47463641861), [quota 47464691120](https://github.com/guslima13/meu-treino/actions/runs/47464691120).
 - [Regressão atual 47468996734](https://github.com/guslima13/meu-treino/actions/runs/47468996734), [IndexedDB atual 47468996953](https://github.com/guslima13/meu-treino/actions/runs/47468996953), [A/B 47468996716](https://github.com/guslima13/meu-treino/actions/runs/47468996716). Relatório de [capacidade e desempenho](CAPACIDADE_INTEGRADA.md).
-- E = evidência favorável nos cenários específicos examinados; P = parcial, pendência ou necessidade de confirmação adicional; N = sem evidência. E não é homologação universal nem autorização de publicação. 34 E, 9 P, 1 N.
+- E = evidência favorável nos cenários específicos examinados; P = parcial, pendência ou necessidade de confirmação adicional; N = sem evidência. E não é homologação universal nem autorização de publicação. 35 E, 8 P, 1 N.
 
 | Nº | Decisão | Estado | Evidência | Avaliação e lacunas |
 |---|---|---|---|---|
@@ -18,9 +20,9 @@ Data: 04/12/2026. Base auditada: `8ab3b4bea0e87e20c1c43379a888b83e44b0230d`. Fon
 | 03 | Minha Evolução | E | indexeddb-integrated-ui; audit-138 | Quatro semanas exatas, médias 20→50 kg e evolução 150%; quinta semana mantida fora da janela; números e gráfico em 12 combinações motor/resolução. |
 | 04 | Sincronização | E | indexeddb-cutover; indexeddb-backup | Persistência local e transferência via backup; funcionamento offline. |
 | 05 | Recuperação | P | indexeddb-workout-storage; migration; cutover; workout-ui | Abortos, fechamento após aborto injetado e reabertura testados; quota física e interrupção elétrica/processo real pendentes. |
-| 06 | Código | P | regression; indexeddb | Alterações graduais e cinco suítes verdes; auditoria das rotas finais em curso. |
-| 07 | Documentação | P | MANUAL_OFICIAL.md; esta matriz | 44 decisões localizadas; consolidar regras preexistentes, resultados e pendências no manual final. |
-| 08 | GitHub | P | README.md; MANUAL_OFICIAL.md | README ainda informa 1.1.38; verificar issues, inclusive #11, antes de encerrar. |
+| 06 | Código | P | regression; indexeddb | Alterações graduais, cinco suítes verdes e auditoria automatizada de UI/acessibilidade concluída; revisão manual, física e final da candidata pendentes. |
+| 07 | Documentação | P | MANUAL_OFICIAL.md; esta matriz | 44 decisões preservadas; 20 regras anteriores auditadas transcritas, evidências vinculadas. Inventário integral de regras anteriores e revisão final ainda pendentes. |
+| 08 | GitHub | E | README.md; MANUAL_OFICIAL.md; issue #11; ruleset 28712192 | README regularizado na branch de auditoria; única issue aberta encerrada com evidência da main e candidata; proteção ativa. Não publicar apenas por documentação. |
 | 09 | Publicação | E | histórico da branch; main 7880943 | Sem publicação automática desta candidata; alterações agrupadas. |
 | 10 | Históricos | E | indexeddb-history-cleanup; workout-ui | Capacidade e confirmação exigidas, sem limpeza periódica automática. |
 | 11 | Limites de armazenamento | P | indexeddb-reminders; indexeddb-capacity | 75/90% e estimativa desconhecida testadas. Manter parâmetros atuais; revisão final depende da homologação física. |
@@ -40,7 +42,7 @@ Data: 04/12/2026. Base auditada: `8ab3b4bea0e87e20c1c43379a888b83e44b0230d`. Fon
 | 25 | Espaço insuficiente | P | indexeddb-capacity; workout-ui | QuotaExceededError injetado durante marcação, finalização, perfil, rascunho, ajuste, preferência, navegação, restauração e inicialização; mensagem, preservação, retry. Quota física e demais rotas específicas pendentes. |
 | 26 | Retenção | P | indexeddb-capacity; history-cleanup | Seis meses completos + atual, semana de transição, cancelamento e limpeza de bases de 10 anos comprovados. Manter regra provisória até homologação. |
 | 27 | Confirmação de limpeza | E | indexeddb-history-cleanup; workout-ui | Prévia de período, contagem e bytes estimados; confirmação/revisão obsoleta rejeitadas. |
-| 28 | Exclusão total | E | indexeddb-migration; workout-ui | Redefinição normal com confirmação reforçada e cancelamento; base irrecuperável é lacuna específica do 38. |
+| 28 | Exclusão total | E | indexeddb-migration; workout-ui | Redefinição normal com confirmação reforçada e cancelamento; corrupção diagnosticada tratada no ponto 38. |
 | 29 | Auditoria | E | MANUAL_OFICIAL; histórico e esta matriz | Auditoria iniciada, sem novas regras inventadas. |
 | 30 | Encerramento automático | E | indexeddb-cutover; audit-138 | Corte 23h59 com e sem séries; cancelamento vazio sem histórico, aviso 23h30. |
 | 31 | Seleção na importação | E | indexeddb-backup; workout-ui | Perfil, layout e ajustes escolhidos/restaurados ou mantidos conforme opções. |
@@ -56,7 +58,7 @@ Data: 04/12/2026. Base auditada: `8ab3b4bea0e87e20c1c43379a888b83e44b0230d`. Fon
 | 41 | Testes | E | regression; indexeddb; histórico | Falhas investigadas e corrigidas antes de avançar; publicação ainda bloqueada por pendências de auditoria. |
 | 42 | Implementação | E | histórico da branch | Marcos 1–5 executados em etapas e validados; sem alteração na main. |
 | 43 | Tecnologia de armazenamento | P | indexeddb-capacity; indexeddb-ab; cutover | Viabilidade integrada e migração não destrutiva demonstradas, homologação física pendente. |
-| 44 | Implementação do IndexedDB | P | indexeddb-cutover; indexeddb-capacity; indexeddb-ab | Ativação padrão, migração, desempenho e recuperação automatizados aprovados; auditoria funcional ampliada e físicos pendentes. |
+| 44 | Implementação do IndexedDB | P | indexeddb-cutover; indexeddb-capacity; indexeddb-ab | Ativação padrão, migração, desempenho, recuperação e auditoria funcional ampliada automatizados aprovados; revisão manual, físicos e aprovação de publicação pendentes. |
 
 ## Ordem de fechamento das lacunas restantes
 1. Segurança complementar: quota nas demais rotas e interrupção abrupta; manter pendências físicas explícitas.
@@ -72,4 +74,14 @@ Esta matriz é um diagnóstico de rastreabilidade; não substitui o manual, os t
 - Contraste: registrar medidas de combinações simples de cor/fundo opaco e separar gradientes, transparências, símbolos e fundos complexos para análise renderizada. Diagnóstico conservador não substitui inspeção manual, não autoriza alteração da paleta. Correções semânticas aprovadas em 47471855527; 24 ocorrências ARIA eliminadas, 12 avisos de símbolo + ainda inconclusivos apesar de nomes acessíveis específicos aprovados. 96 ocorrências de regra de contraste ainda inconclusivas; no diagnóstico de 390px, 143 alvos por motor encaminhados para análise renderizada.
 
 - [Auditoria semântica 47471855527](https://github.com/guslima13/meu-treino/actions/runs/47471855527) e [regressão 47471855545](https://github.com/guslima13/meu-treino/actions/runs/47471855545) aprovadas. Não houve violações axe reportadas nas 120 telas. Amostras nominais: verde #d7ff00 sobre #242a1a 12,80:1; branco #f4f5f2 sobre #242a1a 13,50:1; branco #f4f6f4 sobre #242a1a 13,61:1; check #45d68b sobre #283319 7,13:1 e #1b201d 8,85:1. Amostras não provam conformidade global.
-- Último diagnóstico: testes/rendered-contrast.cjs e indexeddb-integrated-ui.cjs, 390px nos três motores. Capturas reais do texto original, fundo com preenchimento transparente, controle preto/branco para localizar pixels de glifo; calibração com caso alto e baixo. Razão medida nos pixels centrais como amostra conservadora; baixo valor exige revisão por antialiasing/opacity; casos SVG, símbolos, texto aninhado, máscaras insuficientes e controles desabilitados classificados separadamente. Sem CSS de produção alterado. Aguardando execução; inspeção humana das capturas e leitores de tela permanece pendente.
+- Último diagnóstico: testes/rendered-contrast.cjs e indexeddb-integrated-ui.cjs, 390px nos três motores. Capturas reais do texto original, fundo com preenchimento transparente, controle preto/branco para localizar pixels de glifo; calibração com caso alto e baixo. Razão medida nos pixels centrais como amostra conservadora; baixo valor exige revisão por antialiasing/opacity; casos SVG, símbolos, texto aninhado, máscaras insuficientes e controles desabilitados classificados separadamente. Sem CSS de produção alterado. Executado e aprovado em 47537838391; inspeção humana das capturas e leitores de tela permanece pendente.
+
+### Resultado final da análise automatizada de contraste (390px)
+| Motor | Alvos | Aprovados | Revisão manual | Insuficiência detectada |
+|---|---:|---:|---:|---:|
+| Chromium | 143 | 121 | 22 | 0 |
+| Firefox | 143 | 120 | 23 | 0 |
+| WebKit | 143 | 120 | 23 | 0 |
+| Total | 429 | 361 | 68 | 0 |
+
+Mínimos por tela nos alvos mensuráveis (entre motores): treino 7,86; fichas 6,70; cadastro 6,60; resumo 5,89; evolução inicial 6,47; números 6,47; gráfico 6,27; ajustes 6,41. 66 registros de SVG/símbolos/textos aninhados, dois sem pixels centrais suficientes. Não são 68 defeitos distintos; manter revisão manual, inclusive leitores de tela e capturas. Encerrar auditoria automatizada sem alterar identidade visual; não declarar conformidade integral. Documentação regularizada na branch de auditoria, issue fechada; publicação não autorizada.

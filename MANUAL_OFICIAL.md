@@ -1,5 +1,6 @@
 # Meu Treino — Manual oficial de decisões de consolidação
-Base: versão 1.1.41 | 04/12/2026 | 42 pontos aprovados
+Base oficial: versão 1.1.41 | decisões de 04/12/2026 | 44 pontos aprovados (42 iniciais + 43/44 complementares)
+Atualização documental: 05/12/2026. Candidata em audit/consolidacao-1.1.41; não publicada.
 Este documento registra decisões, não certifica sua implementação. A fonte da aprovação é o bate-bola desta etapa. O código e os testes determinam o estado técnico; regras anteriores não discutidas permanecem preservadas. Não publicar nem integrar à main sem aprovação expressa.
 
 ## Regras aprovadas
@@ -48,7 +49,7 @@ Este documento registra decisões, não certifica sua implementação. A fonte d
 | 41 | Testes | Investigar todas as falhas; bloquear publicação enquanto existirem regressões comprovadas. Advertências sem problema demonstrado não obrigam alterações. |
 | 42 | Implementação | Por etapas: segurança, integridade e estabilidade em primeiro lugar; validar cada etapa. |
 
-## Inventário técnico inicial (leitura estática da versão 1.1.41)
+## Inventário técnico inicial (registro histórico da leitura estática da versão 1.1.41; não representa pendências atuais)
 - src/scripts/14-audit-navigation.js: lembrete 90/90; botão de exportar grava adiamento inclusive quando exportData retorna sem exportar. Alterar para 90/7 e tratar falhas detectáveis.
 - src/scripts/05-history-review.js: gatilho anual e por ocupação, retenção atual, confirmação e cópia interna; adequar gatilho e confirmação, mantendo histórico de cargas.
 - core/14-backup-export.js e core/15-backup-import.js: exportação convencional exclui rascunhos; importação valida schema, apresenta seleção e recomendação de backup, usa diário de recuperação. Regressão e compatibilidade devem ser testadas.
@@ -61,7 +62,7 @@ Este documento registra decisões, não certifica sua implementação. A fonte d
 - Exclusão total e exportação bruta: verificar todas as rotas antes de implementar, sem pressupor inexistência.
 - Testes existentes: tests/audit-138.cjs inclui quota, offline, recuperação de importação, rascunhos e duplicidades; workflow regression.yml inclui cinco suítes. Não confundir leitura com execução.
 
-## Plano de validação
+## Plano de validação original (registro histórico)
 1. Medir volume e margem de transações em cenários sintéticos de 1, 3, 5 e 10 anos, incluindo fichas arquivadas, planos, registros, cargas, anotações e cópias internas. Medir dados principais e pico de importação, não apenas tamanho do backup. 5 MiB é referência, não garantia universal. Usar contexto de navegador descartável.
 2. Testar falhas por quota em cada fase relevante, interrupção de importação e recuperação, repetição de finalização, compatibilidade de backups e atualização offline.
 3. Revisar resultados antes de definir limites e retenção (11, 26, 36). Não migrar armazenamento sem evidência.
@@ -79,3 +80,44 @@ Execução 47362066350: 1 ano moderado/intenso concluído em Chromium; 3 anos mo
 
 ## Decisão complementar 44 — Implementação do IndexedDB
 Aprovada a implementação gradual em ambiente de auditoria, com migração automática e segura. Prova de conceito: 24 cenários aprovados em Chromium, Firefox e WebKit; cinco suítes de regressão aprovadas. Ver docs/INDEXEDDB_DIAGNOSTICO.md. Não autoriza publicação. Preservar versão oficial 1.1.41, interface, formato lógico dos backups e regras funcionais. Não confirmar operações antes da conclusão da transação. Validar integração, migração real, recuperação, desempenho, compatibilidade e dispositivos físicos antes de publicar.
+
+
+## Leitura normativa consolidada
+As redações das 44 decisões acima são preservadas. As decisões 43 e 44 complementam a decisão 02: a necessidade de mudar o armazenamento foi demonstrada em simulação, e a implementação IndexedDB foi autorizada exclusivamente em auditoria. As decisões 11 e 26 continuam provisórias; a evidência atual sustenta manter 75/90% e seis meses completos + mês atual, inclusive semana de transição. Não há autorização de exclusão automática, mudança de identidade visual ou publicação.
+
+## Regras anteriores auditadas e preservadas
+Transcrição das 20 regras aprovadas em [AUDITORIA_1.1.38.md](AUDITORIA_1.1.38.md), sem renumerar as 44 decisões desta consolidação:
+1. Uma sessão exclusiva por armazenamento compartilhado; segunda sessão bloqueada antes de inicialização.
+2. Deduplicar sessões idênticas; rejeitar IDs iguais com conteúdo conflitante.
+3. Validar registros históricos respeitando unidade original, inclusive 0 kg e Corpo; sem reparos silenciosos.
+4. Chaves semanais devem ser datas reais de domingo.
+5. Referência semanal protegida e consistente.
+6. Validar relações, sessões em andamento, dias, ajustes e identidades; preservar histórico legítimo.
+7. Recuperar somente com exclusividade; confirmar restauração antes de remover o diário.
+8. Ordenação de evolução por unidade atual; demais unidades separadas.
+9. Corpo conta como série realizada, não como carga numérica.
+10. Minha Evolução vinculada à ficha salva; histórico preservado.
+11. Ajustes futuros vinculados à ficha/exercício; alertar antes de exclusão definitiva, preservar ao cancelar ou arquivar.
+12. Backup convencional contém ajustes salvos; emergencial pode recuperar rascunhos compatíveis.
+13. Limpeza preserva toda semana de transição; demais regras de retenção mantidas.
+14. Exportação solicitada não confirma download.
+15. Proteger cópias de recuperação; alertar sobre espaço; não apagar dados automaticamente.
+16. Atualização somente com consentimento e sem atividade impeditiva, respeitando outras abas.
+17. Otimizar autosave sem perder rascunhos recuperáveis.
+18. Consolidar CSS gradualmente sem alterar visual aprovado.
+19. Revisar acessibilidade, teclado, contraste e toque.
+20. Regressão automatizada obrigatória antes de publicação.
+
+Diretriz visual registrada naquela auditoria: destaque #d7ff00, concluído #45d68b, não realizado #cf7474, parcial #eac54c, neutro #a0aaa3, superfície #252b28. Preservar geometria e comportamento aprovados. Alterações específicas de foco e contraste devem ter evidência. A [auditoria estrutural 1.1.39](AUDITORIA_ESTRUTURAL_1.1.39.md) registra regras de composição, preservação da cascata, manutenção dos workers e manifestos legados, ausência de flash normal durante aquisição da trava e critérios de regressão. Não reverter refinamentos posteriores com base em registros históricos de dimensões. Este inventário não pretende esgotar todas as regras anteriores a 1.1.38; o código estável e os testes históricos seguem como referências.
+
+## Estado técnico comprovado (05/12/2026)
+- Versão oficial: main 788094383aa3eabc700fd42a5bf956b435bc7d84, 1.1.41. Candidata auditada: 9b6d60d2dc02c6beb2510b5db346d04f2ae0e345. IndexedDB padrão somente na candidata. Migração sob trava exclusiva, confirmação atômica, preservação da fonte legada, recuperação prioritária, bloqueio seguro diante de estado incerto; não retornar silenciosamente a cópia antiga.
+- [Regressão 47537838401](https://github.com/guslima13/meu-treino/actions/runs/47537838401) e [IndexedDB 47537838391](https://github.com/guslima13/meu-treino/actions/runs/47537838391) concluídos com sucesso. Evidências detalhadas, decisão por decisão, na [matriz das 44 decisões](docs/AUDITORIA_FINAL_44_DECISOES.md), parte integrante deste Manual para rastreabilidade técnica. A classificação E indica evidência favorável delimitada, não homologação integral.
+- [Capacidade integrada](docs/CAPACIDADE_INTEGRADA.md): 24 cenários de 1/3/5/10 anos, até 2.600 treinos e 20.800 registros sintéticos de cargas; envelope serializado até 48,25 MB. Limpeza voluntária demonstrada com preservação de cargas, semana limítrofe e recuperação; não mede quota física.
+- Desempenho: 864 medições A/B, 72/72 pares favoráveis, 18/18 combinações favoráveis. Redução acumulada estimada (10 anos intenso): Chromium 35,2%, Firefox 39,7%, WebKit 34,2%; não comparação direta inicial/final. Clones 10→6, normalizações 3→2, três verificações de estrutura, três de integridade e uma transação preservadas.
+- Segurança: testes automatizados de migração, falhas de atualização, proteção de rascunhos, exclusividade, quota injetada, transação abortada e reabertura. Quota efetiva e interrupção física não demonstradas.
+- Acessibilidade: 120 auditorias, nenhuma violação axe reportada, 12/12 testes de teclado e quatro semanas de Minha Evolução. Três grupos com semântica corrigida e cinco botões com nomes específicos sem alteração visual. Contraste renderizado em 390px: 361/429 aprovados, 68 para revisão manual; menor amostra aprovada 5,89:1. 12 avisos inconclusivos do símbolo + persistem; não afirmar certificação WCAG.
+- GitHub: issue #11 encerrada após confirmação da regressão na main e candidata; ruleset 28712192 ativo com PR e cinco checks estritos, sem bypass, mas zero revisores mínimos. A autorização expressa é uma regra adicional do projeto. README atualizado na branch de auditoria; não publicar por documentação.
+
+## Critérios restantes para liberação
+Manter pendências de avaliação física (decisões 05, 11, 20, 25, 26, 43 e 44), análise manual de acessibilidade, inspeção visual das capturas, inventário de regras anteriores e revisão final da candidata. Confirmar versão/cache e fluxo de atualização da candidata final; repetir regressão de publicação conforme código efetivamente destinado à main. Nenhuma nova regra de retenção ou exclusão é autorizada por este registro. Não simular homologação física como concluída. Solicitar aprovação expressa antes de integrar/publicar.
