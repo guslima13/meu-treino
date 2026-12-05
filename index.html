@@ -12913,7 +12913,10 @@ function storageAlertPolicy(estimate,values,now,busy=false){
  const used=estimate?.usage,limit=estimate?.quota;
  if(!Number.isFinite(used)||used<0||!Number.isFinite(limit)||limit<=0)return {known:false,due:false,level:'unknown',percent:null};
  const percent=100*used/limit,level=percent>=90?'critical':percent>=75?'attention':'normal';
- return {known:true,percent,level,due:!busy&&level!=='normal'&&now>=Number(values.meuTreinoStorageAlertAt||0),snoozeDays:level==='critical'?1:30,used,limit};
+ // The legacy timestamp has no severity. Treat it as attention only; a critical alert must not inherit an attention snooze.
+ const at=Number(values.meuTreinoStorageAlertAt||0),storedLevel=values.meuTreinoStorageAlertLevelV1;
+ const until=Number.isFinite(at)&&at>=0&&(level!=='critical'||storedLevel==='critical')?at:0;
+ return {known:true,percent,level,due:!busy&&level!=='normal'&&now>=until,snoozeDays:level==='critical'?1:30,used,limit};
 }
 function auditStorageEstimate(){let used=0;try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);used+=2*(k.length+(localStorage.getItem(k)||'').length);}}catch(_){}const limit=5*1024*1024;return {used,limit,percent:Math.round(100*used/limit)};}
 function auditBusy(except=null){return !!globalThis.MeuTreinoStartupPending||!!globalThis.MeuTreinoWorkoutUI?.busy||workoutStorageReadBlocked||tabConflict||!!unsaved110||hasWorkoutInProgress()||!!protectedWorkoutDay()||state.buildMode||editingWorkout||!!document.querySelector('#modal.open')||[...document.querySelectorAll('.confirm-backdrop:not([hidden]),#myProfilePage:not([hidden]),#infoCatalogModal:not([hidden]),#backupMenuConfirm:not([hidden]),#weeklyEvolutionPage:not([hidden]),#summaryPage:not([hidden]),#futurePage:not([hidden]),#storageDetails:not([hidden])')].some(el=>el!==except&&getComputedStyle(el).display!=='none');}
@@ -14265,7 +14268,7 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
   // Only the audited real application rules opt into read-only validation.
   // Generic/injected validators retain the defensive copy by default.
   checkWorkout(candidate){if(this.validateWorkout(this.validateWorkoutReadOnly?candidate:clone(candidate))!==true)throw Error('Dados de treino inconsistentes');}
-  async commitWorkout(candidate,{clock=null,clearUndo=false,compactRecovery=false,storageAlertAt=null}={}){
+  async commitWorkout(candidate,{clock=null,clearUndo=false,compactRecovery=false,storageAlertAt=null,storageAlertLevel=null}={}){
    this.guard();
    const next=clone(candidate);this.checkWorkout(next);
    const previous=value(this.confirmed,DATA);
@@ -14283,7 +14286,7 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
    if(compactRecovery===true)patch[RECOVERY]=patch[DATA];
    else if(previous!==null)patch[RECOVERY]=previous;
    if(clearUndo===true)patch.smartWorkoutUndoHistory=null;
-   if(storageAlertAt!==null){if(!Number.isFinite(storageAlertAt)||storageAlertAt<0||!compactRecovery)throw Error('Adiamento inválido');patch.meuTreinoStorageAlertAt=String(storageAlertAt);}
+   if(storageAlertAt!==null){if(!Number.isFinite(storageAlertAt)||storageAlertAt<0||!compactRecovery||!['attention','critical'].includes(storageAlertLevel))throw Error('Adiamento inválido');patch.meuTreinoStorageAlertAt=String(storageAlertAt);patch.meuTreinoStorageAlertLevelV1=storageAlertLevel;}else if(storageAlertLevel!==null)throw Error('Adiamento inválido');
    if(clock!==null){
     const last=Number(value(this.confirmed,CLOCK)||0);
     if(!Number.isFinite(clock)||clock<last)throw Error('Relógio inconsistente');
@@ -14556,13 +14559,13 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
   }
   async storageAlert({estimate=null,busy=false}={}){
    if(estimate===null){try{estimate=await navigator.storage.estimate();}catch(_){estimate={};}}
-   return this.rules.storageAlertPolicy(estimate,{meuTreinoStorageAlertAt:this.storage.readValue('meuTreinoStorageAlertAt')},this.rules.now(),busy||this.busy||this.blocked||!!this.pending());
+   return this.rules.storageAlertPolicy(estimate,{meuTreinoStorageAlertAt:this.storage.readValue('meuTreinoStorageAlertAt'),meuTreinoStorageAlertLevelV1:this.storage.readValue('meuTreinoStorageAlertLevelV1')},this.rules.now(),busy||this.busy||this.blocked||!!this.pending());
   }
   async postponeStorageAlert(estimate){
    this.storage.guard();
    const policy=await this.storageAlert({estimate});
    if(!policy.known||policy.level==='normal')return false;
-   await this.storage.begin({meuTreinoStorageAlertAt:String(this.rules.now()+policy.snoozeDays*86400000)},'storage-snooze');
+   await this.storage.begin({meuTreinoStorageAlertAt:String(this.rules.now()+policy.snoozeDays*86400000),meuTreinoStorageAlertLevelV1:policy.level},'storage-snooze');
    return true;
   }
   storageDetails(){
@@ -14589,7 +14592,7 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
    if(!plan.count)return x;
    // Explicit cleanup atomically updates both valid copies, without erasing
    // independent corruption evidence or the legacy source during audit.
-   await this.storage.commitWorkout(plan.candidate,{clock:this.rules.now(),clearUndo:true,compactRecovery:true,storageAlertAt:alert?this.rules.now()+alert.snoozeDays*86400000:null});
+   await this.storage.commitWorkout(plan.candidate,{clock:this.rules.now(),clearUndo:true,compactRecovery:true,storageAlertAt:alert?this.rules.now()+alert.snoozeDays*86400000:null,storageAlertLevel:alert?.level??null});
    return this.confirmed();
   }
   async previewReset(){
