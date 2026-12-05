@@ -21,11 +21,28 @@ const server=http.createServer((req,res)=>{const pathname=new URL(req.url,'http:
  const preview=await p.evaluate(()=>MeuTreinoWorkoutUI.previewHistoryCleanup(true));assert.equal(preview.removed.workouts,1);assert.equal(preview.protectedWorkouts,1);
  const open=async()=>{await p.locator('#headerMenuTrigger').click();await p.getByRole('button',{name:/ARMAZENAMENTO/}).click();await p.locator('#storageDetails .storage-total').waitFor({state:'visible'});};
  await open();assert.equal(await p.locator('#storageReview').isEnabled(),true);
+ await p.addScriptTag({path:require.resolve('axe-core/axe.min.js')});
+ const a11y=await p.evaluate(async()=>{const r=await axe.run(document.getElementById('storageDetails'),{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}});return {violations:r.violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)})),incomplete:r.incomplete.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)}))};});
+ console.log(JSON.stringify({engine,storageAccessibility:a11y}));assert.deepEqual(a11y.violations,[]);
+ const dates=await p.evaluate(()=>[['2027-01-02','2026-07-01','2026-06-21','2026-06-28'],['2024-03-02','2023-09-01','2023-08-20','2023-08-27'],['2024-08-02','2024-02-01','2024-01-21','2024-01-28']].map(([now,cutoff,older,transition])=>{const x=structuredClone(state);x.weeklyChecks={[older]:{},[transition]:{}};const plan=historyCleanupPlan(x,new Date(now+'T12:00:00'));return {cutoff:plan.cutoff,expected:cutoff,oldRemoved:!Object.hasOwn(plan.candidate.weeklyChecks,older),transitionKept:Object.hasOwn(plan.candidate.weeklyChecks,transition)};}));
+ for(const d of dates){assert.equal(d.cutoff,d.expected);assert.equal(d.oldRemoved,true);assert.equal(d.transitionKept,true);}
+ console.log(JSON.stringify({engine,calendarBoundaries:dates}));
  const report=await p.evaluate(()=>{const v=MeuTreinoWorkoutUI.storageDetails(),r=storageLogicalBreakdown(v,localStorage);return {total:r.total,sum:r.rows.reduce((n,a)=>n+a.bytes,0),expected:Object.values(v).filter(x=>typeof x==='string').reduce((n,x)=>n+new TextEncoder().encode(x).length,0)+MeuTreinoMigration.keys.reduce((n,k)=>n+(localStorage.getItem(k)===null?0:new TextEncoder().encode(localStorage.getItem(k)).length),0)};});assert.equal(report.total,report.sum);assert.equal(report.total,report.expected);
  fs.mkdirSync(path.join(root,'reports'),{recursive:true});
  for(const [width,height] of [[320,640],[390,844],[844,390],[1280,800]]){await p.setViewportSize({width,height});const geom=await p.evaluate(()=>{const el=document.querySelector('#storageDetails .confirm-dialog'),r=el.getBoundingClientRect();return {width:r.width,x:r.x,right:r.right,scroll:el.scrollWidth,client:el.clientWidth};});assert.ok(geom.x>=-1&&geom.right<=width+1&&geom.scroll<=geom.client+1,JSON.stringify(geom));await p.screenshot({path:path.join(root,'reports','storage-'+engine+'-'+width+'.png')});}
  await p.locator('#storageReview').click();await p.locator('#storageManualConfirm').getByRole('button',{name:'Cancelar'}).click();assert.deepEqual((await snapshot()).snap,before.snap);
- await p.locator('#storageReview').click();await p.locator('#storageManualConfirm').getByRole('button',{name:'Apagar históricos'}).click();await p.waitForFunction(()=>!MeuTreinoWorkoutUI.busy&&!document.getElementById('catalogNotice').hidden,null,{timeout:30000});
+ // Quota failure in the actual manual cleanup, not a mocked domain method.
+ await p.evaluate(()=>{window.storageOriginalPut=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(...args){if(this.name==='snapshots')throw new DOMException('Quota simulada','QuotaExceededError');return window.storageOriginalPut.apply(this,args);};});
+ const failure=p.locator('#auditIndexedDBSaveFailure');
+ try{
+  await p.locator('#storageReview').click();await p.locator('#storageManualConfirm').getByRole('button',{name:'Apagar históricos'}).click();
+  await failure.waitFor({state:'visible',timeout:30000});
+  assert.match(await failure.locator('h2').textContent(),/Espaço insuficiente/);
+  assert.match(await failure.locator('p').textContent(),/exportar um backup/);
+  assert.deepEqual((await snapshot()).snap,before.snap);
+ }finally{await p.evaluate(()=>{IDBObjectStore.prototype.put=window.storageOriginalPut;});}
+ await failure.getByRole('button',{name:'Tentar novamente',exact:true}).click();
+ await p.waitForFunction(()=>!MeuTreinoWorkoutUI.busy&&!document.getElementById('catalogNotice').hidden,null,{timeout:30000});
  assert.match(await p.locator('#catalogNotice').textContent(),/Registros antigos elegíveis excluídos/);
  const after=await snapshot(),data=JSON.parse(after.snap.values.smartWorkoutData);
  assert.ok(!data.completedWorkouts.some(w=>w.id==='discard'));assert.ok(data.completedWorkouts.some(w=>w.id==='protected-old'));assert.ok(data.completedWorkouts.some(w=>w.id==='cross'));
@@ -33,6 +50,6 @@ const server=http.createServer((req,res)=>{const pathname=new URL(req.url,'http:
  assert.equal(after.snap.values.smartWorkoutData,after.snap.values.smartWorkoutRecoveryV2);
  await p.reload();await p.waitForFunction(()=>document.getElementById('mtSessionGate').hidden&&MeuTreinoWorkoutUI.active&&!MeuTreinoWorkoutUI.busy,null,{timeout:30000});
  const reopened=await snapshot();assert.equal(reopened.summary,before.summary);assert.deepEqual(reopened.fixed,before.fixed);assert.ok(!JSON.parse(reopened.snap.values.smartWorkoutData).completedWorkouts.some(w=>w.id==='discard'));assert.deepEqual(errors,[]);
- console.log(JSON.stringify({engine,manualCleanup:true,summaryPreserved:true,weeklyPreserved:true,retention:true,cancel:true,reopen:true,legacyPreserved:true,categorySum:true,viewportChecks:4}));
+ console.log(JSON.stringify({engine,manualCleanup:true,summaryPreserved:true,weeklyPreserved:true,retention:true,cancel:true,reopen:true,legacyPreserved:true,categorySum:true,viewportChecks:4,manualQuotaRetry:true,calendarBoundaries:3,storageAxe:true}));
  await c.close();
  }finally{await b?.close();server.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
