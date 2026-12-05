@@ -13,10 +13,10 @@
   pending(){return this.storage.pendingSnapshot();}
   confirmed(){
    if(this.resetClosed)throw Error('Sessão encerrada; reabra o aplicativo após a redefinição');
-   const snapshot=this.storage.snapshot(),raw=snapshot.values[DATA];
+   const raw=this.storage.readValue(DATA),draftRaw=this.storage.readValue(DRAFT);
    const state=raw==null?this.rules.fresh():this.rules.normalize(JSON.parse(raw));
-   if(snapshot.values[DRAFT]!=null){
-    const overlay=JSON.parse(snapshot.values[DRAFT]);
+   if(draftRaw!=null){
+    const overlay=JSON.parse(draftRaw);
     if(overlay.generation===state.auditDraftGeneration138){
      if(!this.rules.validateDraft(state,overlay.draft))throw Error('Rascunho inconsistente');
      if(overlay.draft===null)delete state.futureDraft;else state.futureDraft=structuredClone(overlay.draft);
@@ -138,7 +138,7 @@
    const candidate=this.confirmed();
    if(this.rules.validateDraft(candidate,desired)!==true)throw Error('Rascunho inconsistente');
    if(desired!==null&&!this.rules.currentFutureTarget(candidate,desired))throw Error('Ficha indisponível');
-   const raw=this.storage.snapshot().values[DATA];
+   const raw=this.storage.readValue(DATA);
    // First protection on an old/empty base creates a durable generation.
    if(raw==null||!JSON.parse(raw).auditDraftGeneration138){
     if(desired===null)delete candidate.futureDraft;else candidate.futureDraft=structuredClone(desired);
@@ -167,8 +167,7 @@
   }
   async initializeBackupReminder(){
    this.storage.guard();
-   const values=this.storage.snapshot().values;
-   if(Number(values.meuTreinoBackupFirstUse)>0)return this.reminderDue();
+   if(Number(this.storage.readValue('meuTreinoBackupFirstUse'))>0)return this.reminderDue();
    await this.storage.begin({meuTreinoBackupFirstUse:String(this.rules.now())},'backup-first-use');
    return this.reminderDue();
   }
@@ -269,7 +268,7 @@
    return this.rules.backupPayload(x,profile,settings,new Date(this.rules.now()));
   }
   previewBackup(raw){
-   const x=this.confirmed(),markers=x.newExercisePickerSignatures||JSON.parse(this.storage.snapshot().values.smartWorkoutNewExercisePickerSignatures||'[]');
+   const x=this.confirmed(),markers=x.newExercisePickerSignatures||JSON.parse(this.storage.readValue('smartWorkoutNewExercisePickerSignatures')||'[]');
    return this.rules.backupImport(raw,markers);
   }
   async restoreBackup({raw,choices={},expectedRevision,confirmed=false}){

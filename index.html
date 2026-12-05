@@ -14196,16 +14196,27 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
  class Pending extends Error{constructor(){super('Aguarde a confirmação da gravação anterior.');this.name='StoragePendingError';}}
  class Unresolved extends Error{constructor(){super('Confirme ou descarte a alteração pendente antes de continuar.');this.name='StorageUnresolvedError';}}
  const clone=x=>structuredClone(x);
+ // Real repository envelopes contain exactly four fields and immutable
+ // string/null values. Copy both object layers; preserve generic defensive
+ // cloning for anything outside the known shape. No validator is bypassed.
+ function copyEnvelope(x){
+  const plain=o=>o!==null&&typeof o==='object'&&Object.getPrototypeOf(o)===Object.prototype;
+  const keys=plain(x)?Reflect.ownKeys(x):[];
+  if(keys.length!==4||!['format','revision','migrated','values'].every(k=>keys.includes(k))||x.format!==1||x.migrated!==true||!Number.isSafeInteger(x.revision)||!plain(x.values))return clone(x);
+  for(const k of Reflect.ownKeys(x.values)){const d=Object.getOwnPropertyDescriptor(x.values,k);if(typeof k!=='string'||!d.enumerable||!Object.hasOwn(d,'value')||!(d.value===null||typeof d.value==='string'))return clone(x);}
+  for(const k of keys){const d=Object.getOwnPropertyDescriptor(x,k);if(!d.enumerable||!Object.hasOwn(d,'value'))return clone(x);}
+  return {...x,values:{...x.values}};
+ }
  const value=(x,k)=>x.values[k]??null;
  const equalPatch=(x,patch)=>Object.entries(patch).every(([k,v])=>value(x,k)===v);
  class WorkoutStorage{
   constructor({repository,snapshot,validateWorkout,validateDraft,newGeneration,validateWorkoutReadOnly=false}){
    if(!snapshot||!Number.isSafeInteger(snapshot.revision)||typeof validateWorkout!=='function'||typeof validateDraft!=='function'||typeof newGeneration!=='function')throw TypeError('Adaptador não inicializado');
-   this.repository=repository;this.confirmed=clone(snapshot);this.validateWorkout=validateWorkout;this.validateWorkoutReadOnly=validateWorkoutReadOnly===true;this.validateDraft=validateDraft;this.newGeneration=newGeneration;
+   this.repository=repository;this.confirmed=copyEnvelope(snapshot);this.validateWorkout=validateWorkout;this.validateWorkoutReadOnly=validateWorkoutReadOnly===true;this.validateDraft=validateDraft;this.newGeneration=newGeneration;
    this.busy=false;this.pending=null;this.blocked=false;
   }
   get revision(){return this.confirmed.revision;}
-  snapshot(){return clone(this.confirmed);}
+  snapshot(){return copyEnvelope(this.confirmed);}
   readValue(key){const v=value(this.confirmed,key);if(v!==null&&typeof v!=='string')throw Error('Valor não textual');return v;}
   pendingSnapshot(){return this.pending?clone(this.pending):null;}
   guard(){
@@ -14279,7 +14290,7 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
     if(saved.revision!==operation.expected+1||!equalPatch(saved,operation.patch)){
      this.blocked=true;throw Error('Confirmação de gravação inconsistente');
     }
-    this.confirmed=clone(saved);this.pending=null;return this.snapshot();
+    this.confirmed=copyEnvelope(saved);this.pending=null;return this.snapshot();
    }catch(e){
     // On failure keep the candidate and the last known committed snapshot.
     // A conflicting revision must never be retried over a newer state.
@@ -14330,10 +14341,10 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
   pending(){return this.storage.pendingSnapshot();}
   confirmed(){
    if(this.resetClosed)throw Error('Sessão encerrada; reabra o aplicativo após a redefinição');
-   const snapshot=this.storage.snapshot(),raw=snapshot.values[DATA];
+   const raw=this.storage.readValue(DATA),draftRaw=this.storage.readValue(DRAFT);
    const state=raw==null?this.rules.fresh():this.rules.normalize(JSON.parse(raw));
-   if(snapshot.values[DRAFT]!=null){
-    const overlay=JSON.parse(snapshot.values[DRAFT]);
+   if(draftRaw!=null){
+    const overlay=JSON.parse(draftRaw);
     if(overlay.generation===state.auditDraftGeneration138){
      if(!this.rules.validateDraft(state,overlay.draft))throw Error('Rascunho inconsistente');
      if(overlay.draft===null)delete state.futureDraft;else state.futureDraft=structuredClone(overlay.draft);
@@ -14455,7 +14466,7 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
    const candidate=this.confirmed();
    if(this.rules.validateDraft(candidate,desired)!==true)throw Error('Rascunho inconsistente');
    if(desired!==null&&!this.rules.currentFutureTarget(candidate,desired))throw Error('Ficha indisponível');
-   const raw=this.storage.snapshot().values[DATA];
+   const raw=this.storage.readValue(DATA);
    // First protection on an old/empty base creates a durable generation.
    if(raw==null||!JSON.parse(raw).auditDraftGeneration138){
     if(desired===null)delete candidate.futureDraft;else candidate.futureDraft=structuredClone(desired);
@@ -14484,8 +14495,7 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
   }
   async initializeBackupReminder(){
    this.storage.guard();
-   const values=this.storage.snapshot().values;
-   if(Number(values.meuTreinoBackupFirstUse)>0)return this.reminderDue();
+   if(Number(this.storage.readValue('meuTreinoBackupFirstUse'))>0)return this.reminderDue();
    await this.storage.begin({meuTreinoBackupFirstUse:String(this.rules.now())},'backup-first-use');
    return this.reminderDue();
   }
@@ -14586,7 +14596,7 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
    return this.rules.backupPayload(x,profile,settings,new Date(this.rules.now()));
   }
   previewBackup(raw){
-   const x=this.confirmed(),markers=x.newExercisePickerSignatures||JSON.parse(this.storage.snapshot().values.smartWorkoutNewExercisePickerSignatures||'[]');
+   const x=this.confirmed(),markers=x.newExercisePickerSignatures||JSON.parse(this.storage.readValue('smartWorkoutNewExercisePickerSignatures')||'[]');
    return this.rules.backupImport(raw,markers);
   }
   async restoreBackup({raw,choices={},expectedRevision,confirmed=false}){
@@ -14964,8 +14974,8 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
       if(!boot(true))throw Error('BOOT_FAILED');
       const result=await MeuTreinoStorageSession.open({repository,legacyStorage:localStorage,rules:MeuTreinoAppRules.create()});
       const session=result.session;
-      clockLastWrite110=Number(session.storage.snapshot().values.meuTreinoLastWriteAt)||0;
-      if(session.storage.snapshot().values.smartWorkoutData==null)await session.mutate(session.confirmed().selectedDay,()=>{});
+      clockLastWrite110=Number(session.storage.readValue('meuTreinoLastWriteAt'))||0;
+      if(session.storage.readValue('smartWorkoutData')==null)await session.mutate(session.confirmed().selectedDay,()=>{});
       // Resolve expired sessions against their original calendar day before
       // exposing controls. Never finish an unexpired session automatically.
       if(!clockUnsafe110()){
@@ -14982,7 +14992,7 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
        else if(recovered.editRollback&&!fichaEditingChanged(recovered))await session.fichaMode({action:'exit-edit',confirmed:true,selectedDay:recovered.selectedDay});
       }
       await session.initializeBackupReminder();
-      clockLastWrite110=Number(session.storage.snapshot().values.meuTreinoLastWriteAt)||0;
+      clockLastWrite110=Number(session.storage.readValue('meuTreinoLastWriteAt'))||0;
       MeuTreinoWorkoutUI.attachForAudit(session);
       retain=true;globalThis.MeuTreinoStartupPending=false;
       openTodayWorkoutOnStartup();

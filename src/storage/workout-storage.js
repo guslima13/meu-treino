@@ -8,16 +8,27 @@
  class Pending extends Error{constructor(){super('Aguarde a confirmação da gravação anterior.');this.name='StoragePendingError';}}
  class Unresolved extends Error{constructor(){super('Confirme ou descarte a alteração pendente antes de continuar.');this.name='StorageUnresolvedError';}}
  const clone=x=>structuredClone(x);
+ // Real repository envelopes contain exactly four fields and immutable
+ // string/null values. Copy both object layers; preserve generic defensive
+ // cloning for anything outside the known shape. No validator is bypassed.
+ function copyEnvelope(x){
+  const plain=o=>o!==null&&typeof o==='object'&&Object.getPrototypeOf(o)===Object.prototype;
+  const keys=plain(x)?Reflect.ownKeys(x):[];
+  if(keys.length!==4||!['format','revision','migrated','values'].every(k=>keys.includes(k))||x.format!==1||x.migrated!==true||!Number.isSafeInteger(x.revision)||!plain(x.values))return clone(x);
+  for(const k of Reflect.ownKeys(x.values)){const d=Object.getOwnPropertyDescriptor(x.values,k);if(typeof k!=='string'||!d.enumerable||!Object.hasOwn(d,'value')||!(d.value===null||typeof d.value==='string'))return clone(x);}
+  for(const k of keys){const d=Object.getOwnPropertyDescriptor(x,k);if(!d.enumerable||!Object.hasOwn(d,'value'))return clone(x);}
+  return {...x,values:{...x.values}};
+ }
  const value=(x,k)=>x.values[k]??null;
  const equalPatch=(x,patch)=>Object.entries(patch).every(([k,v])=>value(x,k)===v);
  class WorkoutStorage{
   constructor({repository,snapshot,validateWorkout,validateDraft,newGeneration,validateWorkoutReadOnly=false}){
    if(!snapshot||!Number.isSafeInteger(snapshot.revision)||typeof validateWorkout!=='function'||typeof validateDraft!=='function'||typeof newGeneration!=='function')throw TypeError('Adaptador não inicializado');
-   this.repository=repository;this.confirmed=clone(snapshot);this.validateWorkout=validateWorkout;this.validateWorkoutReadOnly=validateWorkoutReadOnly===true;this.validateDraft=validateDraft;this.newGeneration=newGeneration;
+   this.repository=repository;this.confirmed=copyEnvelope(snapshot);this.validateWorkout=validateWorkout;this.validateWorkoutReadOnly=validateWorkoutReadOnly===true;this.validateDraft=validateDraft;this.newGeneration=newGeneration;
    this.busy=false;this.pending=null;this.blocked=false;
   }
   get revision(){return this.confirmed.revision;}
-  snapshot(){return clone(this.confirmed);}
+  snapshot(){return copyEnvelope(this.confirmed);}
   readValue(key){const v=value(this.confirmed,key);if(v!==null&&typeof v!=='string')throw Error('Valor não textual');return v;}
   pendingSnapshot(){return this.pending?clone(this.pending):null;}
   guard(){
@@ -91,7 +102,7 @@
     if(saved.revision!==operation.expected+1||!equalPatch(saved,operation.patch)){
      this.blocked=true;throw Error('Confirmação de gravação inconsistente');
     }
-    this.confirmed=clone(saved);this.pending=null;return this.snapshot();
+    this.confirmed=copyEnvelope(saved);this.pending=null;return this.snapshot();
    }catch(e){
     // On failure keep the candidate and the last known committed snapshot.
     // A conflicting revision must never be retried over a newer state.

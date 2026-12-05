@@ -102,8 +102,8 @@
       if(!boot(true))throw Error('BOOT_FAILED');
       const result=await MeuTreinoStorageSession.open({repository,legacyStorage:localStorage,rules:MeuTreinoAppRules.create()});
       const session=result.session;
-      clockLastWrite110=Number(session.storage.snapshot().values.meuTreinoLastWriteAt)||0;
-      if(session.storage.snapshot().values.smartWorkoutData==null)await session.mutate(session.confirmed().selectedDay,()=>{});
+      clockLastWrite110=Number(session.storage.readValue('meuTreinoLastWriteAt'))||0;
+      if(session.storage.readValue('smartWorkoutData')==null)await session.mutate(session.confirmed().selectedDay,()=>{});
       // Resolve expired sessions against their original calendar day before
       // exposing controls. Never finish an unexpired session automatically.
       if(!clockUnsafe110()){
@@ -120,7 +120,7 @@
        else if(recovered.editRollback&&!fichaEditingChanged(recovered))await session.fichaMode({action:'exit-edit',confirmed:true,selectedDay:recovered.selectedDay});
       }
       await session.initializeBackupReminder();
-      clockLastWrite110=Number(session.storage.snapshot().values.meuTreinoLastWriteAt)||0;
+      clockLastWrite110=Number(session.storage.readValue('meuTreinoLastWriteAt'))||0;
       MeuTreinoWorkoutUI.attachForAudit(session);
       retain=true;globalThis.MeuTreinoStartupPending=false;
       openTodayWorkoutOnStartup();
