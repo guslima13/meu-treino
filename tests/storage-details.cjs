@@ -69,7 +69,16 @@ const server=http.createServer((req,res)=>{const pathname=new URL(req.url,'http:
  for(const id of ['storageClose','storageRefresh','storageBackup','storageReview']){assert.equal(await p.locator('#'+id).getAttribute('aria-describedby'),null);assert.ok(await p.locator('#'+id).textContent());}
  await p.locator('#storageClose').click();await p.locator('#storageDetails').waitFor({state:'hidden'});assert.deepEqual((await snapshot()).snap,before.snap);
  // Exercise the real weekly chart legend in the same fixture, not synthetic markup.
+ const navKey='smartWorkoutUiState_v1';
+ const assertNavigationOnly=(prior,next,screen)=>{
+  const {revision:prevRev,values:prevValues,...prevMeta}=prior,{revision:nextRev,values:nextValues,...nextMeta}=next;
+  assert.deepEqual(nextMeta,prevMeta);assert.equal(nextRev,prevRev+1);
+  const {[navKey]:previousNav,...previousData}=prevValues,{[navKey]:nextNav,...nextData}=nextValues;
+  assert.deepEqual(nextData,previousData);assert.equal(JSON.parse(nextNav).screen,screen);
+ };
  await p.evaluate(()=>{openWeeklyEvolution();selectWeeklyExercise(weeklyGroups()[0].key);});
+ await p.waitForFunction(()=>!MeuTreinoWorkoutUI.busy&&readUiState().screen==='weekly');
+ const weeklyOpen=await snapshot();assertNavigationOnly(before.snap,weeklyOpen.snap,'weekly');
  await p.locator('#weeklyChartTab').click();
  await p.locator('#weeklyEvolutionPage .weekly131-legend-row').first().waitFor({state:'visible'});
  for(const [width,height] of [[320,640],[390,844],[844,390],[1280,800]]){
@@ -77,7 +86,12 @@ const server=http.createServer((req,res)=>{const pathname=new URL(req.url,'http:
   const geom=await p.locator('#weeklyEvolutionPage .weekly131-legend-row').evaluateAll(rows=>rows.map(r=>{const a=r.firstElementChild.getBoundingClientRect(),v=r.lastElementChild.getBoundingClientRect(),s=r.querySelector('.weekly132-statuses').getBoundingClientRect(),c=getComputedStyle(r);return {current:r.classList.contains('weekly131-legend-current'),left:a.left,right:v.right,statusRight:s.right,padding:c.paddingInlineStart,paddingEnd:c.paddingInlineEnd};}));
   assert.equal(geom.length,4);assert.equal(geom[0].current,true);assert.ok(geom.every(x=>Math.abs(x.left-geom[0].left)<=1&&Math.abs(x.right-geom[0].right)<=1&&x.padding===geom[0].padding&&x.paddingEnd===geom[0].paddingEnd),JSON.stringify({width,geom}));
  }
- await p.setViewportSize({width:390,height:844});await p.evaluate(()=>closeWeeklyEvolution());assert.deepEqual((await snapshot()).snap,before.snap);
+ await p.setViewportSize({width:390,height:844});await p.evaluate(()=>closeWeeklyEvolution());
+ await p.waitForFunction(()=>!MeuTreinoWorkoutUI.busy&&readUiState().screen==='workout');
+ const weeklyClosed=await snapshot();assertNavigationOnly(weeklyOpen.snap,weeklyClosed.snap,'workout');
+ assert.deepEqual(weeklyClosed.fixed,before.fixed);assert.deepEqual(weeklyClosed.weekly,before.weekly);assert.equal(weeklyClosed.summary,before.summary);assert.equal(weeklyClosed.legacy,before.legacy);assert.equal(weeklyClosed.other,before.other);
+ // Only the validated navigation preference and revision changed. Use the new exact snapshot for subsequent storage assertions.
+ before.snap=weeklyClosed.snap;
  await open();
  await p.addScriptTag({path:require.resolve('axe-core/axe.min.js')});
  const a11y=await p.evaluate(async()=>{const r=await axe.run(document.getElementById('storageDetails'),{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}});return {violations:r.violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)})),incomplete:r.incomplete.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)}))};});
