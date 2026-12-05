@@ -163,7 +163,7 @@
    await this.storage.begin({[key]:value},'preference');
   }
   reminderDue({busy=false}={}){
-   return this.rules.backupReminderDue(this.storage.snapshot().values,this.rules.now(),busy||this.busy||this.blocked||!!this.pending());
+   return this.rules.backupReminderDue(Object.fromEntries(['meuTreinoLastExport','meuTreinoBackupFirstUse','meuTreinoBackupSnooze'].map(k=>[k,this.storage.readValue(k)])),this.rules.now(),busy||this.busy||this.blocked||!!this.pending());
   }
   async initializeBackupReminder(){
    this.storage.guard();
@@ -190,7 +190,7 @@
   }
   async storageAlert({estimate=null,busy=false}={}){
    if(estimate===null){try{estimate=await navigator.storage.estimate();}catch(_){estimate={};}}
-   return this.rules.storageAlertPolicy(estimate,this.storage.snapshot().values,this.rules.now(),busy||this.busy||this.blocked||!!this.pending());
+   return this.rules.storageAlertPolicy(estimate,{meuTreinoStorageAlertAt:this.storage.readValue('meuTreinoStorageAlertAt')},this.rules.now(),busy||this.busy||this.blocked||!!this.pending());
   }
   async postponeStorageAlert(estimate){
    this.storage.guard();
@@ -202,14 +202,14 @@
   storageDetails(){
    this.storage.guard();return this.storage.snapshot().values;
   }
-  previewHistoryCleanup(protectSummary=false){
+  previewHistoryCleanup(protectSummary=true){
    this.storage.guard();
    const x=this.confirmed();
    if(x.buildMode||x.editRollback||Object.values(x.sessions||{}).some(s=>this.rules.isOpen(s?.status)||this.rules.protectedSession(s)))throw Error('Conclua o treino ou a edição antes da limpeza');
    const {candidate,...preview}=this.rules.historyCleanupPlan(x,new Date(this.rules.now()),protectSummary);
    return {...preview,revision:this.revision};
   }
-  async cleanupHistory({expectedRevision,expectedCutoff,confirmed=false,estimate=null,manual=false,protectSummary=false}){
+  async cleanupHistory({expectedRevision,expectedCutoff,confirmed=false,estimate=null,manual=false}){
    if(confirmed!==true||expectedRevision!==this.revision)throw Error('Confirme a limpeza novamente');
    const alert=manual?null:await this.storageAlert({estimate});
    if(!manual&&(!alert.known||alert.level==='normal'))throw Error('Limpeza não indicada pela capacidade');
@@ -218,7 +218,7 @@
    const x=this.confirmed();
    if(x.buildMode||x.editRollback||Object.values(x.sessions||{}).some(s=>this.rules.isOpen(s?.status)||this.rules.protectedSession(s)))throw Error('Conclua o treino ou a edição antes da limpeza');
    if(this.rules.clockUnsafe())throw Error('Relógio inconsistente');
-   const plan=this.rules.historyCleanupPlan(x,new Date(this.rules.now()),manual||protectSummary);
+   const plan=this.rules.historyCleanupPlan(x,new Date(this.rules.now()),true);
    if(plan.cutoff!==expectedCutoff)throw Error('Prévia desatualizada');
    if(!plan.count)return x;
    // Explicit cleanup atomically updates both valid copies, without erasing

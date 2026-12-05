@@ -18,6 +18,7 @@
   }
   get revision(){return this.confirmed.revision;}
   snapshot(){return clone(this.confirmed);}
+  readValue(key){const v=value(this.confirmed,key);if(v!==null&&typeof v!=='string')throw Error('Valor não textual');return v;}
   pendingSnapshot(){return this.pending?clone(this.pending):null;}
   guard(){
    if(this.busy)throw new Pending();

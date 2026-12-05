@@ -3,13 +3,14 @@
  * current/archived Summary groups and at least one record for each known unit.
  * Keep whole sessions, not fragments; ambiguous identities are retained. */
 function storageSummaryProtected(source,records){
- const keep=new Set(),byId=new Map(),groups=new Map();
+ const keep=new Set(),byId=new Map(),groups=[],positions=new Map(records.map((r,i)=>[r,i]));
  const add=(map,key,record)=>{let a=map.get(key);if(!a)map.set(key,a=[]);a.push(record);};
  for(const w of records){if(!Array.isArray(w.exercises)||!Number.isFinite(Date.parse(w.finishedAt))){keep.add(w);continue;}
   for(const e of w.exercises){if(!e.exerciseId){keep.add(w);continue;}add(byId,e.exerciseId,w);}
  }
  for(const workouts of [source.workouts,...(source.trainingLibrary?.archived||[]).map(t=>t.snapshot?.workouts)]){
-  for(const list of Object.values(workouts||{}))for(const e of list||[]){if(!e.id)continue;const key=summaryExerciseSignature(e);let ids=groups.get(key);if(!ids)groups.set(key,ids=new Set());ids.add(e.id);}
+  const perFicha=new Map();for(const list of Object.values(workouts||{}))for(const e of list||[]){if(!e.id)continue;const key=summaryExerciseSignature(e);let ids=perFicha.get(key);if(!ids)perFicha.set(key,ids=new Set());ids.add(e.id);}
+  groups.push(...perFicha.values());
  }
  const protect=(ids,rows)=>{
   const units=new Map(),valid=new Map();
@@ -23,13 +24,13 @@ function storageSummaryProtected(source,records){
   for(const rows of valid.values())for(const w of newest(rows,3))keep.add(w);
  };
  for(const [id,rows] of byId)protect(new Set([id]),rows);
- for(const ids of groups.values()){const relevant=new Set();for(const id of ids)for(const w of byId.get(id)||[])relevant.add(w);protect(ids,records.filter(w=>relevant.has(w)));}
+ for(const ids of groups){if(ids.size<2)continue;const relevant=new Set();for(const id of ids)for(const w of byId.get(id)||[])relevant.add(w);protect(ids,[...relevant].sort((a,b)=>positions.get(a)-positions.get(b)));}
  return keep;
 }
 function storageLogicalBreakdown(values,legacy){
  const enc=new TextEncoder(),size=v=>enc.encode(v).length,rows=new Map(),add=(k,n)=>rows.set(k,(rows.get(k)||0)+n);
  const types={completedWorkouts:'Histórico de treinos',weeklyChecks:'Marcações semanais',weeklyPlans:'Planejamentos semanais',sessions:'Sessões',loadHistory:'Histórico de cargas',workouts:'Fichas e exercícios',trainingLibrary:'Fichas e exercícios',exerciseCatalog:'Cadastros',catalogs:'Cadastros',equipmentPrepositions:'Cadastros',futureAdjustments:'Ajustes Futuros e rascunhos',futureDraft:'Ajustes Futuros e rascunhos'};
- const classify=(obj,raw)=>{let assigned=0;for(const [k,v] of Object.entries(obj)){const n=size(JSON.stringify(v));add(types[k]||'Outros dados da base',n);assigned+=n;}add('Outros dados da base',Math.max(0,size(raw)-assigned));};
+ const classify=(obj,raw)=>{let assigned=0;for(const [k,v] of Object.entries(obj)){const n=size(JSON.stringify(v));let nested=0;if(k==='trainingLibrary')for(const t of v?.archived||[])for(const f of ['weeklyChecks','weeklyPlans','sessions'])if(t.snapshot?.[f]!=null){const b=size(JSON.stringify(t.snapshot[f]));add(types[f],b);nested+=b;}add(types[k]||'Outros dados da base',n-nested);assigned+=n;}add('Outros dados da base',Math.max(0,size(raw)-assigned));};
  for(const [k,v] of Object.entries(values||{})){if(typeof v!=='string')continue;
   if(k==='smartWorkoutData'){const x=JSON.parse(v);classify(x,v);}
   else if(/Recovery|Original|ImportJournal|UndoHistory/i.test(k))add('Cópias e recuperação',size(v));
@@ -41,7 +42,7 @@ function storageLogicalBreakdown(values,legacy){
 }
 
 
-function historyCleanupPlan(source,now=new Date(),protectSummary=false){
+function historyCleanupPlan(source,now=new Date(),protectSummary=true){
  const cutoff=new Date(now.getFullYear(),now.getMonth()-6,1),next=structuredClone(source);
  const keepWeek=k=>auditKeepWeek138(k,cutoff);
  const removed={workouts:0,checkWeeks:0,planWeeks:0,sessions:0};
@@ -56,11 +57,12 @@ function historyCleanupPlan(source,now=new Date(),protectSummary=false){
  for(const t of next.trainingLibrary.archived)prune(t.snapshot);
  const original=next.completedWorkouts||[];
  const protectedRecords=protectSummary?storageSummaryProtected(source,original):new Set();
- next.completedWorkouts=original.filter(w=>{if(protectedRecords.has(w))return true;return (w=>{const t=new Date(w.finishedAt||w.startedAt);const wk=w.week||(Number.isFinite(+t)?weeklyDateKey(weeklyStart(t)):null);return !wk||keepWeek(wk);})(w);});
+ const keepRecord=w=>{const t=new Date(w.finishedAt||w.startedAt);const wk=w.week||(Number.isFinite(+t)?weeklyDateKey(weeklyStart(t)):null);return !wk||keepWeek(wk);};
+ next.completedWorkouts=original.filter(w=>protectedRecords.has(w)||keepRecord(w));
  removed.workouts=original.length-next.completedWorkouts.length;
  const count=Object.values(removed).reduce((a,b)=>a+b,0);
  const bytes=Math.max(0,new TextEncoder().encode(JSON.stringify(source)).length-new TextEncoder().encode(JSON.stringify(next)).length);
- return {candidate:next,cutoff:localHistoryDate(cutoff),removed,count,estimatedBytes:bytes,protectedWorkouts:protectedRecords.size};
+ return {candidate:next,cutoff:localHistoryDate(cutoff),removed,count,estimatedBytes:bytes,protectedWorkouts:[...protectedRecords].filter(w=>!keepRecord(w)).length};
 }
 function localHistoryDate(d){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');}
 
@@ -77,7 +79,7 @@ function localHistoryDate(d){return [d.getFullYear(),String(d.getMonth()+1).padS
   if(auditBusy(prompt))return;
   const ui=globalThis.MeuTreinoWorkoutUI;let preview;try{preview=ui?.active?ui.previewHistoryCleanup():historyCleanupPlan(state);}catch(_){showCatalogNotice('Limpeza indisponível','Conclua as operações em andamento antes de continuar.');return;}
   if(!preview.count){showCatalogNotice('Históricos revisados','Não há registros antigos elegíveis para exclusão.');return;}
-  const msg='Serão removidos registros de semanas inteiramente anteriores a '+preview.cutoff.split('-').reverse().join('/')+': '+preview.removed.workouts+' treino(s), '+preview.removed.checkWeeks+' semana(s) de marcações, '+preview.removed.planWeeks+' semana(s) de planejamento e '+preview.removed.sessions+' sessão(ões), incluindo fichas arquivadas. Redução estimada dos dados: '+(preview.estimatedBytes/1024).toLocaleString('pt-BR',{maximumFractionDigits:1})+' KiB (não é garantia de espaço liberado). Recomendamos exportar um backup antes de continuar. Fichas, exercícios, atributos e histórico de cargas serão preservados.';
+  const msg='Serão removidos registros de semanas inteiramente anteriores a '+preview.cutoff.split('-').reverse().join('/')+': '+preview.removed.workouts+' treino(s), '+preview.removed.checkWeeks+' semana(s) de marcações, '+preview.removed.planWeeks+' semana(s) de planejamento e '+preview.removed.sessions+' sessão(ões), incluindo fichas arquivadas. Treinos antigos necessários ao resumo preservados: '+preview.protectedWorkouts+'. Redução estimada dos dados: '+(preview.estimatedBytes/1024).toLocaleString('pt-BR',{maximumFractionDigits:1})+' KiB (não é garantia de espaço liberado). Recomendamos exportar um backup antes de continuar. Fichas, exercícios, atributos e histórico de cargas serão preservados.';
   const expected=auditCanonical138(state);
   ruleConfirm('Apagar históricos antigos',msg,()=>{
    if(ui?.active){if(auditBusy(prompt)){showCatalogNotice('Limpeza indisponível','Conclua as operações em andamento e abra novamente a prévia.');return;}ui.route('cleanupHistory',{expectedRevision:preview.revision,expectedCutoff:preview.cutoff,confirmed:true},()=>{prompt.hidden=true;showCatalogNotice('Históricos revisados','Registros antigos excluídos. Fichas, cadastro e histórico de cargas preservados.');});return;}
@@ -127,7 +129,7 @@ function localHistoryDate(d){return [d.getFullYear(),String(d.getMonth()+1).padS
   if(auditBusy(panel))return;
   let p;try{p=MeuTreinoWorkoutUI.previewHistoryCleanup(true);}catch(_){showCatalogNotice('Limpeza indisponível','Conclua as operações pendentes e tente novamente.');return;}
   if(!p.count){showCatalogNotice('Históricos revisados','Não há registros antigos elegíveis para exclusão.');return;}
-  const msg='Semanas inteiramente anteriores a '+p.cutoff.split('-').reverse().join('/')+'. Treinos: '+p.removed.workouts+'; semanas de marcações: '+p.removed.checkWeeks+'; semanas de planejamento: '+p.removed.planWeeks+'; sessões: '+p.removed.sessions+'. Redução lógica estimada da base principal: '+fmt(p.estimatedBytes)+'. Registros necessários à evolução de carga são mantidos, assim como fichas, cadastros, cargas e ajustes. Recomendamos exportar um backup. A exclusão não pode ser desfeita.';
+  const msg='Semanas inteiramente anteriores a '+p.cutoff.split('-').reverse().join('/')+'. Treinos: '+p.removed.workouts+'; semanas de marcações: '+p.removed.checkWeeks+'; semanas de planejamento: '+p.removed.planWeeks+'; sessões: '+p.removed.sessions+'. Treinos antigos necessários ao resumo preservados: '+p.protectedWorkouts+'. Redução lógica estimada da base principal: '+fmt(p.estimatedBytes)+'. Registros necessários à evolução de carga são mantidos, assim como fichas, cadastros, cargas e ajustes. Recomendamos exportar um backup. A exclusão não pode ser desfeita.';
   auditDialog('storageManualConfirm','Apagar históricos antigos',msg,[['Cancelar',()=>{},''],['Apagar históricos',()=>{if(auditBusy(panel)){showCatalogNotice('Limpeza indisponível','Conclua as operações pendentes e reveja a prévia.');return;}MeuTreinoWorkoutUI.route('cleanupHistory',{expectedRevision:p.revision,expectedCutoff:p.cutoff,confirmed:true,manual:true},()=>{close();showCatalogNotice('Históricos revisados','Registros antigos elegíveis excluídos. Dados essenciais preservados.');});},'danger']]);
  };
 })();
