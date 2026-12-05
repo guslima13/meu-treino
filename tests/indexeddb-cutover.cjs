@@ -23,7 +23,19 @@ const server=http.createServer((req,res)=>{
  const p=await ctx.newPage();await p.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));await p.addInitScript(()=>{window.beforeLegacy=Object.fromEntries(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)]));});
  const ready=async()=>{await p.waitForFunction(()=>document.getElementById('mtSessionGate').hidden||document.getElementById('mtSessionGate').dataset.blocked==='true',{},{timeout:15000});const gate=await p.evaluate(()=>({hidden:document.getElementById('mtSessionGate').hidden,text:document.getElementById('mtSessionMessage').textContent,active:MeuTreinoWorkoutUI.active}));assert.equal(gate.hidden,true,JSON.stringify(gate));assert.equal(gate.active,true);await p.waitForFunction(()=>!MeuTreinoWorkoutUI.busy);};
  const read=()=>p.evaluate(async()=>{const repo=await MeuTreinoIndexedDB.open();const snap=await repo.read();repo.close();return {revision:snap.revision,values:snap.values,day,legacy:Object.fromEntries(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)])),before:window.beforeLegacy,active:MeuTreinoWorkoutUI.active};});
- await p.goto(url);await ready();assert.equal(new URL(p.url()).search,'');const first=await read();assert.equal(first.day,'Quinta');assert.deepEqual(first.legacy,first.before);assert.equal(JSON.parse(first.values.smartWorkoutData).workouts.Quinta[0].id,'cutover-a');assert.equal(JSON.parse(first.values.smartWorkoutProfileV1).profileName,'Perfil migração');
+ await p.goto(url);
+ // Closing the sole fixture page may release Web Locks asynchronously in
+ // WebKit. Exercise the real explicit retry; never bypass the lock, accept
+ // another block reason, or weaken the subsequent data comparisons.
+ await p.waitForFunction(()=>document.getElementById('mtSessionGate').hidden||document.getElementById('mtSessionGate').dataset.blocked==='true',null,{timeout:15000});
+ if(!await p.locator('#mtSessionGate').isHidden()&&(await p.locator('#mtSessionMessage').textContent()).includes('já está aberto')){
+  assert.equal(await p.evaluate(()=>MeuTreinoWorkoutUI.active),false);
+  assert.equal(ctx.pages().length,1);
+  await p.locator('#mtSessionRetry').click();
+  await p.locator('#mtSessionGate').waitFor({state:'hidden',timeout:10000});
+  console.log(JSON.stringify({engine,initialClosedFixtureLockRetry:true}));
+ }
+ await ready();assert.equal(new URL(p.url()).search,'');const first=await read();assert.equal(first.day,'Quinta');assert.deepEqual(first.legacy,first.before);assert.equal(JSON.parse(first.values.smartWorkoutData).workouts.Quinta[0].id,'cutover-a');assert.equal(JSON.parse(first.values.smartWorkoutProfileV1).profileName,'Perfil migração');
  await p.locator('#startWorkoutBtn').click();await p.waitForFunction(()=>!MeuTreinoWorkoutUI.busy);await p.evaluate(()=>document.querySelector('#exerciseList .set-done-btn').click());await p.waitForFunction(()=>!MeuTreinoWorkoutUI.busy);const marked=await read();assert.equal(JSON.parse(marked.values.smartWorkoutData).weeklyChecks['2026-11-29'].Quinta_0[0],true);assert.deepEqual(marked.legacy,first.legacy);
  await p.reload();await ready();const reopened=await read();assert.equal(JSON.parse(reopened.values.smartWorkoutData).sessions.Quinta.status,'active');assert.equal(JSON.parse(reopened.values.smartWorkoutData).weeklyChecks['2026-11-29'].Quinta_0[0],true);assert.deepEqual(reopened.legacy,first.legacy);assert.equal(reopened.values.meuTreinoMigrationSourceFingerprintV1,first.values.meuTreinoMigrationSourceFingerprintV1);
  // Recover the original session at the reminder boundary, persist its
