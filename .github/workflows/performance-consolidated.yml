@@ -1,0 +1,39 @@
+name: Consolidação — comparação direta com a versão oficial
+on:
+  push:
+    branches: ['feature/armazenamento-detalhado']
+permissions:
+  contents: read
+jobs:
+  compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/build.cjs --check && node --check tests/performance-storage.cjs
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: node tests/performance-storage.cjs ${{ matrix.browser }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: consolidated-ab-${{ matrix.browser }}
+          path: reports/performance-storage-${{ matrix.browser }}.json
+  size:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: |
+          git show 66e8e4e0d1da02d1791b68226cf3e8c669b6c4c2:index.html > /tmp/official.html
+          node -e "const fs=require('node:fs'),z=require('node:zlib');for(const [variant,p] of [['oficial','/tmp/official.html'],['desenvolvimento','index.html']]){const b=fs.readFileSync(p);console.log(JSON.stringify({variant,bytes:b.length,gzipBytes:z.gzipSync(b,{level:9}).length}));}"

@@ -13,10 +13,10 @@
   pending(){return this.storage.pendingSnapshot();}
   confirmed(){
    if(this.resetClosed)throw Error('Sessão encerrada; reabra o aplicativo após a redefinição');
-   const snapshot=this.storage.snapshot(),raw=snapshot.values[DATA];
+   const raw=this.storage.readValue(DATA),draftRaw=this.storage.readValue(DRAFT);
    const state=raw==null?this.rules.fresh():this.rules.normalize(JSON.parse(raw));
-   if(snapshot.values[DRAFT]!=null){
-    const overlay=JSON.parse(snapshot.values[DRAFT]);
+   if(draftRaw!=null){
+    const overlay=JSON.parse(draftRaw);
     if(overlay.generation===state.auditDraftGeneration138){
      if(!this.rules.validateDraft(state,overlay.draft))throw Error('Rascunho inconsistente');
      if(overlay.draft===null)delete state.futureDraft;else state.futureDraft=structuredClone(overlay.draft);
@@ -138,7 +138,7 @@
    const candidate=this.confirmed();
    if(this.rules.validateDraft(candidate,desired)!==true)throw Error('Rascunho inconsistente');
    if(desired!==null&&!this.rules.currentFutureTarget(candidate,desired))throw Error('Ficha indisponível');
-   const raw=this.storage.snapshot().values[DATA];
+   const raw=this.storage.readValue(DATA);
    // First protection on an old/empty base creates a durable generation.
    if(raw==null||!JSON.parse(raw).auditDraftGeneration138){
     if(desired===null)delete candidate.futureDraft;else candidate.futureDraft=structuredClone(desired);
@@ -163,12 +163,11 @@
    await this.storage.begin({[key]:value},'preference');
   }
   reminderDue({busy=false}={}){
-   return this.rules.backupReminderDue(this.storage.snapshot().values,this.rules.now(),busy||this.busy||this.blocked||!!this.pending());
+   return this.rules.backupReminderDue(Object.fromEntries(['meuTreinoLastExport','meuTreinoBackupFirstUse','meuTreinoBackupSnooze'].map(k=>[k,this.storage.readValue(k)])),this.rules.now(),busy||this.busy||this.blocked||!!this.pending());
   }
   async initializeBackupReminder(){
    this.storage.guard();
-   const values=this.storage.snapshot().values;
-   if(Number(values.meuTreinoBackupFirstUse)>0)return this.reminderDue();
+   if(Number(this.storage.readValue('meuTreinoBackupFirstUse'))>0)return this.reminderDue();
    await this.storage.begin({meuTreinoBackupFirstUse:String(this.rules.now())},'backup-first-use');
    return this.reminderDue();
   }
@@ -190,7 +189,7 @@
   }
   async storageAlert({estimate=null,busy=false}={}){
    if(estimate===null){try{estimate=await navigator.storage.estimate();}catch(_){estimate={};}}
-   return this.rules.storageAlertPolicy(estimate,this.storage.snapshot().values,this.rules.now(),busy||this.busy||this.blocked||!!this.pending());
+   return this.rules.storageAlertPolicy(estimate,{meuTreinoStorageAlertAt:this.storage.readValue('meuTreinoStorageAlertAt')},this.rules.now(),busy||this.busy||this.blocked||!!this.pending());
   }
   async postponeStorageAlert(estimate){
    this.storage.guard();
@@ -199,25 +198,31 @@
    await this.storage.begin({meuTreinoStorageAlertAt:String(this.rules.now()+policy.snoozeDays*86400000)},'storage-snooze');
    return true;
   }
-  previewHistoryCleanup(){
+  storageDetails(){
+   this.storage.guard();return this.storage.snapshot().values;
+  }
+  previewHistoryCleanup(protectSummary=true){
    this.storage.guard();
    const x=this.confirmed();
    if(x.buildMode||x.editRollback||Object.values(x.sessions||{}).some(s=>this.rules.isOpen(s?.status)||this.rules.protectedSession(s)))throw Error('Conclua o treino ou a edição antes da limpeza');
-   const {candidate,...preview}=this.rules.historyCleanupPlan(x,new Date(this.rules.now()));
+   const {candidate,...preview}=this.rules.historyCleanupPlan(x,new Date(this.rules.now()),protectSummary);
    return {...preview,revision:this.revision};
   }
-  async cleanupHistory({expectedRevision,expectedCutoff,confirmed=false,estimate=null}){
+  async cleanupHistory({expectedRevision,expectedCutoff,confirmed=false,estimate=null,manual=false}){
    if(confirmed!==true||expectedRevision!==this.revision)throw Error('Confirme a limpeza novamente');
-   const alert=await this.storageAlert({estimate});
-   if(!alert.known||alert.level==='normal')throw Error('Limpeza não indicada pela capacidade');
-   const preview=this.previewHistoryCleanup();
-   if(preview.revision!==expectedRevision||preview.cutoff!==expectedCutoff)throw Error('Prévia desatualizada');
-   if(!preview.count)return this.confirmed();
-   const x=this.confirmed(),plan=this.rules.historyCleanupPlan(x,new Date(this.rules.now()));
+   const alert=manual?null:await this.storageAlert({estimate});
+   if(!manual&&(!alert.known||alert.level==='normal'))throw Error('Limpeza não indicada pela capacidade');
+   this.storage.guard();
+   if(expectedRevision!==this.revision)throw Error('Prévia desatualizada');
+   const x=this.confirmed();
+   if(x.buildMode||x.editRollback||Object.values(x.sessions||{}).some(s=>this.rules.isOpen(s?.status)||this.rules.protectedSession(s)))throw Error('Conclua o treino ou a edição antes da limpeza');
    if(this.rules.clockUnsafe())throw Error('Relógio inconsistente');
+   const plan=this.rules.historyCleanupPlan(x,new Date(this.rules.now()),true);
+   if(plan.cutoff!==expectedCutoff)throw Error('Prévia desatualizada');
+   if(!plan.count)return x;
    // Explicit cleanup atomically updates both valid copies, without erasing
    // independent corruption evidence or the legacy source during audit.
-   await this.storage.commitWorkout(plan.candidate,{clock:this.rules.now(),clearUndo:true,compactRecovery:true,storageAlertAt:this.rules.now()+alert.snoozeDays*86400000});
+   await this.storage.commitWorkout(plan.candidate,{clock:this.rules.now(),clearUndo:true,compactRecovery:true,storageAlertAt:alert?this.rules.now()+alert.snoozeDays*86400000:null});
    return this.confirmed();
   }
   async previewReset(){
@@ -263,7 +268,7 @@
    return this.rules.backupPayload(x,profile,settings,new Date(this.rules.now()));
   }
   previewBackup(raw){
-   const x=this.confirmed(),markers=x.newExercisePickerSignatures||JSON.parse(this.storage.snapshot().values.smartWorkoutNewExercisePickerSignatures||'[]');
+   const x=this.confirmed(),markers=x.newExercisePickerSignatures||JSON.parse(this.storage.readValue('smartWorkoutNewExercisePickerSignatures')||'[]');
    return this.rules.backupImport(raw,markers);
   }
   async restoreBackup({raw,choices={},expectedRevision,confirmed=false}){

@@ -39,6 +39,12 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+(new
    const genericCandidate=structuredClone(finished);generic.checkWorkout(genericCandidate);
    check(!Object.hasOwn(genericCandidate,'__validationMarker'),'Generic validator isolated');
    const adapter=new MeuTreinoWorkoutStorage.WorkoutStorage({...options,validateWorkout:actualRules.validateWorkout,validateWorkoutReadOnly:actualRules.validateWorkoutReadOnly});
+   // Both object layers must remain isolated: callers may mutate returned
+   // values or the repository input without changing confirmed storage.
+   const initial=adapter.snapshot();initial.revision=999;initial.values[K]='corrupt';initial.values.extra='extra';
+   check(adapter.revision===1&&adapter.readValue(K)===first.snapshot.values[K]&&!Object.hasOwn(adapter.snapshot().values,'extra'),'Snapshot textual isolado');
+   const sourceCopy=structuredClone(first.snapshot),other=new MeuTreinoWorkoutStorage.WorkoutStorage({...options,snapshot:sourceCopy});sourceCopy.values[K]='corrupt';check(other.readValue(K)===first.snapshot.values[K],'Entrada do adaptador isolada');
+   const genericShape={...structuredClone(first.snapshot),extra:{nested:1}},genericAdapter=new MeuTreinoWorkoutStorage.WorkoutStorage({...options,snapshot:genericShape});genericShape.extra.nested=2;const genericRead=genericAdapter.snapshot();genericRead.extra.nested=3;check(genericAdapter.snapshot().extra.nested===1,'Fallback genérico mantém cópia profunda');
    const actualCommit=repository.commit.bind(repository);
    let release;repository.commit=(...args)=>new Promise((resolve,reject)=>{release=()=>actualCommit(...args).then(resolve,reject);});
    const writing=adapter.commitWorkout(finished,{clock:Date.now()});
@@ -47,6 +53,7 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+(new
    release();const saved=await writing;repository.commit=actualCommit;
    check(saved.revision===2&&JSON.parse(saved.values[K]).completedWorkouts.length===1&&JSON.parse(saved.values[R]).sessions.Segunda.status===started.sessions.Segunda.status,'Treino confirmado');
    check(finished.auditDraftGeneration138!==JSON.parse(saved.values[K]).auditDraftGeneration138,'Candidato não alterado');
+   const savedRaw=saved.values[K];saved.values[K]='corrupt';saved.revision=999;check(adapter.revision===2&&adapter.readValue(K)===savedRaw,'Retorno de commit isolado');
    const draft={ficha:finished.trainingLibrary.current.id,exerciseId:null,day:'Segunda',id:null,text:'Rascunho protegido'};
    const d=await adapter.commitDraft(draft);check(d.revision===3&&JSON.parse(d.values[D]).draft.text===draft.text,'Rascunho');
    const next=JSON.parse(d.values[K]);next.futureDraft=draft;

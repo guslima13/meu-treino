@@ -17,7 +17,7 @@ function refreshFutureImportPreview(){
 document.getElementById('auditRestoreFuture').addEventListener('change',refreshFutureImportPreview);
 // Navegação temporária; não armazena rolagem entre reinicializações.
 (function(){
- const pages=['myProfilePage','backupMenuConfirm','summaryPage','weeklyEvolutionPage','infoCatalogModal','futurePage','dataBackupMenu'];
+ const pages=['myProfilePage','backupMenuConfirm','summaryPage','weeklyEvolutionPage','infoCatalogModal','futurePage','dataBackupMenu','storageDetails'];
  const visible=id=>{const e=document.getElementById(id);return !!e&&!e.hidden&&getComputedStyle(e).display!=='none';};
  let saved=null;
  document.addEventListener('click',e=>{if(e.target.closest('#headerMenu .header-menu-item')&&!pages.some(visible)){saved={y:window.scrollY,day,library:state.trainingLibrary?.current?.id,mode:state.buildMode?'build':editingWorkout?'edit':'normal'};}},true);

@@ -104,6 +104,14 @@ const writeReport=()=>{fs.mkdirSync(path.dirname(report),{recursive:true});fs.wr
     stage='secondRestore';await measure('previewReimportMs',async()=>{await page.locator('#importFile').setInputFiles(file,{timeout});await waitPreview();});await measure('confirmReimportMs',confirm);
     row.restored=await snapshot();expectData(row.restored,row.saved);assert.equal(row.restored.recoveryHash,row.saved.primaryHash);
     stage='finalReopen';await measure('finalReopenMs',async()=>{await page.reload();await ready();});row.final=await snapshot();expectData(row.final,row.saved);assert.equal(row.final.primaryHash,row.restored.primaryHash);assert.equal(row.final.recoveryHash,row.restored.recoveryHash);
+    stage='storageDetailsAndProtectedPreview';row.storageDetails=await page.evaluate(()=>{
+     const data=MeuTreinoWorkoutUI.storageDetails(),start=performance.now(),details=storageLogicalBreakdown(data,localStorage),reportMs=performance.now()-start;
+     const t=performance.now(),plan=historyCleanupPlan(state,new Date(),true),previewMs=performance.now()-t;
+     const fixed=x=>({workouts:x.workouts,exerciseCatalog:x.exerciseCatalog,loadHistory:x.loadHistory,futureAdjustments:x.futureAdjustments,library:x.trainingLibrary.current,archived:x.trainingLibrary.archived.map(a=>({id:a.id,workouts:a.snapshot.workouts,notes:a.snapshot.notes}))});
+     if(!eq(fixed(state),fixed(plan.candidate)))throw Error('Limpeza alterou dados essenciais');
+     if(!isValidWorkoutData(plan.candidate)||auditIntegrity138(plan.candidate).length)throw Error('Plano inválido');
+     return {reportMs,previewMs,logicalBytes:details.total,categorySum:details.rows.reduce((n,x)=>n+x.bytes,0),reductionBytes:plan.estimatedBytes,removed:plan.removed};
+    });assert.equal(row.storageDetails.logicalBytes,row.storageDetails.categorySum);assert.ok(row.storageDetails.reductionBytes>0);console.log(JSON.stringify({engine,years,scenario:row.scenario,storageDetails:row.storageDetails}));
     // Ten-year cleanup uses the real default UI and transaction; only the
     // estimate is controlled. Never interpret simulated quota as physical space.
     if(years===10){
@@ -113,7 +121,8 @@ const writeReport=()=>{fs.mkdirSync(path.dirname(report),{recursive:true});fs.wr
       const x=JSON.parse(snap.values.smartWorkoutData);
       const hash=async v=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(v)))),b=>b.toString(16).padStart(2,'0')).join('');
       const projection=w=>[w.id,w.week,w.trainingId,w.startedAt,w.finishedAt,w.exercises.map(e=>[e.exerciseId,e.loads,e.completedSets])];
-      const expected=x.completedWorkouts.filter(w=>w.week>='2026-05-31');
+      const protectedRecords=storageSummaryProtected(x,x.completedWorkouts);
+      const expected=x.completedWorkouts.filter(w=>w.week>='2026-05-31'||protectedRecords.has(w));
       const fixed={workouts:x.workouts,catalog:x.exerciseCatalog,notes:x.futureAdjustments,loadHistory:x.loadHistory,library:x.trainingLibrary.current,archived:x.trainingLibrary.archived.map(t=>({id:t.id,name:t.name,periods:t.periods,workouts:t.snapshot.workouts}))};
       return {count:expected.length,historyHash:await hash(expected.map(projection)),fixedHash:await hash(fixed),lastExport:snap.values.meuTreinoLastExport,crossing:expected.filter(w=>w.week==='2026-05-31').length};
      });
@@ -261,7 +270,9 @@ const writeReport=()=>{fs.mkdirSync(path.dirname(report),{recursive:true});fs.wr
     assert.equal(row.profile.metrics.validateShape.calls,3);
     assert.equal(row.profile.metrics.validateIntegrity.calls,3);
     assert.equal(row.profile.metrics.nativePut.calls,1);
-    assert.equal(row.profile.metrics.clone.calls,6,'Second optimization must remove two defensive copies');
+    // Two deep copies still protect the mutable candidate and pending patch.
+    // Text-only envelopes are independently copied; adapter isolation tests cover both object layers.
+    assert.equal(row.profile.metrics.clone.calls,2,'Text envelope optimization retains the two mutable defensive copies');
     console.log(JSON.stringify({engine,years,scenario:row.scenario,profile:row.profile}));
     if(years===10){
      stage='quotaFinish';await quotaFailure(()=>page.locator('#finishWorkoutBtn').click(),async()=>{assert.equal(await page.evaluate(()=>state.sessions[day].status),'active');assert.equal(await page.evaluate(()=>state.completedWorkouts.length),beforeWorkout.workouts);});

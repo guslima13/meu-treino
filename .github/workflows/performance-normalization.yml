@@ -1,0 +1,58 @@
+name: Normalização do histórico — comparativo isolado
+on:
+  push:
+    branches: ['audit/desempenho-normalizacao']
+permissions:
+  contents: read
+jobs:
+  compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      MT_AB_BASELINE: c8e49e0f9417bba7a56a62a513b9fb08ca12a8ea
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/build.cjs --check && node --check tests/performance-storage.cjs
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: node tests/performance-storage.cjs ${{ matrix.browser }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: normalization-ab-${{ matrix.browser }}
+          path: reports/performance-storage-${{ matrix.browser }}.json
+  safety:
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/build.cjs --check
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: node tests/indexeddb-session.cjs ${{ matrix.browser }}
+      - run: node tests/indexeddb-workout-ui.cjs ${{ matrix.browser }}
+      - run: node tests/indexeddb-history-cleanup.cjs ${{ matrix.browser }}
+      - run: node tests/indexeddb-capacity.cjs ${{ matrix.browser }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: normalization-safety-${{ matrix.browser }}
+          path: reports/
