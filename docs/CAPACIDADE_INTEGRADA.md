@@ -33,5 +33,31 @@ C/F/W = Chromium/Firefox/WebKit. A confirmação de restauração não inclui a 
 - A migração IndexedDB é adequada ao volume demonstrado. Manter 75% atenção, 90% crítico e 30/1 dias de adiamento como parâmetros atuais até confirmação final; capacidade lógica não justifica alterar arbitrariamente a quota ou alertas. Falta demonstrar quota efetiva em dispositivos e falha por espaço insuficiente.
 - Manter os dados indefinidamente por padrão; limpeza exclusivamente voluntária quando a estimativa indicar necessidade, após prévia e confirmação, preservando seis meses completos + atual e semana de transição. Nenhuma redução automática proposta. Manter recomendação de backup, sem torná-lo obrigatório.
 - Preservar loadHistory e duas cópias. Não apagar evidências de recuperação, não compactar por rotina. O cenário prolongado prova preservação dos registros sintéticos, mas não esgota formatos legados nem desempenho em dispositivos físicos.
-- Teste adicional de limpeza nas bases de 10 anos (moderada/intensa), usando estimativa controlada e fluxo padrão: verificar limites, recomendação, cancelamento, período, integridade, redução lógica e reabertura. Aguardando execução.
-- Pendente: mensagens específicas de QuotaExceededError, latência crítica, pressão real de armazenamento/pico e dispositivos físicos. Nenhuma regra ou UI alterada neste commit. A versão oficial continua 1.1.41.
+- Teste adicional de limpeza nas bases de 10 anos (moderada/intensa), usando estimativa controlada e fluxo padrão: verificar limites, recomendação, cancelamento, período, integridade, redução lógica e reabertura. Aprovado nos três motores: [47463641861](https://github.com/guslima13/meu-treino/actions/runs/47463641861).
+- Mensagem específica de QuotaExceededError e preservação de dados no fluxo real de marcação e finalização aprovadas com falha injetada, inclusive retry: [47464691120](https://github.com/guslima13/meu-treino/actions/runs/47464691120). Quota física, pico transitório, outras rotas e dispositivos físicos permanecem pendentes. A versão oficial continua 1.1.41.
+
+## Limpeza voluntária — evidência complementar
+| Cenário 10 anos | Treinos removidos / mantidos | Registros loadHistory preservados | Envelope antes / depois (MB) | Redução |
+|---|---|---|---|---|
+| Moderado | 1479 / 81 | 7800 | 18,46 / 3,05 | 83,5% |
+| Intenso | 2465 / 135 | 20800 | 48,25 / 8,01 | 83,4% |
+
+Estimativa controlada; não corresponde a bytes físicos liberados. Semana de transição preservada; cancelamento não altera a base; backup recomendado, não exigido; cópias confirmadas iguais após limpeza e reabertura. Não propomos limpeza automática nem alteração dos limites atuais.
+
+## Perfil de marcação e duas otimizações
+[Perfil inicial 47466182035](https://github.com/guslima13/meu-treino/actions/runs/47466182035): no cenário de 10 anos intenso, 10 chamadas de structuredClone, 3 normalizações, 3 verificações estruturais, 3 de integridade, 1 transação. Cópias e normalizações dominam boa parte do custo; tempos inclusivos se sobrepõem.
+Primeira otimização (5f9dc61): reaproveita estado confirmado após transação e elimina cópia redundante da base anterior isolada via JSON.parse. Segunda (8ab3b4b): validadores reais de leitura optam por evitar duas cópias defensivas; outros validadores mantêm proteção padrão. Cópias 10 → 8 → 6; normalizações 3 → 2; validações estruturais/integridade 3/3 e transação 1 preservadas. Sem mudança de layout, formato ou retenção.
+[Comparativo A/B 1 — 47467934586](https://github.com/guslima13/meu-treino/actions/runs/47467934586), [comparativo A/B 2 — 47468996716](https://github.com/guslima13/meu-treino/actions/runs/47468996716), [regressão 47468996734](https://github.com/guslima13/meu-treino/actions/runs/47468996734), [IndexedDB 47468996953](https://github.com/guslima13/meu-treino/actions/runs/47468996953). Em cada A/B: 3 motores, 3 volumes intensos, 4 pares com ordem alternada, 2 aquecimentos e 6 operações medidas por rodada, mesma fixture e executor dentro de cada par. 432 medições por A/B; 864 no total; 72/72 pares favoráveis; 18/18 combinações favoráveis; verificações de integridade aprovadas.
+| Motor | Anos | A/B 1 antes → depois (ms) | Redução | A/B 2 antes → depois (ms) | Redução |
+|---|---:|---|---:|---|---:|
+| C | 1 | 172,6 → 134,4 | 22,1% | 193,6 → 170,1 | 12,1% |
+| C | 5 | 845,7 → 673,6 | 20,4% | 977,5 → 799,1 | 18,2% |
+| C | 10 | 1691,3 → 1345,3 | 20,5% | 1950 → 1588,6 | 18,5% |
+| F | 1 | 228,7 → 185,6 | 18,9% | 125 → 97,5 | 22,0% |
+| F | 5 | 1108,9 → 897,7 | 19,0% | 605,6 → 460,7 | 23,9% |
+| F | 10 | 2232,6 → 1792,1 | 19,7% | 1222 → 917,8 | 24,9% |
+| W | 1 | 153,9 → 126,6 | 17,7% | 121,4 → 98,9 | 18,6% |
+| W | 5 | 701,1 → 572,7 | 18,3% | 561 → 425,4 | 24,2% |
+| W | 10 | 1465,3 → 1235,1 | 15,7% | 1207,4 → 942,9 | 21,9% |
+
+Redução acumulada estimada por composição (10 anos intenso): C 35,2%, F 39,7%, W 34,2%; não é A/B direto inicial versus final. Não comparar latências absolutas entre executores distintos. A regressão anterior no WebKit não foi reproduzida no A/B controlado. Manter as duas otimizações; não propor nova arquitetura sem evidência. Homologação física e limites finais permanecem pendentes.

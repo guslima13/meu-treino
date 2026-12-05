@@ -5,6 +5,7 @@ on:
     paths:
       - 'tests/indexeddb-poc.cjs'
       - 'tests/indexeddb-capacity.cjs'
+      - 'tests/indexeddb-integrated-ui.cjs'
       - 'tests/indexeddb-storage-layer.cjs'
       - 'src/storage/indexeddb.js'
       - 'src/storage/migration.js'
@@ -81,6 +82,7 @@ jobs:
       - run: node tests/indexeddb-workout-ui.cjs ${{ matrix.browser }}
       - run: node tests/indexeddb-cutover.cjs ${{ matrix.browser }}
       - run: node tests/indexeddb-poc.cjs ${{ matrix.browser }}
+      - run: node tests/indexeddb-integrated-ui.cjs ${{ matrix.browser }}
       - run: node tests/indexeddb-capacity.cjs ${{ matrix.browser }}
       - uses: actions/upload-artifact@v4
         if: always()
@@ -89,3 +91,4 @@ jobs:
           path: |
             reports/indexeddb-poc-${{ matrix.browser }}.json
             reports/indexeddb-capacity-${{ matrix.browser }}.json
+            reports/integrated-ui-${{ matrix.browser }}/
