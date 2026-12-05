@@ -84,7 +84,7 @@ const settled=p=>p.waitForFunction(()=>!MeuTreinoWorkoutUI.busy,null,{timeout});
      const row=await p.evaluate(async selector=>{const el=document.querySelector(selector);const a=await axe.run(el,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}});const bounds=el.getBoundingClientRect();return {overflow:Math.max(0,document.documentElement.scrollWidth-innerWidth),bounds:{x:bounds.x,width:bounds.width},violations:a.violations.map(v=>({id:v.id,impact:v.impact,nodes:v.nodes.map(n=>({target:n.target,summary:n.failureSummary}))})),incomplete:a.incomplete.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)}))};},selector);
      report.push({viewport,name,...row});
      await p.screenshot({path:path.join(out,viewport.width+'-'+name+'.png'),animations:'disabled'});
-     const serious=row.violations.filter(v=>['critical','serious'].includes(v.impact));if(row.overflow>1||serious.length){failed++;console.error('FAIL '+name+' '+viewport.width+' '+JSON.stringify({overflow:row.overflow,serious}));}else console.log(JSON.stringify({engine,viewport,name,overflow:row.overflow,serious:0,incomplete:row.incomplete.length}));
+     const serious=row.violations.filter(v=>['critical','serious'].includes(v.impact));if(row.overflow>1||serious.length){failed++;console.error('FAIL '+name+' '+viewport.width+' '+JSON.stringify({overflow:row.overflow,serious}));}else console.log(JSON.stringify({engine,viewport,name,overflow:row.overflow,serious:0,incomplete:row.incomplete.length,incompleteDetails:row.incomplete,otherViolations:row.violations.filter(v=>!['critical','serious'].includes(v.impact))}));
     };
     await audit('treino','main');
     await p.evaluate(()=>openBackupMenu());await audit('fichas','#backupMenuConfirm');await p.evaluate(()=>closeBackupMenu());
@@ -108,8 +108,58 @@ const settled=p=>p.waitForFunction(()=>!MeuTreinoWorkoutUI.busy,null,{timeout});
     await buttons.first().click();assert.equal(await dialog.count(),0);assert.equal(await p.evaluate(()=>window.uiAuditConfirmed===true),false);
     assert.equal(await p.evaluate(()=>document.activeElement.id),'startWorkoutBtn');
     await settled(p);assert.deepEqual(errors,[]);console.log(JSON.stringify({engine,viewport,fourWeeks:true,keyboard:true,pageErrors:0}));
+    if(viewport.width===390){
+     stage='quota-routes';
+     const read=()=>p.evaluate(async()=>{const repo=await MeuTreinoIndexedDB.open();try{return {snapshot:await repo.read(),legacy:Object.fromEntries(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)]))};}finally{repo.close();}});
+     const fail=async(action,check,verify,discard=false)=>{
+      await settled(p);const before=await read();
+      await p.evaluate(()=>{window.uiOriginalPut=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(...args){if(this.name==='snapshots')throw new DOMException('Quota simulada','QuotaExceededError');return window.uiOriginalPut.apply(this,args);};});
+      const dialog=p.locator('#auditIndexedDBSaveFailure');
+      try{
+       await action();await dialog.waitFor({state:'visible',timeout});await settled(p);
+       assert.match(await dialog.locator('h2').textContent(),/Espaço insuficiente/);assert.match(await dialog.locator('p').textContent(),/liberar espaço/);assert.match(await dialog.locator('p').textContent(),/exportar um backup/);
+       assert.deepEqual(await read(),before);if(check)await check();
+      }finally{await p.evaluate(()=>{IDBObjectStore.prototype.put=window.uiOriginalPut;});}
+      if(discard){await dialog.getByRole('button',{name:'Descartar alterações',exact:true}).click();await p.locator('#ruleConfirmation .primary').click();await settled(p);assert.deepEqual(await read(),before);}
+      else{await dialog.getByRole('button',{name:'Tentar novamente',exact:true}).click();await settled(p);const after=await read();assert.equal(after.snapshot.revision,before.snapshot.revision+1);assert.deepEqual(after.legacy,before.legacy);if(verify)await verify(after.snapshot.values,before.snapshot.values);}
+     };
+     await p.evaluate(()=>openMyProfile());await p.locator('#profileName').fill('Perfil quota');await p.locator('#profileBirth').fill('01/01/1990');await p.locator('#profileHeight').fill('175');await p.locator('#profileWeight').fill('75');
+     await fail(()=>p.locator('#profileSave').click(),async()=>{assert.equal(await p.locator('#profileName').inputValue(),'Perfil quota');assert.equal(await p.locator('#myProfilePage').isVisible(),true);},async(v,b)=>{assert.equal(JSON.parse(v.smartWorkoutProfileV1).profileName,'Perfil quota');assert.equal(v.smartWorkoutData,b.smartWorkoutData);});
+     await p.evaluate(()=>openFuturePage());await p.evaluate(()=>futureOpenEditor({ficha:state.trainingLibrary.current.id,exerciseId:null,day:days[0]}));await settled(p);
+     await fail(()=>p.locator('#futureEditorText').fill('Ajuste protegido sob quota'),async()=>assert.equal(await p.locator('#futureEditorText').inputValue(),'Ajuste protegido sob quota'),async(v,b)=>{assert.equal(JSON.parse(v.smartWorkoutFutureDraftV1).draft.text,'Ajuste protegido sob quota');assert.equal(v.smartWorkoutData,b.smartWorkoutData);});
+     await fail(()=>p.locator('#futureEditorSave').click(),async()=>assert.equal(await p.locator('#futureEditorText').inputValue(),'Ajuste protegido sob quota'),async(v,b)=>{assert.equal(v.smartWorkoutRecoveryV2,b.smartWorkoutData);assert.equal(JSON.parse(v.smartWorkoutData).futureAdjustments.some(n=>n.text==='Ajuste protegido sob quota'),true);});
+     await p.evaluate(()=>closeFuturePage());await settled(p);
+     await fail(()=>p.evaluate(()=>document.getElementById('menuDescriptionsToggle').click()),null,async(v,b)=>{assert.notEqual(v.meuTreinoMenuDescriptionsExpanded,b.meuTreinoMenuDescriptionsExpanded);assert.equal(v.smartWorkoutData,b.smartWorkoutData);});
+     await fail(()=>p.evaluate(()=>{day='Terça';persistUiState();}),null,async(v,b)=>{assert.equal(JSON.parse(v.smartWorkoutUiState_v1).selectedDay,'Terça');assert.equal(v.smartWorkoutData,b.smartWorkoutData);});
+     await p.evaluate(raw=>importData(new File([raw],'quota-restore.json',{type:'application/json'})),raw);
+     await p.locator('#importBackupConfirm').waitFor({state:'visible',timeout});
+     await fail(()=>p.evaluate(()=>{document.getElementById('auditRestoreFuture').checked=true;confirmImportBackup();}),null,async(v,b)=>{assert.equal(v.smartWorkoutRecoveryV2,b.smartWorkoutData);assert.equal(JSON.parse(v.smartWorkoutData).completedWorkouts.length,156);});
+     await p.evaluate(()=>closeCatalogNotice());await settled(p);
+     // Abort a native transaction after put and destroy the document while
+     // the operation is unconfirmed. This is not a power-loss test.
+     stage='aborted-close';
+     const before=await read();
+     await p.evaluate(()=>{window.uiOriginalPut=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(...args){const req=window.uiOriginalPut.apply(this,args);if(this.name==='snapshots'){this.transaction.abort();window.uiAbortInjected=true;}return req;};MeuTreinoWorkoutUI.route('renameFicha',{id:state.trainingLibrary.current.id,name:'Não confirmado'});});
+     await p.waitForFunction(()=>window.uiAbortInjected===true,null,{timeout});await p.close();
+     const reopened=await ctx.newPage();await reopened.clock.setFixedTime(new Date('2026-12-04T15:00:00Z'));await reopened.goto(url);await ready(reopened);
+     const persisted=await reopened.evaluate(async()=>{const repo=await MeuTreinoIndexedDB.open();try{return {snapshot:await repo.read(),legacy:Object.fromEntries(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)]))};}finally{repo.close();}});
+     assert.equal(persisted.snapshot.values.smartWorkoutData,before.snapshot.values.smartWorkoutData);assert.equal(persisted.snapshot.values.smartWorkoutRecoveryV2,before.snapshot.values.smartWorkoutRecoveryV2);assert.deepEqual(persisted.legacy,before.legacy);
+     console.log(JSON.stringify({engine,quotaRoutes:['profile','draft','future-save','preference','navigation','restore'],abortedClose:true,legacyPreserved:true}));
+    }
    }catch(e){failed++;report.push({viewport,stage,error:String(e.stack||e)});console.error('FAIL '+engine+' '+viewport.width+' '+stage+' '+e.stack);}finally{await ctx.close();}
   }
+  // A quota error during the first native write must keep the startup gate
+  // closed, with clear guidance, without treating it as corrupt data.
+  const startup=await browser.newContext({serviceWorkers:'block',timezoneId:'UTC'});
+  try{
+   await startup.addInitScript(()=>{if(!sessionStorage.getItem('quotaStartupRetry')){const put=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(...args){if(this.name==='snapshots')throw new DOMException('Quota simulada','QuotaExceededError');return put.apply(this,args);};}localStorage.setItem('other-application','preserve');});
+   const p=await startup.newPage();await p.clock.setFixedTime(new Date('2026-12-04T15:00:00Z'));await p.goto(url);
+   await p.waitForFunction(()=>document.getElementById('mtSessionGate').dataset.blocked==='true',null,{timeout});assert.match(await p.locator('#mtSessionMessage').textContent(),/Espaço insuficiente/);assert.match(await p.locator('#mtSessionMessage').textContent(),/liberar espaço/);
+   assert.equal(await p.locator('#mtSessionReset').count(),0);assert.equal(await p.evaluate(()=>localStorage.getItem('other-application')),'preserve');
+   await p.evaluate(()=>sessionStorage.setItem('quotaStartupRetry','1'));await p.locator('#mtSessionRetry').click();await ready(p);
+   assert.equal(await p.evaluate(()=>localStorage.getItem('other-application')),'preserve');
+   console.log(JSON.stringify({engine,startupQuota:true,retry:true,unrelatedDataPreserved:true}));
+  }catch(e){failed++;report.push({stage:'startup-quota',error:String(e.stack||e)});console.error('FAIL startup-quota '+e.stack);}finally{await startup.close();}
  }finally{await browser?.close();server.close();fs.writeFileSync(path.join(out,'report.json'),JSON.stringify({engine,report,failed},null,2));}
  if(failed)process.exitCode=1;
 })().catch(e=>{console.error(e);process.exitCode=1;});

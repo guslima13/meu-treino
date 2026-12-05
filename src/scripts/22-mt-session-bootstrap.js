@@ -136,7 +136,7 @@
      }
     }catch(error){
      console.warn('Inicialização bloqueada:',error?.code||error?.message);
-     if(cutover){globalThis.MeuTreinoStartupPending=true;retain=!!repository;block(error?.code==='NEWER_SCHEMA'?'Os dados pertencem a uma versão mais recente. Atualize o aplicativo. Nenhum dado foi alterado.':'Não foi possível inicializar com segurança. Os dados armazenados foram preservados. Não limpe o navegador.',true);if(repository){rescueButton(repository);try{await offerCorruptionReset(repository,error);}catch(_){/* Unknown or recoverable storage: no destructive action. */}}}
+     if(cutover){globalThis.MeuTreinoStartupPending=true;retain=!!repository;block(error?.code==='NEWER_SCHEMA'?'Os dados pertencem a uma versão mais recente. Atualize o aplicativo. Nenhum dado foi alterado.':error?.name==='QuotaExceededError'?'Espaço insuficiente para inicializar com segurança. Os dados armazenados foram preservados. Recomendamos exportar os dados para recuperação, quando disponível, e liberar espaço no dispositivo sem apagar os dados do Meu Treino. Tente novamente.':'Não foi possível inicializar com segurança. Os dados armazenados foram preservados. Não limpe o navegador.',true);if(repository){rescueButton(repository);try{await offerCorruptionReset(repository,error);}catch(_){/* Unknown or recoverable storage: no destructive action. */}}}
      else block('Não foi possível verificar o armazenamento do Meu Treino. Recarregue a página para tentar novamente.',true);
      retry.onclick=()=>location.reload();
      return new Promise(()=>{});

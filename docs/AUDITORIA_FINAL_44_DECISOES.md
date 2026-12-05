@@ -3,17 +3,18 @@
 Data: 04/12/2026. Base auditada: `8ab3b4bea0e87e20c1c43379a888b83e44b0230d`. Fonte normativa: [MANUAL_OFICIAL.md](../MANUAL_OFICIAL.md), pontos 01–42 e complementares 43–44. Não altera decisões, não autoriza publicação. Os nomes de testes abaixo referem-se a arquivos em `tests/` (extensão .cjs); fontes em src quando indicadas.
 
 ## Evidência de execução
+- [Auditoria integrada 47470152060](https://github.com/guslima13/meu-treino/actions/runs/47470152060) e [regressão 47470152062](https://github.com/guslima13/meu-treino/actions/runs/47470152062) aprovadas em 3903ed715.
 - [IndexedDB 47440309483](https://github.com/guslima13/meu-treino/actions/runs/47440309483), commit 5186afb: 17 arquivos de teste aprovados em cada um dos três motores, incluindo entrada padrão, migração, recuperação e offline. Parte das suítes cria fixture em runtime legado e conecta a sessão manualmente; não confundir com cobertura completa do fluxo padrão.
 - [Regressão 47441219274](https://github.com/guslima13/meu-treino/actions/runs/47441219274), commit ed46d0d: cinco suítes aprovadas (integridade, visual, navegadores, acessibilidade, cobertura). Alteração posterior ao teste IndexedDB apenas no arquivo de regressão audit-138.cjs. Não constitui nova execução IndexedDB neste commit.
 - [Segurança 47460542029](https://github.com/guslima13/meu-treino/actions/runs/47460542029), [rascunho/atualização 47457525200](https://github.com/guslima13/meu-treino/actions/runs/47457525200), [corrupção 47445612485](https://github.com/guslima13/meu-treino/actions/runs/47445612485), [capacidade 47463641861](https://github.com/guslima13/meu-treino/actions/runs/47463641861), [quota 47464691120](https://github.com/guslima13/meu-treino/actions/runs/47464691120).
 - [Regressão atual 47468996734](https://github.com/guslima13/meu-treino/actions/runs/47468996734), [IndexedDB atual 47468996953](https://github.com/guslima13/meu-treino/actions/runs/47468996953), [A/B 47468996716](https://github.com/guslima13/meu-treino/actions/runs/47468996716). Relatório de [capacidade e desempenho](CAPACIDADE_INTEGRADA.md).
-- E = evidência favorável nos cenários específicos examinados; P = parcial, pendência ou necessidade de confirmação adicional; N = sem evidência. E não é homologação universal nem autorização de publicação. 33 E, 10 P, 1 N.
+- E = evidência favorável nos cenários específicos examinados; P = parcial, pendência ou necessidade de confirmação adicional; N = sem evidência. E não é homologação universal nem autorização de publicação. 34 E, 9 P, 1 N.
 
 | Nº | Decisão | Estado | Evidência | Avaliação e lacunas |
 |---|---|---|---|---|
 | 01 | Lembrete de backup | E | indexeddb-reminders; workout-ui | 90/7 dias, falha de solicitação, atividade, persistência; verificação de download limitada ao navegador. |
 | 02 | Armazenamento | E | indexeddb-capacity; indexeddb-poc | 24 cenários integrados, histórico de cargas sintético, operações e cópias verificadas. Quota física e pico não medidos. |
-| 03 | Minha Evolução | P | audit-138; regressão visual | Referência semanal e unidades verificadas no legado; falta janela exata de quatro semanas e paridade na entrada padrão. |
+| 03 | Minha Evolução | E | indexeddb-integrated-ui; audit-138 | Quatro semanas exatas, médias 20→50 kg e evolução 150%; quinta semana mantida fora da janela; números e gráfico em 12 combinações motor/resolução. |
 | 04 | Sincronização | E | indexeddb-cutover; indexeddb-backup | Persistência local e transferência via backup; funcionamento offline. |
 | 05 | Recuperação | P | indexeddb-workout-storage; migration; cutover; workout-ui | Abortos e reabertura testados; ampliar quota real, interrupção abrupta e dispositivo físico. |
 | 06 | Código | P | regression; indexeddb | Alterações graduais e cinco suítes verdes; auditoria das rotas finais em curso. |
@@ -58,7 +59,7 @@ Data: 04/12/2026. Base auditada: `8ab3b4bea0e87e20c1c43379a888b83e44b0230d`. Fon
 
 ## Ordem de fechamento das lacunas restantes
 1. Segurança complementar: quota nas demais rotas e interrupção abrupta; manter pendências físicas explícitas.
-2. Auditoria funcional, visual e acessibilidade na entrada padrão: quatro semanas de Minha Evolução, dados persistidos, geometria responsiva, foco, diálogos e axe. Testes novos ainda não executados nesta rodada.
+2. Auditoria funcional, visual e acessibilidade na entrada padrão: quatro semanas de Minha Evolução, dados persistidos, geometria responsiva, foco, diálogos e axe. Aprovado em 47470152060: 120 auditorias sem violações graves/críticas ou overflow horizontal, 12 verificações funcionais/teclado. Itens inconclusivos do axe e inspeção das capturas permanecem pendentes.
 3. Homologação física separada; não substituir por Playwright.
 4. Regularizar README, issues e Manual Oficial; preparar candidata e solicitar aprovação expressa antes de publicar. Main permanece 1.1.41.
 
