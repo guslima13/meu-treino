@@ -41,15 +41,16 @@ const writeReport=()=>{fs.mkdirSync(path.dirname(report),{recursive:true});fs.wr
     stage='generate';row.fixture=await page.evaluate(async({years,scenario})=>{
     const x=structuredClone(state), active=x.trainingLibrary.current;
     const first=weeklyStart(new Date());first.setDate(first.getDate()-7*(52*years-1));
-    const iso=d=>d.toISOString().slice(0,10);
+    // Library periods use Brazilian calendar dates, unlike ISO workout timestamps.
+    const libraryDateOf=d=>d.toLocaleDateString('pt-BR',{timeZone:'UTC',day:'2-digit',month:'2-digit',year:'numeric'});
     const dateAt=(w,d=0)=>{const t=new Date(first);t.setDate(t.getDate()+7*w+d);return t;};
     const byDay=Object.fromEntries(days.map((d,i)=>[d,i<scenario.daysPerWeek?Array.from({length:scenario.exercises},(_,j)=>({id:'sim-'+i+'-'+j,name:'Exercício simulado '+(i+1)+'-'+(j+1),muscle:'Peitoral',equipment:'Barra',execution:'Bilateral',grip:'Pronada',note:'Observação de teste de armazenamento',sets:3,loads:['20','25','30']})):[]]));
     x.workouts=byDay;x.exerciseCatalog=Object.values(byDay).flat();delete x.emptyNewLibrary;
     x.completedWorkouts=[];x.weeklyChecks={};x.weeklyPlans={};x.sessions={};x.futureAdjustments=[];
-    x.trainingLibrary.archived=[];x.trainingLibrary.current={...active,id:years,name:'Ficha '+years,created:iso(dateAt(52*(years-1))),periods:[{start:iso(dateAt(52*(years-1))),end:null}]};x.trainingLibrary.next=years+1;
+    x.trainingLibrary.archived=[];x.trainingLibrary.current={...active,id:years,name:'Ficha '+years,created:libraryDateOf(dateAt(52*(years-1))),periods:[{start:libraryDateOf(dateAt(52*(years-1))),end:null}]};x.trainingLibrary.next=years+1;
     const baseSnapshot={workouts:structuredClone(byDay),checks:{},notes:{},weeklyChecks:{},sessions:{},selectedDay:days[0]};
     for(let y=0;y<years-1;y++){
-     const created=iso(dateAt(52*y)),archived=iso(dateAt(52*(y+1)));
+     const created=libraryDateOf(dateAt(52*y)),archived=libraryDateOf(dateAt(52*(y+1)));
      x.trainingLibrary.archived.push({id:y+1,name:'Ficha '+(y+1),created,archived,periods:[{start:created,end:archived}],snapshot:structuredClone(baseSnapshot)});
     }
     for(let w=0;w<52*years;w++){
@@ -76,7 +77,10 @@ const writeReport=()=>{fs.mkdirSync(path.dirname(report),{recursive:true});fs.wr
     // One opaque synthetic entry per performed exercise models retained bytes.
     x.loadHistory=x.completedWorkouts.flatMap(w=>w.exercises.map(e=>({exerciseId:e.exerciseId,date:w.finishedAt,trainingId:w.trainingId,loads:[...e.loads],unit:e.measureUnit123})));
     const issues=auditIntegrity138(x);if(!isValidWorkoutData(x)||issues.length)throw Error('Fixture inválida: '+issues.slice(0,5).join('; '));
+    const expectedWorkouts=52*years*scenario.daysPerWeek;
+    if(x.completedWorkouts.length!==expectedWorkouts||x.loadHistory.length!==expectedWorkouts*scenario.exercises)throw Error('Volume sintético inesperado');
     const normalized=normalizeState(structuredClone(x));
+    if(normalized.completedWorkouts.length!==expectedWorkouts||normalized.loadHistory.length!==x.loadHistory.length||normalized.trainingLibrary.archived.length!==years-1)throw Error('Normalização alterou volumes esperados');
     const payload=prepareBackupPayload(normalized,null,{});
     const enc=new TextEncoder(),hash=async v=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(JSON.stringify(v)))),b=>b.toString(16).padStart(2,'0')).join('');
     const history=normalized.completedWorkouts.map(w=>[w.id,w.week,w.trainingId,w.startedAt,w.finishedAt,w.exercises.map(e=>[e.exerciseId,e.loads,e.completedSets])]);
