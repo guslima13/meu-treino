@@ -348,6 +348,46 @@ function weekly133Info(){
   if(target)target.innerHTML=weekly133StatusItems().map(row=>'<div>'+row[1]+'<span><strong>'+esc(row[2])+'</strong><br>'+esc(row[3])+'</span></div>').join('');
 }
 function weeklyPeriods(){const start=new Date(weekKey()+'T00:00:00');return [0,1,2,3].map(n=>{const d=new Date(start);d.setDate(d.getDate()-7*n);return d;});}
+function weeklyChartSvg(chartWeeks,aerobic=false){
+    const available=chartWeeks.map((w,i)=>({...w,i})).filter(w=>w.average!==null);
+    if(!available.length)return '';
+    const compact=window.matchMedia('(max-width: 600px)').matches;
+    const height=compact?340:410,top=52,bottom=76,axisFont=compact?11:12,font=compact?11:14;
+    const vals=available.map(w=>w.average), min=Math.min(...vals),max=Math.max(...vals),pad=Math.max((max-min)*.15,1),low=Math.max(0,min-pad),high=max+pad;
+    const measure=document.createElement('canvas').getContext('2d'),family=getComputedStyle(document.body).fontFamily;
+    const textWidth=(value,size,weight=400)=>{if(!measure)return value.length*size;measure.font=weight+' '+size+'px '+family;return measure.measureText(value).width;};
+    const ticks=[0,.25,.5,.75,1].map(f=>({f,label:aerobic?formatDurationLabel(high-f*(high-low)):(high-f*(high-low)).toLocaleString('pt-BR',{maximumFractionDigits:1})}));
+    const weekLabels=chartWeeks.map((w,i)=>w.current?'Sem. 1 (atual)':'Sem. '+(chartWeeks.length-i));
+    // Reserve measured axis gutters, plus an explicit exclusion zone for data labels.
+    const left=Math.max(compact?55:75,Math.ceil(Math.max(...ticks.map(t=>textWidth(t.label,axisFont)))+19));
+    const right=Math.max(compact?38:48,Math.ceil(textWidth(weekLabels.at(-1),axisFont)/2+10));
+    const width=Math.max(compact?360:680,left+right+180);
+    const x=i=>left+i*(width-left-right)/Math.max(1,chartWeeks.length-1),y=v=>top+(high-v)/(high-low)*(height-top-bottom);
+    const grid=ticks.map(({f,label})=>{const yy=top+f*(height-top-bottom);return `<line class="gridline" x1="${left}" y1="${yy}" x2="${width-right}" y2="${yy}"/><text class="weekly-axis-y" x="${left-9}" y="${yy+4}" text-anchor="end">${esc(label)}</text>`}).join('');
+    // Interrompe a linha em semanas sem dados, sem sugerir uma evolução inexistente.
+    let paths='';for(let i=1;i<chartWeeks.length;i++){const a=chartWeeks[i-1],b=chartWeeks[i];if(a.average!==null&&b.average!==null)paths+=`<line class="trend${b.current?' current-trend':''}" x1="${x(i-1)}" y1="${y(a.average)}" x2="${x(i)}" y2="${y(b.average)}"/>`;}
+    // Reserve two horizontal bands outside the trend, with collision-checked local labels.
+    const segments=[];for(let i=1;i<chartWeeks.length;i++){const a=chartWeeks[i-1],b=chartWeeks[i];if(a.average!==null&&b.average!==null)segments.push({x1:x(i-1),y1:y(a.average),x2:x(i),y2:y(b.average)});}
+    const boxes=[],safeLeft=left+8,safeRight=width-8,safeBottom=height-19-axisFont-10;
+    const overlap=(a,b)=>a.l<b.r&&a.r>b.l&&a.t<b.b&&a.b>b.t;
+    const hits=(b,seg)=>{const l=Math.max(b.l-4,seg.x1),r=Math.min(b.r+4,seg.x2);if(l>r)return false;const at=xx=>seg.y1+(seg.y2-seg.y1)*(xx-seg.x1)/(seg.x2-seg.x1);return Math.min(at(l),at(r))<=b.b+4&&Math.max(at(l),at(r))>=b.t-4;};
+    const dots=available.map(w=>{
+      const px=x(w.i),py=y(w.average),value=weeklyFmtAvg(w.average,aerobic);
+      const bw=Math.max(24,textWidth(value,font,700)+8);
+      const clampX=n=>Math.max(safeLeft+bw/2,Math.min(safeRight-bw/2,n));
+      const boxAt=(cx,base)=>({l:cx-bw/2,r:cx+bw/2,t:base-font-3,b:base+4});
+      const fits=(cx,base)=>{const b=boxAt(cx,base);return b.l>=safeLeft-.01&&b.r<=safeRight+.01&&b.t>=4&&b.b<=safeBottom&&!segments.some(seg=>hits(b,seg))&&!boxes.some(o=>overlap(b,o))&&!available.some(o=>{const ox=x(o.i),oy=y(o.average);return ox>=b.l-6&&ox<=b.r+6&&oy>=b.t-6&&oy<=b.b+6;});};
+      const candidates=[];
+      for(const base of [py-16,py+font+14,py-34,py+font+32,font+8,top-12,height-bottom+font+15,safeBottom-4])for(const cx of [clampX(px),clampX(px-bw/4),clampX(px+bw/4)])candidates.push({cx,base});
+      const pos=candidates.find(p=>fits(p.cx,p.base));
+      if(pos)boxes.push(boxAt(pos.cx,pos.base));
+      const dot=`<circle class="dot${w.current?' current-dot':''}${w.i===available[available.length-1].i?' weekly131-latest-dot':''}" cx="${px}" cy="${py}" r="${w.i===available[available.length-1].i?(compact?5:6.5):(compact?3.5:5)}"><title>${w.current?'Semana 1 (Atual)':'Semana '+(chartWeeks.length-w.i)}: ${esc(value)}</title></circle>`;
+      // If a very long label cannot fit safely, its full value remains in the legend and point tooltip.
+      return dot+(pos?`<text class="weekly-point-label" x="${pos.cx}" y="${pos.base}" text-anchor="middle" style="font-size:${font}px" font-weight="700">${esc(value)}</text>`:'');
+    }).join('');
+    const labels=chartWeeks.map((w,i)=>`<text x="${x(i)}" y="${height-19}" text-anchor="middle" class="weekly-axis-x${w.current?' current-label':''}">${weekLabels[i]}</text>`).join('');
+    return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Média de ${aerobic?'tempos':'cargas'} por semana, da mais antiga à mais recente, com lacunas nas semanas sem dados">${grid}${paths}${dots}${labels}</svg>`;
+}
 function renderWeeklyEvolution(mode='all'){
   weeklyLastRenderedWeek=weekKey();
   const page=document.getElementById('weeklyEvolutionPage');if(!page||page.hidden)return;
@@ -439,36 +479,7 @@ function renderWeeklyEvolution(mode='all'){
     const available=chartWeeks.map((w,i)=>({...w,i})).filter(w=>w.average!==null);
      const legend=`<div class="weekly-chart-legend weekly131-legend"><h3>Médias por semana</h3>${weeks.map((w,i)=>`<div class="weekly131-legend-row${w.current?' weekly131-legend-current':''}"><span><strong>${w.current?'Semana 1 (Atual)':'Semana '+(i+1)}</strong><small>${esc(w.label)}</small></span><span class="weekly131-legend-value"><span class="weekly132-average">${w.average!==null?esc(weeklyFmtAvg(w.average,aerobic)):'—'}</span><span class="weekly132-statuses">${weeklyChartStatuses132(w)}</span></span></div>`).join('')}${weeklyChartKey132()}</div>`;
     if(!available.length){return `${periodSummary}<div class="weekly-chart-wrap"><div class="summary-empty-state weekly131-empty"><strong>Sem médias para exibir</strong><span>Não há séries concluídas com registros válidos no período.</span></div></div>${legend}`;}
-    const compact=window.matchMedia('(max-width: 600px)').matches;
-    const width=compact?360:680,height=compact?340:410,left=compact?55:75,right=compact?38:48,top=52,bottom=76;
-    const vals=available.map(w=>w.average), min=Math.min(...vals),max=Math.max(...vals),pad=Math.max((max-min)*.15,1),low=Math.max(0,min-pad),high=max+pad;
-    const x=i=>left+i*(width-left-right)/Math.max(1,chartWeeks.length-1),y=v=>top+(high-v)/(high-low)*(height-top-bottom);
-    const grid=[0,.25,.5,.75,1].map(f=>{const yy=top+f*(height-top-bottom);return `<line class="gridline" x1="${left}" y1="${yy}" x2="${width-right}" y2="${yy}"/><text x="${left-9}" y="${yy+4}" text-anchor="end">${esc(aerobic?formatDurationLabel(high-f*(high-low)):(high-f*(high-low)).toLocaleString('pt-BR',{maximumFractionDigits:1}))}</text>`}).join('');
-    // Interrompe a linha em semanas sem dados, sem sugerir uma evolução inexistente.
-    let paths='';for(let i=1;i<chartWeeks.length;i++){const a=chartWeeks[i-1],b=chartWeeks[i];if(a.average!==null&&b.average!==null)paths+=`<line class="trend${b.current?' current-trend':''}" x1="${x(i-1)}" y1="${y(a.average)}" x2="${x(i)}" y2="${y(b.average)}"/>`;}
-    // Reserve two horizontal bands outside the trend, with collision-checked local labels.
-    const segments=[];for(let i=1;i<chartWeeks.length;i++){const a=chartWeeks[i-1],b=chartWeeks[i];if(a.average!==null&&b.average!==null)segments.push({x1:x(i-1),y1:y(a.average),x2:x(i),y2:y(b.average)});}
-    const boxes=[],font=compact?11:14;
-    const measure=document.createElement('canvas').getContext('2d');
-    if(measure)measure.font='700 '+font+'px '+getComputedStyle(document.body).fontFamily;
-    const overlap=(a,b)=>a.l<b.r&&a.r>b.l&&a.t<b.b&&a.b>b.t;
-    const hits=(b,seg)=>{const l=Math.max(b.l-4,seg.x1),r=Math.min(b.r+4,seg.x2);if(l>r)return false;const at=xx=>seg.y1+(seg.y2-seg.y1)*(xx-seg.x1)/(seg.x2-seg.x1);return Math.min(at(l),at(r))<=b.b+4&&Math.max(at(l),at(r))>=b.t-4;};
-    const dots=available.map(w=>{
-      const px=x(w.i),py=y(w.average),value=weeklyFmtAvg(w.average,aerobic);
-      const bw=Math.max(24,(measure?measure.measureText(value).width:value.length*font)+8);
-      const clampX=n=>Math.max(bw/2+2,Math.min(width-bw/2-2,n));
-      const boxAt=(cx,base)=>({l:cx-bw/2,r:cx+bw/2,t:base-font-3,b:base+4});
-      const fits=(cx,base)=>{const b=boxAt(cx,base);return b.l>=0&&b.r<=width&&b.t>=0&&b.b<height-27&&!segments.some(seg=>hits(b,seg))&&!boxes.some(o=>overlap(b,o))&&!available.some(o=>{const ox=x(o.i),oy=y(o.average);return ox>=b.l-6&&ox<=b.r+6&&oy>=b.t-6&&oy<=b.b+6;});};
-      const candidates=[];
-      for(const base of [py-16,py+font+14,py-34,py+font+32,font+5,top-12,height-bottom+font+15,height-34])for(const cx of [clampX(px),clampX(px-bw/4),clampX(px+bw/4)])candidates.push({cx,base});
-      const pos=candidates.find(p=>fits(p.cx,p.base));
-      if(pos)boxes.push(boxAt(pos.cx,pos.base));
-      const dot=`<circle class="dot${w.current?' current-dot':''}${w.i===available[available.length-1].i?' weekly131-latest-dot':''}" cx="${px}" cy="${py}" r="${w.i===available[available.length-1].i?(compact?5:6.5):(compact?3.5:5)}"><title>${w.current?'Semana 1 (Atual)':'Semana '+(chartWeeks.length-w.i)}: ${esc(value)}</title></circle>`;
-      // If a very long label cannot fit safely, its full value remains in the legend and point tooltip.
-      return dot+(pos?`<text class="weekly-point-label" x="${pos.cx}" y="${pos.base}" text-anchor="middle" style="font-size:${font}px" font-weight="700">${esc(value)}</text>`:'');
-    }).join('');
-    const labels=chartWeeks.map((w,i)=>`<text x="${x(i)}" y="${height-19}" text-anchor="middle" class="${w.current?'current-label':''}">${w.current?'Sem. 1 (atual)':'Sem. '+(chartWeeks.length-i)}</text>`).join('');
-    return `${periodSummary}<div class="weekly-chart-wrap weekly131-chart"><div class="weekly131-section-heading"><h3>Média por semana</h3><span>${aerobic?'Tempo':'Carga'}</span></div><svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Média de ${aerobic?'tempos':'cargas'} por semana, da mais antiga à mais recente, com lacunas nas semanas sem dados">${grid}${paths}${dots}${labels}</svg><p class="weekly131-chart-note"><i aria-hidden="true"></i> Última média válida · Séries concluídas</p></div>${legend}`;
+    return `${periodSummary}<div class="weekly-chart-wrap weekly131-chart"><div class="weekly131-section-heading"><h3>Média por semana</h3><span>${aerobic?'Tempo':'Carga'}</span></div>${weeklyChartSvg(chartWeeks,aerobic)}<p class="weekly131-chart-note"><i aria-hidden="true"></i> Última média válida · Séries concluídas</p></div>${legend}`;
   }
   }
   const target=document.getElementById('weeklyEvolutionContent');
