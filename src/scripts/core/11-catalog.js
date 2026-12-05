@@ -736,8 +736,8 @@ function addCatalogValue(category){
   const inputIds={muscle:'newMuscle',equipment:'newEquipment',execution:'newExecution',grip:'newGrip'};
   const input=document.getElementById(inputIds[category]);
   const value=String(input?.value||'').trim();
-  if(category==='muscle'){openNewMuscle124(value);return;}
   if(!value){showCatalogNotice('Aviso',`Informe uma opção para ${catalogLabels[category]}.`);return;}
+  if(category==='muscle'){openNewMuscle124(value);return;}
   const exists=getCatalogValues(category,true).some(item=>comparisonKey(item)===comparisonKey(value));
   if(exists){
     showCatalogNotice('Aviso',`Esse atributo já está cadastrado.`);
