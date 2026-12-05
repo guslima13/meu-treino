@@ -157,6 +157,11 @@ function weeklyEvolutionIdentity(e,x=state){
  return JSON.stringify([historyIdentity(e,x)]);
 }
 function recordEvolutionVersions(x){
+ // Scope the cache to a single normalization; raw string keys only.
+ // Keep the same comparisonKey, fallback, identity and serialization.
+ const attributeKeys=new Map();
+ const keyOf=v=>{if(typeof v!=='string')return comparisonKey(v);if(attributeKeys.has(v))return attributeKeys.get(v);const k=comparisonKey(v);if(attributeKeys.size<1024)attributeKeys.set(v,k);return k;};
+ const versionOf=(id,e)=>JSON.stringify([id,...['muscle','equipment','execution'].map(k=>keyOf(e[k]||'-'))]);
  for(const w of x.completedWorkouts||[])for(const e of w.exercises||[]){
   const id=historyIdentity(e,x),snap=e.evolutionAttributesSnapshot||{};
   let execution=e.execution??snap.execution;
@@ -164,11 +169,11 @@ function recordEvolutionVersions(x){
   if(execution===undefined&&typeof e.evolutionVersion==='string'){try{const old=JSON.parse(e.evolutionVersion);if(Array.isArray(old)&&old.length===4)execution=old[2];}catch(_){}}
   if(execution===undefined){const candidates=(x.exerciseCatalog||[]).filter(a=>a.id===id&&comparisonKey(a.muscle||'-')===comparisonKey(e.muscle||'-')&&comparisonKey(a.equipment||'-')===comparisonKey(e.equipment||'-')&&(e.grip===undefined||comparisonKey(a.grip||'-')===comparisonKey(e.grip||'-')));if(candidates.length===1)execution=candidates[0].execution;}
   const attrs={muscle:e.muscle??snap.muscle??'-',equipment:e.equipment??snap.equipment??'-',execution:execution??'-'};
-  e.evolutionVersion=JSON.stringify([id,...evolutionAttributes(attrs)]);
+  e.evolutionVersion=versionOf(id,attrs);
   e.evolutionAttributesSnapshot=Object.fromEntries(Object.entries(attrs).map(([k,v])=>[k,String(v)]));
  }
  for(const [week,plan] of Object.entries(x.weeklyPlans||{})){
-  const merged=new Map();for(const e of plan){const version=evolutionVersion(e,x),key=JSON.stringify([e.trainingId??null,planningCycle122(e),e.day,version]);const old=merged.get(key);if(!old||Number(e.sets)>Number(old.sets))merged.set(key,{...e,version});}x.weeklyPlans[week]=[...merged.values()];
+  const merged=new Map();for(const e of plan){const version=versionOf(historyIdentity(e,x),e),key=JSON.stringify([e.trainingId??null,planningCycle122(e),e.day,version]);const old=merged.get(key);if(!old||Number(e.sets)>Number(old.sets))merged.set(key,{...e,version});}x.weeklyPlans[week]=[...merged.values()];
  }
 }
 // A planning cycle survives an exceptional same-day return, but a normal activation starts a new one.

@@ -7,6 +7,9 @@ const playwright=require('playwright'),engine=process.argv[2]||'webkit',root=pat
 const commits={before:process.env.MT_AB_BASELINE||'66e8e4e0d1da02d1791b68226cf3e8c669b6c4c2',after:execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim()};
 const html=Object.fromEntries(Object.entries(commits).map(([key,sha])=>[key,execFileSync('git',['show',sha+':index.html'],{cwd:root,maxBuffer:20*1024*1024})]));
 assert.notDeepEqual(html.before,html.after);
+const referenceFile=execFileSync('git',['show',commits.before+':src/scripts/core/19-weekly-evolution.js'],{cwd:root,encoding:'utf8'});
+const referenceSource=referenceFile.slice(referenceFile.indexOf('function recordEvolutionVersions(x){'),referenceFile.indexOf('// A planning cycle survives'));
+assert.ok(referenceSource.startsWith('function recordEvolutionVersions(x){'));
 const timeout=120000,report=path.join(root,'reports','performance-storage-'+engine+'.json');
 const result={engine,commits,method:'Sequential paired runs in the same runner; four pairs per size, AB/BA/AB/BA; identical backup; 2 warmup and 6 measured series toggles per trial; wall clock, no instrumentation during mark samples; separate diagnostics of query time, native snapshot bytes, DOM mutation counts and Chromium JS heap after GC; fresh isolated context per trial; no physical device claim',trials:[],summaries:[]};
 const write=()=>{fs.mkdirSync(path.dirname(report),{recursive:true});fs.writeFileSync(report,JSON.stringify(result,null,2)+'\n');};
@@ -109,7 +112,7 @@ async function trial(browser,variant,years,pair,fixture){
   // after explicit GC, not peak memory or total browser process memory.
   if(engine==='chromium')cdp=await ctx.newCDPSession(page);
   const heapBefore=await heap();
-  const query=await page.evaluate(async()=>{
+  const query=await page.evaluate(async referenceSource=>{
    const measure=(fn,n)=>{let value;const t=performance.now();for(let i=0;i<n;i++)value=fn();return {ms:(performance.now()-t)/n,value};};
    const meta=measure(()=>MeuTreinoWorkoutUI.readSetting('meuTreinoMenuDescriptionsExpanded'),20);
    const summary=measure(()=>summaryLoadsMarkup(),5);
@@ -127,9 +130,18 @@ async function trial(browser,variant,years,pair,fixture){
      if(JSON.stringify(direct)!==JSON.stringify(scoped))throw Error('Scoped weekly query differs from full scan');
     }finally{state.completedWorkouts=original;}
    }
+   const reference=new Function('return ('+referenceSource+')')();
+   // Compare complete outputs, not just the displayed summary. Exercise the
+   // legacy execution fallback and duplicated planning entries on isolated data.
+   const input=structuredClone(state),sample=input.completedWorkouts?.[0]?.exercises?.[0];
+   if(sample){delete sample.execution;delete sample.evolutionAttributesSnapshot;sample.evolutionVersion=JSON.stringify([sample.exerciseId,'  Árvore  ','Bilateral','-']);}
+   const plan=Object.values(input.weeklyPlans||{})[0];if(plan?.length)plan.push({...plan[0],sets:Number(plan[0].sets)+1});
+   const expected=structuredClone(input),actual=structuredClone(input);reference(expected);recordEvolutionVersions(actual);
+   if(JSON.stringify(expected)!==JSON.stringify(actual))throw Error('Normalization differs from pinned reference');
+   const copies=Array.from({length:3},()=>structuredClone(state));const t0=performance.now();for(const c of copies)recordEvolutionVersions(c);const normalizationMs=(performance.now()-t0)/copies.length;
    const hash=async v=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(v)))),b=>b.toString(16).padStart(2,'0')).join('');
-   return {metadataMs:meta.ms,summaryMs:summary.ms,evolutionMs:evolution.ms,summaryHash:await hash(summary.value),evolutionHash:await hash(evolution.value)};
-  });
+   return {normalizationMs,metadataMs:meta.ms,summaryMs:summary.ms,evolutionMs:evolution.ms,summaryHash:await hash(summary.value),evolutionHash:await hash(evolution.value)};
+  },referenceSource);
   const heapAfterQueries=await heap();
   // Each pair starts from equivalent logical data. Same series is toggled
   // on/off, with two warmup operations excluded from the measurements.
@@ -179,7 +191,7 @@ async function trial(browser,variant,years,pair,fixture){
    const trials=result.trials.filter(t=>t.years===years),before=trials.filter(t=>t.variant==='before'),after=trials.filter(t=>t.variant==='after');
    for(const b of before){const a=after.find(t=>t.pair===b.pair);assert.equal(a.query.summaryHash,b.query.summaryHash,'Resumo divergente');assert.equal(a.query.evolutionHash,b.query.evolutionHash,'Evolução divergente');}
    const metric=fn=>({before:round(median(before.map(fn))),after:round(median(after.map(fn)))});
-   const extra={metadataMs:metric(t=>t.query.metadataMs),summaryMs:metric(t=>t.query.summaryMs),evolutionMs:metric(t=>t.query.evolutionMs),snapshotLogicalBytes:metric(t=>t.diagnostic.logicalBytes),nativeWrites:metric(t=>t.diagnostic.writes),domMutations:metric(t=>t.diagnostic.domMutations),addedNodes:metric(t=>t.diagnostic.added),heapAfterMarks:engine==='chromium'?metric(t=>t.heapAfterMarks.usedSize):null};
+   const extra={normalizationMs:metric(t=>t.query.normalizationMs),metadataMs:metric(t=>t.query.metadataMs),summaryMs:metric(t=>t.query.summaryMs),evolutionMs:metric(t=>t.query.evolutionMs),snapshotLogicalBytes:metric(t=>t.diagnostic.logicalBytes),nativeWrites:metric(t=>t.diagnostic.writes),domMutations:metric(t=>t.diagnostic.domMutations),addedNodes:metric(t=>t.diagnostic.added),heapAfterMarks:engine==='chromium'?metric(t=>t.heapAfterMarks.usedSize):null};
    const pairs=before.map(b=>{const a=after.find(t=>t.pair===b.pair);return {pair:b.pair,before:b.medianMs,after:a.medianMs,ratio:round(100*a.medianMs/b.medianMs)};});
    const b=median(before.map(t=>t.medianMs)),a=median(after.map(t=>t.medianMs));
    const summary={years,beforeMedianMs:round(b),afterMedianMs:round(a),changePercent:round(100*(a/b-1)),pairedMedianChangePercent:round(median(pairs.map(p=>p.ratio))-100),pairs,samplesPerVariant:24,allIntegrityChecks:true,extra};
