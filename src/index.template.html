@@ -256,19 +256,21 @@
     <div class="confirm-actions"><button type="button" class="btn" onclick="document.getElementById('dataBackupMenu').hidden=true">Voltar</button></div>
   </section>
 </div>
-<div class="confirm-backdrop" id="storageDetails" hidden>
- <section class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="storageDetailsTitle">
-  <h2 id="storageDetailsTitle">Armazenamento</h2>
-  <p>Consulte o espaço utilizado e revise os históricos antigos.</p>
+<section class="summary-page" id="storageDetails" hidden aria-labelledby="storageDetailsTitle">
+ <div class="summary-page-shell">
+  <div class="summary-page-topline"><span class="eyebrow">GERENCIAMENTO</span><button type="button" class="btn summary-back-btn" id="storageClose" aria-describedby="storageCloseHelp">Voltar</button></div>
+  <h1 id="storageDetailsTitle">ARMAZENAMENTO</h1>
+  <p class="summary-page-intro">Consulte o espaço utilizado e gerencie históricos com segurança.</p>
+  <span id="storageCloseHelp" class="storage-help">Retorna ao treino sem excluir dados.</span>
   <div id="storageDetailsContent" aria-live="polite"></div>
-  <div class="confirm-actions">
-   <button type="button" class="btn" id="storageRefresh">Atualizar</button>
-   <button type="button" class="btn primary" id="storageReview" disabled>Revisar limpeza</button>
-   <button type="button" class="btn" id="storageBackup">Exportar backup</button>
-   <button type="button" class="btn" id="storageClose">Voltar</button>
-  </div>
- </section>
-</div>
+  <section class="storage-block storage-actions" aria-labelledby="storageActionsTitle">
+   <h2 id="storageActionsTitle">Ações</h2>
+   <div class="storage-action"><button type="button" class="btn" id="storageRefresh" aria-describedby="storageRefreshHelp">Atualizar</button><p id="storageRefreshHelp" class="storage-note">Recalcula os valores exibidos, sem excluir dados.</p></div>
+   <div class="storage-action"><button type="button" class="btn" id="storageBackup" aria-describedby="storageBackupHelp">Exportar backup</button><p id="storageBackupHelp" class="storage-note">Abre a confirmação para baixar uma cópia de segurança.</p></div>
+   <div class="storage-action"><button type="button" class="btn primary" id="storageReview" aria-describedby="storageReviewHelp" disabled>Revisar limpeza</button><p id="storageReviewHelp" class="storage-note">Mostra o período e os registros elegíveis. Só exclui após sua confirmação.</p></div>
+  </section>
+ </div>
+</section>
 <div class="confirm-backdrop" id="libraryConfirm" hidden style="z-index:10000"><section class="confirm-dialog" role="dialog" aria-modal="true"><h2 id="libraryConfirmTitle"></h2><p id="libraryConfirmText"></p><div id="libraryRestoreDetails" hidden></div><p id="libraryRestoreAfter" hidden>As informações serão restauradas no cadastro ao confirmar a reativação.</p><div class="confirm-actions"><button class="btn" onclick="closeLibraryConfirm()">Voltar</button><button class="btn primary" onclick="confirmLibraryAction()">Confirmar</button></div></section></div>
 <style>__MT_SOURCE_BLOCK_03__</style>
 <div class="confirm-backdrop" id="libraryRename" hidden><section class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="libraryRenameTitle"><h2 id="libraryRenameTitle">Renomear treino</h2><form id="libraryRenameForm"><div class="field"><label for="libraryRenameInput">Nome do treino</label><input id="libraryRenameInput" required maxlength="100" autocomplete="off"></div><div class="confirm-actions"><button type="button" class="btn" onclick="auditDiscardForm('libraryRenameForm',closeLibraryRename)">Voltar</button><button type="submit" class="btn primary">Salvar</button></div></form></section></div>
