@@ -24,6 +24,17 @@ const server=http.createServer((req,res)=>{const pathname=new URL(req.url,'http:
  await p.addScriptTag({path:require.resolve('axe-core/axe.min.js')});
  const a11y=await p.evaluate(async()=>{const r=await axe.run(document.getElementById('storageDetails'),{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}});return {violations:r.violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)})),incomplete:r.incomplete.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)}))};});
  console.log(JSON.stringify({engine,storageAccessibility:a11y}));assert.deepEqual(a11y.violations,[]);
+ // Measure the two previously inconclusive targets in every engine,
+ // including when axe marks them conclusive. No change to production CSS.
+ const {calibrate,runRenderedContrast}=require('./rendered-contrast.cjs');
+ await calibrate(p);
+ const rendered=await runRenderedContrast(p,[['#storageDetailsTitle'],['section[aria-labelledby="storageDetailsTitle"] > p']]);
+ console.log(JSON.stringify({engine,storageRenderedContrast:rendered}));
+ assert.equal(rendered.length,2);
+ // A rendered-review result requires investigation, not automatic CSS changes.
+ assert.ok(!rendered.some(r=>r.status==='rendered-review'),JSON.stringify(rendered));
+ fs.mkdirSync(path.join(root,'reports'),{recursive:true});
+ fs.writeFileSync(path.join(root,'reports','storage-contrast-'+engine+'.json'),JSON.stringify({engine,a11y,rendered},null,2));
  const dates=await p.evaluate(()=>[['2027-01-02','2026-07-01','2026-06-21','2026-06-28'],['2024-03-02','2023-09-01','2023-08-20','2023-08-27'],['2024-08-02','2024-02-01','2024-01-21','2024-01-28']].map(([now,cutoff,older,transition])=>{const x=structuredClone(state);x.weeklyChecks={[older]:{},[transition]:{}};const plan=historyCleanupPlan(x,new Date(now+'T12:00:00'));return {cutoff:plan.cutoff,expected:cutoff,oldRemoved:!Object.hasOwn(plan.candidate.weeklyChecks,older),transitionKept:Object.hasOwn(plan.candidate.weeklyChecks,transition)};}));
  for(const d of dates){assert.equal(d.cutoff,d.expected);assert.equal(d.oldRemoved,true);assert.equal(d.transitionKept,true);}
  console.log(JSON.stringify({engine,calendarBoundaries:dates}));
