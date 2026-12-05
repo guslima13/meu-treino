@@ -270,7 +270,9 @@ const writeReport=()=>{fs.mkdirSync(path.dirname(report),{recursive:true});fs.wr
     assert.equal(row.profile.metrics.validateShape.calls,3);
     assert.equal(row.profile.metrics.validateIntegrity.calls,3);
     assert.equal(row.profile.metrics.nativePut.calls,1);
-    assert.equal(row.profile.metrics.clone.calls,6,'Second optimization must remove two defensive copies');
+    // Two deep copies still protect the mutable candidate and pending patch.
+    // Text-only envelopes are independently copied; adapter isolation tests cover both object layers.
+    assert.equal(row.profile.metrics.clone.calls,2,'Text envelope optimization retains the two mutable defensive copies');
     console.log(JSON.stringify({engine,years,scenario:row.scenario,profile:row.profile}));
     if(years===10){
      stage='quotaFinish';await quotaFailure(()=>page.locator('#finishWorkoutBtn').click(),async()=>{assert.equal(await page.evaluate(()=>state.sessions[day].status),'active');assert.equal(await page.evaluate(()=>state.completedWorkouts.length),beforeWorkout.workouts);});
