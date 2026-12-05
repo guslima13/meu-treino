@@ -1,7 +1,7 @@
 // Real automatic startup in the staged audit entry point; no manual attach.
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
 const playwright=require('playwright'),engine=process.argv[2]||'chromium',root=path.resolve(__dirname,'..');
-let simulateUpdate=false;
+let simulateUpdate=false,simulateFailedUpdate=false;
 const server=http.createServer((req,res)=>{
  const pathname=new URL(req.url,'http://localhost').pathname;
  // Real same-origin blank document for fixtures, without running app startup.
@@ -9,6 +9,7 @@ const server=http.createServer((req,res)=>{
  const file=path.resolve(root,'.'+(pathname==='/'?'/index.html':pathname));
  if(!file.startsWith(root+path.sep))return res.writeHead(403).end();
  let body;try{body=fs.readFileSync(file);}catch{return res.writeHead(404).end();}
+ if(simulateFailedUpdate&&pathname==='/service-worker.js')body=Buffer.from(body.toString('utf8').replace(/meu-treino-v\d+/,'meu-treino-v998').replace('const FILES_TO_CACHE = [',"const FILES_TO_CACHE = ['./missing-install-resource.html',"));
  if(simulateUpdate&&pathname==='/service-worker.js')body=Buffer.from(body.toString('utf8').replace(/meu-treino-v\d+/,'meu-treino-v999'));
  res.writeHead(200,{'Cache-Control':'no-store','Content-Type':file.endsWith('.html')?'text/html; charset=utf-8':file.endsWith('.js')?'text/javascript':'application/octet-stream'});res.end(body);
 });
@@ -192,6 +193,98 @@ const server=http.createServer((req,res)=>{
   await page.reload();await assertReady(page);assert.deepEqual(await rawRead(page),migrated);
  });
  console.log(JSON.stringify({engine,startupLegacyRecovery:true,startupIndexedDBRecovery:true,unrecoverableBlocked:true,emergencyEvidence:true,atomicMigrationAbort:true,retryMigration:true,idempotentReopen:true,legacyUntouched:true}));
+ // Decision 34: no lock capability must block before hydration or writes.
+ await startupScenario(fixture,async(page,before)=>{
+  await page.addInitScript(()=>Object.defineProperty(navigator,'locks',{configurable:true,value:undefined}));
+  await page.goto(url);await waitGate(page);
+  assert.equal(await page.locator('#mtSessionGate').isVisible(),true);
+  assert.match(await page.locator('#mtSessionMessage').textContent(),/proteção necessária/);
+  assert.equal(await page.locator('#mtSessionRetry').isHidden(),true);
+  assert.equal(await page.evaluate(()=>typeof state),'undefined');
+  assert.equal(await page.evaluate(()=>MeuTreinoWorkoutUI.active),false);
+  assert.equal(await rawRead(page),null);assert.deepEqual(await sourceRead(page),before);
+ });
+ // Decision 30: original day expires without any completed set or history.
+ await startupScenario(fixture,async page=>{
+  await page.goto(url);await assertReady(page);
+  const initial=JSON.parse((await rawRead(page)).values[K]);
+  await page.locator('#startWorkoutBtn').click();
+  await page.waitForFunction(()=>!MeuTreinoWorkoutUI.busy&&state.sessions.Quinta.status==='active');
+  await page.clock.setFixedTime(new Date('2026-12-03T23:35:00Z'));await page.reload();await assertReady(page);
+  await page.locator('#forgottenWorkoutConfirm').waitFor({state:'visible'});
+  await page.clock.setFixedTime(new Date('2026-12-04T08:00:00Z'));await page.reload();await assertReady(page);
+  const expired=JSON.parse((await rawRead(page)).values[K]);
+  assert.equal(expired.sessions.Quinta.status,'idle');assert.equal(expired.sessions.Quinta.startedAt,null);
+  assert.deepEqual(expired.completedWorkouts,initial.completedWorkouts);assert.deepEqual(expired.workouts,initial.workouts);
+  assert.deepEqual(expired.loadHistory,initial.loadHistory);
+  assert.equal((expired.weeklyChecks['2026-11-29']?.Quinta_0||[]).some(Boolean),false);
+  const snapshot=await rawRead(page);await page.reload();await assertReady(page);assert.deepEqual(await rawRead(page),snapshot);
+ });
+ console.log(JSON.stringify({engine,missingWebLocksBlocked:true,emptyExpiredWorkoutCancelled:true,historyUnchanged:true}));
+ // Decisions 18, 19, 35: exercise the real worker and UI, including an
+ // installation that fails because a required precache resource is missing.
+ const safetyUpdateCtx=await browser.newContext({serviceWorkers:'allow',timezoneId:'UTC'});
+ try{
+  const page=await safetyUpdateCtx.newPage();await page.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));
+  await page.goto(base+'startup-fixture.html');await page.evaluate(entries=>{for(const [k,v] of Object.entries(entries))if(v!==null)localStorage.setItem(k,v);localStorage.setItem('otherAppKey','preservar');},fixture);
+  const source=await sourceRead(page);
+  await page.goto(url);await assertReady(page);await page.waitForFunction(()=>!!navigator.serviceWorker.controller,{},{timeout:20000});
+  const original=await rawRead(page);
+  simulateFailedUpdate=true;
+  await page.evaluate(async()=>{
+   const reg=await navigator.serviceWorker.ready,active=reg.active;
+   window.failedInstallRedundant=false;window.originalActiveWorker=active;
+   reg.addEventListener('updatefound',()=>{const w=reg.installing;if(!w)return;const inspect=()=>{if(w.state==='redundant')window.failedInstallRedundant=true;};w.addEventListener('statechange',inspect);inspect();},{once:true});
+   try{await reg.update();}catch(_){}
+  });
+  await page.waitForFunction(async()=>{const reg=await navigator.serviceWorker.getRegistration();return window.failedInstallRedundant&&reg.active===window.originalActiveWorker&&!reg.waiting&&!reg.installing;},{},{timeout:20000});
+  assert.equal(await page.locator('#safeUpdateDialog').count(),0);assert.deepEqual(await rawRead(page),original);
+  // Even offline, the old installed shell remains functional after failure.
+  await safetyUpdateCtx.setOffline(true);
+  await page.reload({waitUntil:'domcontentloaded'});await assertReady(page);
+  assert.deepEqual(await rawRead(page),original);
+  assert.equal(await page.evaluate(async()=>{const r=await caches.open('meu-treino-v52');return !!await r.match(new URL('./index.html',location.href).href);}),true);
+  simulateFailedUpdate=false;
+  // Reconnect with a workout in progress before offering the successful update.
+  await page.locator('#startWorkoutBtn').click();await page.waitForFunction(()=>!MeuTreinoWorkoutUI.busy&&state.sessions.Quinta.status==='active');
+  await page.evaluate(()=>document.querySelector('#exerciseList .set-done-btn').click());await page.waitForFunction(()=>!MeuTreinoWorkoutUI.busy);
+  simulateUpdate=true;await safetyUpdateCtx.setOffline(false);
+  await page.evaluate(async()=>{const r=await navigator.serviceWorker.ready;try{await r.update();}catch(_){}});
+  await page.waitForFunction(async()=>!!(await navigator.serviceWorker.getRegistration())?.waiting,{},{timeout:20000});
+  const blocked=async()=>{await page.locator('#reviewUpdateNotice').waitFor({state:'visible',timeout:20000});assert.equal(await page.locator('#safeUpdateDialog').count(),0);assert.equal(await page.evaluate(async()=>!!(await navigator.serviceWorker.getRegistration())?.waiting),true);};
+  await blocked();
+  await page.locator('#finishWorkoutBtn').click();await page.waitForFunction(()=>!MeuTreinoWorkoutUI.busy&&state.sessions.Quinta.status==='finished');
+  // The existing return/restart window is also protected; advance beyond it.
+  await page.clock.setFixedTime(new Date('2026-12-03T22:00:00Z'));
+  await page.locator('#safeUpdateDialog').waitFor({state:'visible',timeout:20000});
+  // Exercise the actual update confirmation recheck with activity that begins
+  // after the prompt was offered. UI handlers are invoked in the test only.
+  await page.evaluate(()=>beginWorkoutEditing());await page.waitForFunction(()=>!MeuTreinoWorkoutUI.busy&&!!state.editRollback);
+  await page.locator('#safeUpdateDialog').getByRole('button',{name:'Atualizar',exact:true}).evaluate(b=>b.click());
+  await blocked();
+  await page.evaluate(()=>restoreWorkoutEditing());await page.waitForFunction(()=>!MeuTreinoWorkoutUI.busy&&!state.editRollback);
+  await page.locator('#safeUpdateDialog').waitFor({state:'visible',timeout:20000});
+  await page.evaluate(()=>{requestLibrary('new');confirmLibraryAction();});await page.waitForFunction(()=>!MeuTreinoWorkoutUI.busy&&!!state.buildMode);
+  await page.locator('#safeUpdateDialog').getByRole('button',{name:'Atualizar',exact:true}).evaluate(b=>b.click());
+  await blocked();
+  await page.evaluate(()=>cancelBuild());await page.waitForFunction(()=>!MeuTreinoWorkoutUI.busy&&!state.buildMode);
+  await page.locator('#safeUpdateDialog').waitFor({state:'visible',timeout:20000});
+  const backup=await page.evaluate(()=>JSON.stringify(prepareBackupPayload(state,null,{})));
+  await page.evaluate(raw=>importData(new File([raw],'backup.json',{type:'application/json'})),backup);
+  await page.locator('#importBackupConfirm').waitFor({state:'visible'});
+  await page.locator('#safeUpdateDialog').getByRole('button',{name:'Atualizar',exact:true}).evaluate(b=>b.click());
+  await blocked();
+  await page.evaluate(()=>closeImportBackupDialog());
+  await page.locator('#safeUpdateDialog').waitFor({state:'visible',timeout:20000});
+  await page.evaluate(()=>window.safetyUpdateMarker=true);
+  const saved=await rawRead(page);
+  await page.locator('#safeUpdateDialog').getByRole('button',{name:'Atualizar',exact:true}).click();
+  await page.waitForFunction(()=>window.safetyUpdateMarker===undefined&&document.getElementById('mtSessionGate')?.hidden&&globalThis.MeuTreinoWorkoutUI?.active,{},{timeout:20000});
+  await assertReady(page);
+  assert.deepEqual(await rawRead(page),saved);assert.deepEqual(await sourceRead(page),source);
+  assert.equal(JSON.parse(saved.values[K]).completedWorkouts.length,1);
+  console.log(JSON.stringify({engine,failedInstallationPreservesActive:true,offlineAfterFailure:true,activeWorkoutDeferred:true,editingDeferred:true,constructionDeferred:true,importDeferred:true,explicitUpdate:true,historyPreserved:true}));
+ }finally{simulateUpdate=false;simulateFailedUpdate=false;await safetyUpdateCtx.close();}
  // A real waiting Service Worker must defer activation for an open editor,
  // a failed write and an unprotected draft, but allow a confirmed draft.
  const updateCtx=await browser.newContext({serviceWorkers:'allow',timezoneId:'UTC'});
