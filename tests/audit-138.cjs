@@ -563,7 +563,7 @@ const server=http.createServer((req,res)=>{
       assert.deepEqual(result,{current:true,old:false,mixedInside:undefined,mixedOutside:'externo',outsideOnly:'somente externo',ownedOnly:false,unknown:'nome desconhecido',otherApp:'outro app'});
       await a.close();await c.setOffline(true);
       const offline=await c.newPage();await offline.goto(scopedUrl);await offline.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
-      assert.match(await offline.locator('.menu-version').textContent(),/1\.1\.41/);
+      assert.match(await offline.locator('.menu-version').textContent(),/1\.1\.42/);
     }finally{legacyFiles=null;await c.close();}
   });
  }finally{await browser.close();server.close();}

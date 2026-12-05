@@ -3,6 +3,8 @@ on:
   push:
     branches: ['audit/consolidacao-1.1.41']
     paths:
+      - 'tests/audit-138.cjs'
+      - 'tests/cards-129.cjs'
       - 'tests/indexeddb-ab.cjs'
       - 'index.html'
       - 'service-worker.js'
