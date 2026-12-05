@@ -11,7 +11,7 @@
  // Cada diálogo dinâmico representa uma confirmação independente.
  const dialogInstances=new WeakMap();let dialogSequence=0;
  function scopeKey(scope){if(!scope)return 'workout';if(scope.id!=='ruleConfirmation')return scope.id||'workout';if(!dialogInstances.has(scope))dialogInstances.set(scope,++dialogSequence);return scope.id+':'+dialogInstances.get(scope);}
- const criticalIds=new Set(['startWorkoutBtn','finishWorkoutBtn','resetBtn','pauseWorkoutBtn','buildFinishBtn','editWorkoutFinishBtn','futureEditorSave','chooseExportBtn','chooseImportBtn','confirmExportBackupBtn','confirmImportBackupBtn','confirmResetBtn','confirmDeleteBtn','confirmCatalogDeleteBtn','saveCatalogEditBtn','saveCatalogDependencyBtn','saveEquipmentPrepositionBtn','historyReviewDelete']);
+ const criticalIds=new Set(['startWorkoutBtn','finishWorkoutBtn','resetBtn','pauseWorkoutBtn','buildFinishBtn','editWorkoutFinishBtn','futureEditorSave','chooseExportBtn','chooseImportBtn','confirmExportBackupBtn','confirmImportBackupBtn','confirmResetBtn','confirmDeleteBtn','confirmCatalogDeleteBtn','saveCatalogEditBtn','saveCatalogDependencyBtn','saveEquipmentPrepositionBtn','historyReviewDelete','storageBackup','storageReview']);
  const actionPattern=/^(?:startWorkout|finishWorkout|resetDay|returnDay|concludeBuild|concludeWorkoutEditing|confirm\w+|deleteExercise|replaceExercise|requestLibrary|beginWorkoutEditing|addExerciseCatalogValue|futureSaveEditor|futureDeleteCompleted|exportData)\s*\(/;
  const forms=new Set(['exerciseForm','libraryRenameForm','myProfileForm']);
  const normalize=v=>String(v||'').trim().replace(/\s+/g,' ').toLocaleLowerCase('pt-BR');
