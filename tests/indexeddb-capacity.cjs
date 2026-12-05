@@ -180,6 +180,70 @@ const writeReport=()=>{fs.mkdirSync(path.dirname(report),{recursive:true});fs.wr
        for(const [target,descriptor] of [[manager,descriptors.instance],[Object.getPrototypeOf(manager),descriptors.prototype]]){if(descriptor)Object.defineProperty(target,'estimate',descriptor);else delete target.estimate;}
       });}
     }
+    // Measure actual workout operations against the full accumulated base.
+    // The ten-year cleanup above is destructive only inside the fixture;
+    // restore the original downloaded backup before testing its latency.
+    stage='workoutPerformance';
+    if(years===10){
+     await page.locator('#importFile').setInputFiles(file,{timeout});await waitPreview();await confirm();
+     expectData(await snapshot(),row.final);
+    }
+    // Open a new week rather than manipulating stored completed sessions.
+    await page.clock.setFixedTime(new Date('2026-12-07T15:00:00Z'));
+    await page.reload();await ready();
+    const beforeWorkout=await snapshot();expectData(beforeWorkout,row.final);
+    await page.evaluate(()=>{day=days[0];auditRenderNavigation();});
+    const settleWorkout=()=>page.waitForFunction(()=>!MeuTreinoWorkoutUI.busy,null,{timeout});
+    await settleWorkout();
+    const workoutDay=await page.evaluate(()=>day);
+    await measure('startWorkoutMs',async()=>{await page.locator('#startWorkoutBtn').click();await page.waitForFunction(d=>!MeuTreinoWorkoutUI.busy&&state.sessions[d]?.status==='active',workoutDay,{timeout});});
+    const quotaFailure=async(action,verify)=>{
+     const before=await snapshot();
+     await page.evaluate(()=>{window.capacityOriginalPut=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(...args){if(this.name==='snapshots')throw new DOMException('Quota simulada','QuotaExceededError');return window.capacityOriginalPut.apply(this,args);};});
+     try{
+      await action();
+      const dialog=page.locator('#auditIndexedDBSaveFailure');await dialog.waitFor({state:'visible',timeout});
+      assert.match(await dialog.locator('h2').textContent(),/Espaço insuficiente/);
+      assert.match(await dialog.locator('p').textContent(),/exportar um backup/);
+      assert.match(await dialog.locator('p').textContent(),/liberar espaço/);
+      assert.equal(await dialog.getByRole('button',{name:'Exportar backup',exact:true}).isVisible(),true);
+      await settleWorkout();
+      const failed=await snapshot();assert.equal(failed.revision,before.revision);assert.equal(failed.primaryHash,before.primaryHash);assert.equal(failed.recoveryHash,before.recoveryHash);assert.deepEqual(failed.legacy,initial.legacy);
+      await verify();
+     }finally{await page.evaluate(()=>{IDBObjectStore.prototype.put=window.capacityOriginalPut;});}
+     await page.locator('#auditIndexedDBSaveFailure').getByRole('button',{name:'Tentar novamente',exact:true}).click();await settleWorkout();
+    };
+    const mark=async j=>page.evaluate(j=>toggleSet(0,j,true),j);
+    const checkMark=(j,expected)=>page.evaluate(({j,expected})=>{const s=state.sessions[day];return (state.weeklyChecks[s.week]?.[day+'_0']?.[j]===true)===expected;},{j,expected});
+    if(years===10){
+     stage='quotaMark';await quotaFailure(()=>mark(0),async()=>assert.equal(await checkMark(0,false),true));
+     assert.equal(await checkMark(0,true),true);
+    }
+    const j=years===10?1:0;
+    await measure('markSetMs',async()=>{await mark(j);await page.waitForFunction(j=>!MeuTreinoWorkoutUI.busy&&state.weeklyChecks[state.sessions[day].week]?.[day+'_0']?.[j]===true,j,{timeout});});
+    if(years===10){
+     stage='quotaFinish';await quotaFailure(()=>page.locator('#finishWorkoutBtn').click(),async()=>{assert.equal(await page.evaluate(()=>state.sessions[day].status),'active');assert.equal(await page.evaluate(()=>state.completedWorkouts.length),beforeWorkout.workouts);});
+     await page.waitForFunction(()=>!MeuTreinoWorkoutUI.busy&&state.sessions[day].status==='finished',null,{timeout});
+     // Retry timing is measured separately from a normal finish below.
+     row.quotaMarkAndFinish=true;
+    }else{
+     await measure('finishWorkoutMs',async()=>{await page.locator('#finishWorkoutBtn').click();await page.waitForFunction(()=>!MeuTreinoWorkoutUI.busy&&state.sessions[day].status==='finished',null,{timeout});});
+    }
+    const finished=await snapshot();assert.equal(finished.workouts,beforeWorkout.workouts+1);assert.equal(finished.loadsHash,beforeWorkout.loadsHash);assert.equal(finished.notesHash,beforeWorkout.notesHash);assert.equal(finished.archived,beforeWorkout.archived);assert.equal(finished.valid,true);
+    const originalHistory=await page.evaluate(async n=>{const records=state.completedWorkouts.slice(0,n).map(w=>[w.id,w.week,w.trainingId,w.startedAt,w.finishedAt,w.exercises.map(e=>[e.exerciseId,e.loads,e.completedSets])]);return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(records)))),b=>b.toString(16).padStart(2,'0')).join('');},beforeWorkout.workouts);
+    assert.equal(originalHistory,beforeWorkout.historyHash);
+    await page.reload();await ready();const finishedReopen=await snapshot();assert.equal(finishedReopen.historyHash,finished.historyHash);assert.equal(finishedReopen.workouts,finished.workouts);
+    // After the quota retry, use another week for an ordinary ten-year
+    // finish measurement, avoiding the return/restart protection window.
+    if(years===10){
+     stage='normalFinishAfterQuota';
+     await page.clock.setFixedTime(new Date('2026-12-14T15:00:00Z'));await page.reload();await ready();await page.evaluate(()=>{day=days[0];auditRenderNavigation();});await settleWorkout();
+     await page.locator('#startWorkoutBtn').click();await page.waitForFunction(()=>!MeuTreinoWorkoutUI.busy&&state.sessions[day].status==='active',null,{timeout});
+     await mark(0);await page.waitForFunction(()=>!MeuTreinoWorkoutUI.busy&&state.weeklyChecks[state.sessions[day].week]?.[day+'_0']?.[0]===true,null,{timeout});
+     await measure('finishWorkoutMs',async()=>{await page.locator('#finishWorkoutBtn').click();await page.waitForFunction(()=>!MeuTreinoWorkoutUI.busy&&state.sessions[day].status==='finished',null,{timeout});});
+     const again=await snapshot();assert.equal(again.workouts,finished.workouts+1);assert.equal(again.valid,true);assert.equal(again.loadsHash,beforeWorkout.loadsHash);
+    }
+    console.log(JSON.stringify({engine,years,scenario:row.scenario,startWorkoutMs:row.startWorkoutMs,markSetMs:row.markSetMs,finishWorkoutMs:row.finishWorkoutMs,quotaMarkAndFinish:row.quotaMarkAndFinish??null,historyPreserved:true}));
     // Report the confirmed two-copy envelope; a transient candidate/backup
     // may require extra memory/disk. Never equate an estimate with a quota.
     row.maxObservedUsage=Math.max(...[row.imported,row.reopened,row.saved,row.restored,row.final].map(x=>x.estimate?.usage??0));row.success=true;

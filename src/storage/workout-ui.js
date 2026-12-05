@@ -30,12 +30,14 @@
   }
   if(Object.values(state.sessions||{}).every(s=>!isWorkoutOpenStatus(s?.status)))document.getElementById('forgottenWorkoutConfirm').hidden=true;
  }
- function failed(session){
-  if(!session.pending()){afterCommit=null;showCatalogNotice('Alteração não realizada','Não foi possível confirmar esta alteração. Os dados salvos foram mantidos.');return;}
-  auditDialog('auditIndexedDBSaveFailure','Falha ao salvar','A alteração não foi confirmada. Tente novamente ou descarte apenas a alteração pendente. Não feche o aplicativo.',[
-   ['Exportar backup',()=>{auditExportPending();failed(session);},''],
+ function failed(session,error){
+  const quota=error?.name==='QuotaExceededError';
+  const message=quota?'Espaço insuficiente para salvar. Os últimos dados confirmados foram preservados. Recomendamos exportar um backup e liberar espaço no dispositivo sem apagar os dados do Meu Treino. Tente novamente ou descarte apenas a alteração pendente. Não feche o aplicativo.':'A alteração não foi confirmada. Tente novamente ou descarte apenas a alteração pendente. Não feche o aplicativo.';
+  if(!session.pending()){afterCommit=null;showCatalogNotice(quota?'Espaço insuficiente':'Alteração não realizada',quota?'Não foi possível salvar por falta de espaço. Os dados salvos foram mantidos. Recomendamos exportar um backup e liberar espaço no dispositivo sem apagar os dados do Meu Treino.':'Não foi possível confirmar esta alteração. Os dados salvos foram mantidos.');return;}
+  auditDialog('auditIndexedDBSaveFailure',quota?'Espaço insuficiente':'Falha ao salvar',message,[
+   ['Exportar backup',()=>{auditExportPending();failed(session,error);},''],
    ['Tentar novamente',()=>settle(session,()=>session.retry()),'primary'],
-   ['Descartar alterações',()=>ruleConfirm('Descartar alterações','Os últimos dados salvos serão mantidos.',()=>settle(session,()=>session.discard(),true),()=>failed(session)),'danger']
+   ['Descartar alterações',()=>ruleConfirm('Descartar alterações','Os últimos dados salvos serão mantidos.',()=>settle(session,()=>session.discard(),true),()=>failed(session,error)),'danger']
   ]);
  }
  function settle(session,operation,discard=false){
@@ -43,7 +45,7 @@
   let success=false;
   const task=(async()=>{
    try{await operation();}
-   catch(error){console.warn('Operação IndexedDB não confirmada:',error?.name||'Error',error?.message||'Falha desconhecida');failed(session);return;}
+   catch(error){console.warn('Operação IndexedDB não confirmada:',error?.name||'Error',error?.message||'Falha desconhecida');failed(session,error);return;}
    success=true;
    const done=afterCommit;afterCommit=null;
    if(navigationActive){
