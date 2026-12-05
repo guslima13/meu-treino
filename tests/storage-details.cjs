@@ -25,7 +25,10 @@ const server=http.createServer((req,res)=>{const pathname=new URL(req.url,'http:
  assert.deepEqual(futureSeries.map(rows=>rows.filter(s=>/^Série[s]?:/.test(s))),[['Série: 1 (60 min.)'],['Séries: 2 (30 min. / 45 min.)'],['Série: 1'],['Séries: 3'],['Série: 1']]);
  assert.ok(futureSeries.every(rows=>!rows.some(s=>s.startsWith('Duração:'))&&rows.includes('Observações: Manter anotação')));
 
- await p.locator('#exerciseList .actions button[onclick^="editExercise"]').first().click();await p.locator('#modal.open').waitFor({state:'visible'});
+ // Completed exercises are collapsed by default. Expand via the actual user control.
+ const card=p.locator('#exerciseList .exercise').first();
+ if(await card.evaluate(el=>el.classList.contains('is-collapsed')))await p.locator('#exerciseList .exercise-collapse-all-btn').click();
+ await card.locator('.actions button[onclick^="editExercise"]').click();await p.locator('#modal.open').waitFor({state:'visible'});
  const fixedName=await p.locator('#fName').evaluate(el=>{const c=getComputedStyle(el);return {disabled:el.disabled,locked:el.classList.contains('locked-exercise-name'),background:c.backgroundColor,border:c.borderRightWidth,opacity:c.opacity,cursor:c.cursor,value:el.value,icon:c.backgroundImage};});
  assert.equal(fixedName.disabled,true);assert.equal(fixedName.locked,true);assert.equal(fixedName.background,'rgb(43, 56, 48)');assert.equal(fixedName.border,'1px');assert.equal(fixedName.opacity,'1');assert.equal(fixedName.cursor,'not-allowed');assert.match(fixedName.icon,/data:image/);
  await p.locator('#otherVariationsBtn').click();await p.locator('#otherVariationsTitle').waitFor({state:'visible'});
