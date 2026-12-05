@@ -118,7 +118,17 @@ const writeReport=()=>{fs.mkdirSync(path.dirname(report),{recursive:true});fs.wr
       return {count:expected.length,historyHash:await hash(expected.map(projection)),fixedHash:await hash(fixed),lastExport:snap.values.meuTreinoLastExport,crossing:expected.filter(w=>w.week==='2026-05-31').length};
      });
      assert.ok(retained.crossing>0);
-     await page.evaluate(()=>{window.capacityOriginalEstimate=navigator.storage.estimate;window.capacityTestUsage=74.99;Object.defineProperty(navigator.storage,'estimate',{configurable:true,value:async()=>({usage:window.capacityTestUsage,quota:100})});});
+     // WebKit may recreate the StorageManager wrapper. Keep it alive and mock
+      // its prototype too, as in the previously validated workout-ui suite.
+      await page.evaluate(()=>{
+       const manager=window.capacityManager=navigator.storage,proto=Object.getPrototypeOf(manager);
+       window.capacityEstimateDescriptors={instance:Object.getOwnPropertyDescriptor(manager,'estimate'),prototype:Object.getOwnPropertyDescriptor(proto,'estimate')};
+       window.capacityTestUsage=74.99;window.capacityEstimateReads=[];
+       const mock=async()=>{const estimate={usage:window.capacityTestUsage,quota:100};window.capacityEstimateReads.push(estimate);return estimate;};
+       Object.defineProperty(proto,'estimate',{configurable:true,writable:true,value:mock});
+       Object.defineProperty(manager,'estimate',{configurable:true,value:mock});
+      });
+      assert.deepEqual(await page.evaluate(()=>navigator.storage.estimate()),{usage:74.99,quota:100});
      try{
       await page.evaluate(()=>auditCheckStorageCapacity());
       assert.equal(await page.locator('#historyReviewPrompt').isHidden(),true);
@@ -126,7 +136,15 @@ const writeReport=()=>{fs.mkdirSync(path.dirname(report),{recursive:true});fs.wr
       await page.waitForFunction(()=>!MeuTreinoWorkoutUI.busy&&!document.getElementById('catalogNotice').hidden,null,{timeout});
       await page.evaluate(()=>closeCatalogNotice());
       assert.equal((await snapshot()).primaryHash,row.final.primaryHash);
-      await page.evaluate(()=>{window.capacityTestUsage=75;return auditCheckStorageCapacity();});
+      await page.evaluate(()=>{window.capacityTestUsage=75;});
+       assert.deepEqual(await page.evaluate(()=>navigator.storage.estimate()),{usage:75,quota:100});
+       const policy=await page.evaluate(()=>MeuTreinoWorkoutUI.storageAlert());
+       assert.equal(policy.due,true,JSON.stringify(policy));assert.equal(policy.level,'attention');
+       try{
+        await page.waitForFunction(async()=>{await auditCheckStorageCapacity();return !document.getElementById('historyReviewPrompt').hidden;},null,{timeout:30000,polling:250});
+       }catch(error){
+        console.error('Diagnóstico do alerta de capacidade',await page.evaluate(async()=>({busy:auditBusy(),policy:await MeuTreinoWorkoutUI.storageAlert(),estimate:await navigator.storage.estimate(),reads:window.capacityEstimateReads.slice(-10),dialogs:[...document.querySelectorAll('.confirm-backdrop:not([hidden])')].filter(el=>getComputedStyle(el).display!=='none').map(el=>el.id)})));throw error;
+       }
       await page.locator('#historyReviewPrompt').waitFor({state:'visible',timeout});
       assert.match(await page.locator('#auditStorageStats').textContent(),/Atenção/);
       assert.equal(await page.locator('#historyReviewPrompt').getByRole('button',{name:'Exportar backup',exact:true}).isVisible(),true);
@@ -139,6 +157,7 @@ const writeReport=()=>{fs.mkdirSync(path.dirname(report),{recursive:true});fs.wr
       assert.equal((await snapshot()).primaryHash,row.final.primaryHash);
       // Critical estimate, same real cleanup path. No new export is required.
       await page.evaluate(()=>{window.capacityTestUsage=90;});
+       assert.deepEqual(await page.evaluate(()=>navigator.storage.estimate()),{usage:90,quota:100});
       await page.locator('#historyReviewDelete').click();
       await measure('cleanupConfirmMs',async()=>{
        await page.locator('#ruleConfirmation').getByRole('button',{name:'Confirmar',exact:true}).click();
@@ -156,7 +175,10 @@ const writeReport=()=>{fs.mkdirSync(path.dirname(report),{recursive:true});fs.wr
       await page.reload();await ready();const after=await snapshot();assert.equal(after.primaryHash,cleaned.primaryHash);assert.equal(after.recoveryHash,cleaned.recoveryHash);assert.equal(after.historyHash,retained.historyHash);
       row.cleanup={cutoff:'2026-06-01',removedWorkouts:row.final.workouts-cleaned.workouts,retainedWorkouts:cleaned.workouts,transitionWorkouts:retained.crossing,loadRecords:cleaned.loadRecords,primaryBytes:cleaned.primaryBytes,recoveryBytes:cleaned.recoveryBytes,logicalSnapshotBytes:cleaned.logicalSnapshotBytes,logicalReductionBytes:row.final.logicalSnapshotBytes-cleaned.logicalSnapshotBytes,confirmMs:row.cleanupConfirmMs,normalCapacityRejected:true,cancelPreserved:true,backupOptional:true,criticalSnooze:true,confirmedCopiesEqual:true,reopenPreserved:true};
       console.log(JSON.stringify({engine,years,scenario:row.scenario,cleanup:row.cleanup}));
-     }finally{await page.evaluate(()=>{if(window.capacityOriginalEstimate)Object.defineProperty(navigator.storage,'estimate',{configurable:true,value:window.capacityOriginalEstimate});});}
+     }finally{await page.evaluate(()=>{
+       const manager=window.capacityManager,descriptors=window.capacityEstimateDescriptors;if(!manager||!descriptors)return;
+       for(const [target,descriptor] of [[manager,descriptors.instance],[Object.getPrototypeOf(manager),descriptors.prototype]]){if(descriptor)Object.defineProperty(target,'estimate',descriptor);else delete target.estimate;}
+      });}
     }
     // Report the confirmed two-copy envelope; a transient candidate/backup
     // may require extra memory/disk. Never equate an estimate with a quota.
