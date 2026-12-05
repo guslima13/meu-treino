@@ -2,9 +2,9 @@
 
 Aplicativo PWA de treino com fichas, planejamento, execução, histórico, evolução, ajustes e backup, com dados locais ao navegador/dispositivo.
 
-**Versão oficial publicada: 1.1.41.** Endereço: https://guslima13.github.io/meu-treino/
+**Versão anterior à publicação controlada: 1.1.41. Versão autorizada para publicação: 1.1.42/cache v53.** Endereço: https://guslima13.github.io/meu-treino/
 
-**Consolidação em auditoria:** `audit/consolidacao-1.1.41`. A candidata 1.1.42/cache v53 utiliza IndexedDB por padrão; a versão oficial permanece intacta. A migração não está publicada. A aprovação dos testes automatizados não equivale a autorização de publicação ou homologação física.
+**Consolidação em auditoria:** `audit/consolidacao-1.1.41`. A candidata 1.1.42/cache v53 utiliza IndexedDB por padrão; a versão anterior permanece preservada no histórico. A publicação depende do PR e do workflow de GitHub Pages. A aprovação dos testes automatizados não equivale a autorização de publicação ou homologação física.
 
 ## Manual e evidências
 - [Manual Oficial — 44 decisões aprovadas e regras anteriores auditadas](MANUAL_OFICIAL.md).
@@ -34,6 +34,12 @@ Instalação pelo menu do navegador compatível no Android/Chrome ou Compartilha
 - Pendências: homologação física, quota efetiva/pico de armazenamento, interrupção real, análise manual de símbolos/capturas/leitores de tela, inventário integral das regras anteriores e aprovação final. Ver matriz.
 
 ## Publicação protegida
-Ruleset 28712192 ativo em 05/12/2026: branch padrão, bloqueio de exclusão e force push, PR obrigatório, conversas resolvidas, checks integridade/visual/cobertura/navegadores/acessibilidade obrigatórios e estritos; sem bypass. A configuração não exige número mínimo de revisores (0); por isso a autorização expressa do responsável é uma regra adicional do projeto, não uma garantia técnica do ruleset. Publicação via GitHub Actions na main, após regressão e preparação dos arquivos públicos selecionados em dist. Não integrar nem publicar sem aprovação expressa. Alterações administrativas não justificam publicação.
+Ruleset 28712192 ativo em 05/12/2026: branch padrão, bloqueio de exclusão e force push, PR obrigatório, conversas resolvidas, checks integridade/visual/cobertura/navegadores/acessibilidade obrigatórios e estritos; sem bypass. A configuração não exige número mínimo de revisores (0); por isso a autorização expressa do responsável é uma regra adicional do projeto, não uma garantia técnica do ruleset. Publicação via GitHub Actions na main, após regressão e preparação dos arquivos públicos selecionados em dist. Não integrar nem publicar sem aprovação expressa; autorização específica de 1.1.42 registrada abaixo. Alterações administrativas não justificam publicação.
 
 Revisão complementar: [regras preexistentes, conferência da candidata e roteiro de homologação física](docs/REVISAO_CANDIDATA_HOMOLOGACAO.md). A identificação 1.1.42/cache v53 foi preparada exclusivamente na branch de auditoria. A validação automatizada final foi confirmada no commit dd886d5; a homologação física e revisão manual seguem pendentes. Não constitui liberação.
+
+## Autorização de publicação controlada — 05/12/2026
+O responsável autorizou expressamente a publicação de 1.1.42/cache v53, aceitando as ressalvas da homologação física pendente (H01–H10). A autorização é uma exceção para esta publicação, não altera a decisão 20, não certifica conformidade WCAG e não encerra nenhuma lacuna não demonstrada. Classificação 35 E/8 P/1 N mantida. A versão anterior 1.1.41/cache v51 permanece recuperável pelo commit imutável 788094383aa3eabc700fd42a5bf956b435bc7d84. Base executável validada dd886d5a476d1d10f31b72934a4dd172ae039bff; três baterias aprovadas, 11/11 jobs e 51/51 integridade; regressão documental 47543274961 aprovada. Integrar exclusivamente por PR com os cinco checks obrigatórios, sem bypass; confirmar a execução de publicação e o artefato publicado antes de declarar conclusão. Os registros anteriores de não autorização são históricos.
+  
+### Segurança e recuperação após atualização
+Recomendar backup JSON antes de aceitar a atualização, verificar o arquivo efetivamente salvo e conservar cópia. A migração conserva a fonte localStorage, mas as gravações posteriores ocorrem em IndexedDB; a fonte antiga não é backup atualizado. Não reverter simplesmente para 1.1.41/v51, não apagar dados do navegador e não forçar atualização, reset ou nova importação. Se surgir falha crítica, preservar IndexedDB e fonte legada, evitar novas gravações se houver dúvida de integridade, exportar backup válido ou evidência emergencial quando disponível e investigar em contexto descartável. Qualquer correção publicada deverá manter acesso aos dados IndexedDB, cache novo e testes de migração/recuperação; eventual transferência de volta exigiria estratégia específica, validada e autorizada. Não há garantia de recuperação de dados não confirmados. A publicação não acessa nem altera diretamente a instalação ou dados pessoais do responsável.
