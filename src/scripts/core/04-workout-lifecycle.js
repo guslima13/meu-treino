@@ -42,19 +42,19 @@ return session;
 
 }
 
-function getNextOpenWorkoutMidnight(fromDate=new Date()){
+function getNextOpenWorkoutMidnight(fromDate=new Date(),source=state){
   // Procura a próxima data de treino ainda em aberto (segunda a sábado).
   const weekdayNames={1:'Segunda',2:'Terça',3:'Quarta',4:'Quinta',5:'Sexta',6:'Sábado'};
   for(let offset=1;offset<=21;offset++){
     const candidate=new Date(fromDate.getFullYear(),fromDate.getMonth(),fromDate.getDate()+offset,0,0,0,0);
     const workoutDay=weekdayNames[candidate.getDay()];
     if(!workoutDay) continue;
-    if(!(state.workouts[workoutDay]||[]).length) continue;
+    if(!(source.workouts[workoutDay]||[]).length) continue;
     const candidateWeekStart=new Date(candidate.getFullYear(),candidate.getMonth(),candidate.getDate());
     candidateWeekStart.setDate(candidateWeekStart.getDate()-candidateWeekStart.getDay());
     const candidateWeekKey=candidateWeekStart.getFullYear()+'-'+String(candidateWeekStart.getMonth()+1).padStart(2,'0')+'-'+String(candidateWeekStart.getDate()).padStart(2,'0');
-    const status=candidateWeekKey===weekKey()?getWorkoutStatusForDay(workoutDay):'idle';
-    if(status==='idle' && !isDayWorkoutCompleted(workoutDay)) return candidate.getTime();
+    const status=candidateWeekKey===weekKey()?getWorkoutStatusForDay(workoutDay,source):'idle';
+    if(status==='idle' && !isDayWorkoutCompleted(workoutDay,source)) return candidate.getTime();
   }
   // Fallback seguro: próxima meia-noite, caso não haja treino aberto na janela.
   return new Date(fromDate.getFullYear(),fromDate.getMonth(),fromDate.getDate()+1,0,0,0,0).getTime();
@@ -105,7 +105,20 @@ if(state.buildMode||editingWorkout)return;
     return;
   }
 
-  const weeklyProgress=weekData();
+  if(globalThis.MeuTreinoWorkoutUI?.route('start',{targetDay:day}))return;
+  prepareStartedWorkout(state,day);
+  save();
+  render();
+}
+
+// Shared domain mutation: start without publishing a state or writing storage.
+function prepareStartedWorkout(state,day){
+  if(!days.includes(day)||state.buildMode||state.editRollback||days.some(d=>actionDeadline(state.sessions?.[d])>Date.now()))throw Error('Treino indisponível');
+  const cutoff=new Date();cutoff.setHours(23,59,0,0);
+  if(Date.now()>=+cutoff||clockUnsafe110()||!(state.workouts[day]||[]).length||duplicateLinks(state.workouts).length||(state.workouts[day]||[]).some(e=>libraryMissing(e,state).length))throw Error('Treino indisponível');
+  if(getWorkoutStatusForDay(day,state)!=='idle'||days.some(d=>d!==day&&isWorkoutOpenStatus(getWorkoutStatusForDay(d,state))))throw Error('Já existe treino em andamento ou concluído');
+  const session=state.sessions[day];
+  const weeklyProgress=(state.weeklyChecks||={})[weekKey()]||={};
   const dayProgressSnapshot={};
   Object.keys(weeklyProgress).filter(key=>key.startsWith(day+'_')).forEach(key=>{
     dayProgressSnapshot[key]=structuredClone(weeklyProgress[key]);
@@ -126,9 +139,8 @@ if(state.buildMode||editingWorkout)return;
   const todayName={1:'Segunda',2:'Terça',3:'Quarta',4:'Quinta',5:'Sexta',6:'Sábado'}[new Date().getDay()];
   // Iniciar o treino de hoje mantém o aviso durante toda a sessão.
   // Iniciar outro dia adia o próximo aviso até a meia-noite do próximo treino em aberto.
-  if(day!==todayName) state.todayNoticeResumeAt=getNextOpenWorkoutMidnight(new Date());
-  save();
-  render();
+  if(day!==todayName) state.todayNoticeResumeAt=getNextOpenWorkoutMidnight(new Date(),state);
+  return state;
 }
 
 const ACTION_DIALOG_MAX_MS=60000;
@@ -147,6 +159,24 @@ if(state.buildMode)return;
   if(!(state.workouts[targetDay]||[]).some((e,i)=>(marks[targetDay+'_'+i]||[]).slice(0,Number(e.sets)||1).some(v=>v===true))){
     const cancel=()=>{
       if(!isWorkoutOpenStatus(session.status))return;
+      if(globalThis.MeuTreinoWorkoutUI?.route('finish',{targetDay,automatic:!!options.automatic,finishedAt:forcedFinishedAt,confirmedCancellation:true,selectedDay:day}))return;
+      prepareCancelledWorkout(state,targetDay,options);
+      save();render();
+    };if(options.automatic)cancel();else ruleConfirm('Cancelar treino',session.actionRecovery?'Nenhuma série foi realizada. Ao cancelar, o registro da última finalização será restaurado.':'Nenhuma série foi concluída. Deseja cancelar o treino sem registrar a realização?',cancel);return;
+  }
+  if(globalThis.MeuTreinoWorkoutUI?.route('finish',{targetDay,automatic:!!options.automatic,finishedAt:forcedFinishedAt,selectedDay:day}))return;
+  prepareFinishedWorkout(state,targetDay,options,forcedFinishedAt);
+  if(!save())return;
+  if(document.getElementById('forgottenWorkoutConfirm')) document.getElementById('forgottenWorkoutConfirm').hidden=true;
+  render();
+}
+
+// Cancellation mutates only the candidate, restoring the exact prior record when present.
+function prepareCancelledWorkout(state,targetDay,options={}){
+  const session=state.sessions?.[targetDay];
+  if(!session||!isWorkoutOpenStatus(session.status)||state.buildMode||state.editRollback)throw Error('Treino indisponível para cancelamento');
+  const marks=(state.weeklyChecks||={})[session.week||weekKey()]||={};
+  if((state.workouts[targetDay]||[]).some((e,i)=>(marks[targetDay+'_'+i]||[]).slice(0,Number(e.sets)||1).some(v=>v===true)))throw Error('Há séries realizadas');
       const protectedRecord=session.actionRecovery;
       if(protectedRecord){
         Object.keys(marks).filter(k=>k.startsWith(targetDay+'_')).forEach(k=>delete marks[k]);
@@ -158,7 +188,7 @@ if(state.buildMode)return;
         state.workouts[targetDay]=structuredClone(protectedRecord.workouts);
         state.todayNoticeDismissedDate=protectedRecord.todayNoticeDismissedDate;state.todayNoticeResumeAt=protectedRecord.todayNoticeResumeAt;
         if(!state.completedWorkouts.some(w=>w.id===protectedRecord.record.id))state.completedWorkouts.push(structuredClone(protectedRecord.record));
-        save();render();return;
+        return state;
       }
       const snapshot=session.preStartSnapshot;
       Object.keys(marks).filter(k=>k.startsWith(targetDay+'_')).forEach(k=>delete marks[k]);
@@ -166,10 +196,17 @@ if(state.buildMode)return;
       if(snapshot?.sessionBefore){state.sessions[targetDay]=structuredClone(snapshot.sessionBefore);}else Object.assign(session,{status:'idle',startedAt:null,finishedAt:null,resetExpiresAt:null,cancelAvailableUntil:null,preStartSnapshot:null,performedLoads:{}});
       // Cancelar o treino de hoje sem séries deve reativar o aviso, sem afetar a recuperação de um treino já registrado.
       const todayName={1:'Segunda',2:'Terça',3:'Quarta',4:'Quinta',5:'Sexta',6:'Sábado'}[new Date().getDay()];
-      if(targetDay===todayName&&state.sessions[targetDay]?.status==='idle'&&!isDayWorkoutCompleted(targetDay)){state.todayNoticeDismissedDate=null;state.todayNoticeResumeAt=null;}
-      save();render();
-    };if(options.automatic)cancel();else ruleConfirm('Cancelar treino',session.actionRecovery?'Nenhuma série foi realizada. Ao cancelar, o registro da última finalização será restaurado.':'Nenhuma série foi concluída. Deseja cancelar o treino sem registrar a realização?',cancel);return;
-  }
+      if(targetDay===todayName&&state.sessions[targetDay]?.status==='idle'&&!isDayWorkoutCompleted(targetDay,state)){state.todayNoticeDismissedDate=null;state.todayNoticeResumeAt=null;}
+      return state;
+}
+
+// Regra compartilhada de finalização: altera apenas o candidato recebido.
+// A confirmação de persistência e a interface são responsabilidade do chamador.
+function prepareFinishedWorkout(state,targetDay,options={},forcedFinishedAt=null){
+  const session=state.sessions?.[targetDay];
+  if(!session||!isWorkoutOpenStatus(session.status))throw Error('Não há treino em andamento');
+  const marks=state.weeklyChecks?.[session.week||weekKey()]||{};
+  if(!(state.workouts[targetDay]||[]).some((e,i)=>(marks[targetDay+'_'+i]||[]).slice(0,Number(e.sets)||1).some(v=>v===true)))throw Error('Nenhuma série realizada');
   session.status='finished';
   session.cancelAvailableUntil=null;
   session.preStartSnapshot=null;
@@ -185,14 +222,14 @@ if(state.buildMode)return;
     const completed=Array.from({length:count},(_,setIndex)=>checks[setIndex]===true);
     // Registra cada série confirmada individualmente; séries não realizadas ficam vazias.
     const loads=Array.from({length:count},(_,setIndex)=>completed[setIndex]?String(session.performedLoads?.[exercise.id]?.[setIndex]??(exercise.loads||[])[setIndex]??'').trim():'');
-    const measureUnit123=exerciseUnit123(exercise);
+    const measureUnit123=exerciseUnit123(exercise,state);
     const numericLoads=loads.filter(value=>value!=='').map(value=>measureUnit123==='time'?parseTimeMinutes(value):weeklyNumber(value)).filter(Number.isFinite);
     return [{
       exerciseId:exercise.id||(exercise.id='exercise_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,9)),
       exerciseName:String(exercise.name||'Exercício'),
       muscle:String(exercise.muscle||''),measureUnit123,
       equipment:String(exercise.equipment||''),
-      execution:String(exercise.execution||'-'),grip:String(exercise.grip||'-'),variationSignature:exerciseVariationSignature(exercise),evolutionVersion:evolutionVersion(exercise),
+      execution:String(exercise.execution||'-'),grip:String(exercise.grip||'-'),variationSignature:exerciseVariationSignature(exercise),evolutionVersion:evolutionVersion(exercise,state),
       loads,
       completedSets:completed,
       average:numericLoads.length?numericLoads.reduce((sum,value)=>sum+value,0)/numericLoads.length:null
@@ -226,9 +263,7 @@ if(state.buildMode)return;
   session.resetExpiresAt=options.automatic||Number(session.restartCount)>0?null:session.returnExpiresAt;
   const todayName={1:'Segunda',2:'Terça',3:'Quarta',4:'Quinta',5:'Sexta',6:'Sábado'}[new Date().getDay()];
   if(!options.automatic && targetDay===todayName) state.todayNoticeDismissedDate=localDateKey();
-  save();
-  if(document.getElementById('forgottenWorkoutConfirm')) document.getElementById('forgottenWorkoutConfirm').hidden=true;
-  render();
+  return state;
 }
 
 function isDayWorkoutCompleted(targetDay, source=state){
@@ -246,13 +281,13 @@ function isDayWorkoutCompleted(targetDay, source=state){
   });
 }
 
-function getWorkoutStatusForDay(targetDay){
-state.sessions=state.sessions||{};
+function getWorkoutStatusForDay(targetDay,source=state){
+source.sessions=source.sessions||{};
 const currentWeek=weekKey();
-let session=state.sessions[targetDay];
+let session=source.sessions[targetDay];
 if(!session || (session.week!==currentWeek && !isWorkoutOpenStatus(session.status))){
 session={status:'idle',startedAt:null,finishedAt:null,resetExpiresAt:null,restartCount:0,week:currentWeek,cancelOpportunityConsumed:false,cancelAvailableUntil:null,preStartSnapshot:null};
-state.sessions[targetDay]=session;
+source.sessions[targetDay]=session;
 }
 return session.status;
 }

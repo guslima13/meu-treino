@@ -225,36 +225,46 @@ function showAuditLoadToast(input,msg){
 }
 function validateDurationFields(showNotice=true){let first=null,message='';for(const input of document.querySelectorAll('.edit-load-input')){const msg=auditLoadMessage(input);if(msg&&!first){first=input;message=msg;}}if(first&&showNotice){showAuditLoadToast(first,message);first.focus({preventScroll:true});}return !first;}
 
-function preserveExerciseDropdownValues(exercise){
+function preserveExerciseDropdownValues(exercise,source=state){
   if(!exercise) return;
-  state.catalogs=state.catalogs||{muscle:[],equipment:[],execution:[],grip:[]};
+  source.catalogs=source.catalogs||{muscle:[],equipment:[],execution:[],grip:[]};
   ['muscle','equipment','execution','grip'].forEach(category=>{
-    state.catalogs[category]=Array.isArray(state.catalogs[category])?state.catalogs[category]:[];
+    source.catalogs[category]=Array.isArray(source.catalogs[category])?source.catalogs[category]:[];
     const value=String(exercise[category]??'').trim();
     if(!value || value==='-') return;
     const key=comparisonKey(value);
-    if(!state.catalogs[category].some(item=>comparisonKey(item)===key)){
-      state.catalogs[category].push(value);
+    if(!source.catalogs[category].some(item=>comparisonKey(item)===key)){
+      source.catalogs[category].push(value);
     }
   });
 }
 
-function upsertExerciseCatalog(exercise,oldExercise=null){
- const copy=structuredClone(exercise);copy.id=oldExercise?.id||copy.id||identityForNew(copy,state);
- const index=state.exerciseCatalog.findIndex(e=>e.id===copy.id||oldExercise&&exerciseVariationSignature(e)===exerciseVariationSignature(oldExercise));
- if(index>=0){markExerciseEditedIfChanged(state,oldExercise||state.exerciseCatalog[index],copy);state.exerciseCatalog[index]=copy;}else state.exerciseCatalog.push(copy);exercise.id=copy.id;preserveExerciseDropdownValues(copy);return true;
+function upsertExerciseCatalog(exercise,oldExercise=null,source=state){
+ const copy=structuredClone(exercise);copy.id=oldExercise?.id||copy.id||identityForNew(copy,source);
+ const index=source.exerciseCatalog.findIndex(e=>e.id===copy.id||oldExercise&&exerciseVariationSignature(e)===exerciseVariationSignature(oldExercise));
+ if(index>=0){markExerciseEditedIfChanged(source,oldExercise||source.exerciseCatalog[index],copy);source.exerciseCatalog[index]=copy;}else source.exerciseCatalog.push(copy);exercise.id=copy.id;preserveExerciseDropdownValues(copy,source);return true;
 }
 
-function updateCanonicalExerciseFromAdd(selectedVariant,updatedExercise){
- if(!selectedVariant||!updatedExercise)return false;const old=state.exerciseCatalog.find(e=>e.id===selectedVariant.id)||selectedVariant;const e={...updatedExercise,id:old.id||identityForNew(old,state)};
- const conflict=duplicateVariation(e,old);if(conflict){variationCollision(conflict);return false;}
+function prepareCatalogExerciseEdit(x,id,input){
+ const old=x.exerciseCatalog.find(e=>e.id===id);
+ if(!old||!input||input.id!==id||!String(input.name||'').trim()||!Number.isInteger(input.sets)||input.sets<1||input.sets>Math.max(5,Number(old.sets)||1)||!Array.isArray(input.loads)||input.loads.length>input.sets||input.loads.some(v=>String(v).trim()&&!validUnitValue123(v,exerciseUnit123(input,x))))throw Error('Exercício inválido');
+ const e={...structuredClone(input),id:old.id};
+ const linked=Object.values(x.workouts).flat().some(v=>sameExercise(v,old));
+ if(linked&&catalogProtected(x)&&(e.name!==old.name||e.sets!==Number(old.sets)||e.note!==(old.note||'')||exerciseVariationSignature(e)!==exerciseVariationSignature(old)))throw Error('Treino protegido');
+ const candidates=[...(x.exerciseCatalog||[]),...Object.values(x.workouts).flat(),...cardDrafts120(x)];
+ const conflict=registrationConflictIn(candidates,e,old);if(conflict||muscleCorrectionNameConflict(e,old,candidates))throw Error('Variação incompatível: '+(conflict||'muscle'));
  const countChanged=Number(old.sets)!==Number(e.sets),noteChanged=String(old.note||'')!==String(e.note||'');
- const loadChanged=j=>isAerobicExercise(old)!==isAerobicExercise(e)||String(old.loads?.[j]??'')!==String(e.loads?.[j]??'');
- upsertExerciseCatalog(e,old);updatedExercise.id=e.id;
- for(const d of days)(state.workouts[d]||[]).forEach((item,i)=>{if(sameExercise(item,old)){const previous=Number(item.sets)||1;for(const k of ['id','name','muscle','equipment','execution','grip'])if(!Array.isArray((state.editRollback||state.buildRollback)?.cardCatalogDrafts)||!eq(old[k],e[k]))item[k]=e[k];if(noteChanged)item.note=e.note;if(countChanged)item.sets=e.sets;const len=Number(item.sets)||1;item.loads=Array.from({length:len},(_,j)=>isAerobicExercise(item)!==isAerobicExercise(e)?item.loads?.[j]??'':loadChanged(j)||j>=previous?e.loads?.[j]??'':item.loads?.[j]??'');if(previous!==Number(item.sets))resizeRuleChecks(d,i,item.sets);}});return true;
+ const loadChanged=j=>isAerobicExercise(old,x)!==isAerobicExercise(e,x)||String(old.loads?.[j]??'')!==String(e.loads?.[j]??'');
+ preserveExerciseDropdownValues(old,x);upsertExerciseCatalog(e,old,x);
+ for(const d of days)(x.workouts[d]||[]).forEach((item,i)=>{if(sameExercise(item,old)){const previous=Number(item.sets)||1;for(const k of ['id','name','muscle','equipment','execution','grip'])if(!Array.isArray((x.editRollback||x.buildRollback)?.cardCatalogDrafts)||!eq(old[k],e[k]))item[k]=e[k];if(noteChanged)item.note=e.note;if(countChanged)item.sets=e.sets;const len=Number(item.sets)||1;item.loads=Array.from({length:len},(_,j)=>isAerobicExercise(item,x)!==isAerobicExercise(e,x)?item.loads?.[j]??'':loadChanged(j)||j>=previous?e.loads?.[j]??'':item.loads?.[j]??'');if(previous!==Number(item.sets)){const data=weekData(x),key=d+'_'+i;if(Array.isArray(data[key]))data[key]=Array.from({length:item.sets},(_,j)=>data[key][j]===true);}}});
+ return x;
+}
+function updateCanonicalExerciseFromAdd(selectedVariant,updatedExercise){
+ if(!selectedVariant||!updatedExercise)return false;
+ try{prepareCatalogExerciseEdit(state,selectedVariant.id,updatedExercise);return true;}catch(e){if(e.message.startsWith('Variação incompatível: '))variationCollision(e.message.slice(22));else showCatalogNotice('Editar exercício',e.message);return false;}
 }
 
-function getCatalogValues(category,includeDash=false){
+function getCatalogValues(category,includeDash=false,source=state){
   const unique=new Map();
   const add=value=>{
     const item=String(value??'').trim();
@@ -262,9 +272,9 @@ function getCatalogValues(category,includeDash=false){
     const key=comparisonKey(item);
     if(!unique.has(key)) unique.set(key,item);
   };
-  (state.catalogs?.[category]||[]).forEach(add);
-  Object.values(state.workouts||{}).flat().forEach(ex=>{if(!libraryMissing(ex).includes(category))add(ex?.[category]);});
-  (state.exerciseCatalog||[]).forEach(ex=>add(ex?.[category]));
+  (source.catalogs?.[category]||[]).forEach(add);
+  Object.values(source.workouts||{}).flat().forEach(ex=>{if(!libraryMissing(ex,source).includes(category))add(ex?.[category]);});
+  (source.exerciseCatalog||[]).forEach(ex=>add(ex?.[category]));
   if(includeDash) add('-');
   return [...unique.values()].sort((a,b)=>a==='-'?-1:b==='-'?1:a.localeCompare(b,'pt-BR'));
 }
@@ -537,6 +547,26 @@ document.body.classList.remove('exercise-page-open');
 
 }
 
+// Modern construction/editing drafts keep changes separate from the master catalog.
+function prepareFichaCard(source,targetDay,input,{adding=false,index=null}={}){
+ if(!days.includes(targetDay)||!Array.isArray((source.editRollback||source.buildRollback)?.cardCatalogDrafts)||Object.values(source.sessions||{}).some(s=>isWorkoutOpenStatus(s?.status)||actionDeadline(s)>Date.now()))throw Error('Ficha indisponível para edição');
+ const list=source.workouts[targetDay],old=adding?source.exerciseCatalog.find(e=>e.id===input.id):list[index];
+ if(!old||old.id!==input.id||!Number.isInteger(input.sets)||input.sets<1||input.sets>Math.max(5,Number(old.sets)||1)||!Array.isArray(input.loads)||input.loads.length>input.sets||input.loads.some(v=>String(v).trim()&&!validUnitValue123(v,exerciseUnit123(input,source))))throw Error('Exercício inválido');
+ if(adding&&Object.values(source.workouts).flat().some(e=>sameExercise(e,old)))throw Error('Exercício já vinculado');
+ if(adding&&['muscle','equipment','execution'].some(k=>exerciseAttributeKey(old,k)!==exerciseAttributeKey(input,k)))throw Error('Atributos exigem nova variação');
+ const candidates=[...(source.exerciseCatalog||[]),...Object.values(source.workouts).flat(),...cardDrafts120(source)];
+ if(registrationConflictIn(candidates,input,old)||muscleCorrectionNameConflict(input,old,candidates))throw Error('Variação incompatível');
+ const e=structuredClone(input);
+ if(adding){stageCard120(source,e,old,true);list.push(e);}
+ else{
+  list[index]=e;stageCard120(source,e,old);
+  const data=(source.weeklyChecks||={})[weekKey()]||={},k=targetDay+'_'+index;
+  if(Array.isArray(data[k]))data[k]=Array.from({length:e.sets},(_,j)=>data[k][j]===true);
+  for(const d of days)(source.workouts[d]||[]).forEach(other=>{if(other!==e&&sameExercise(other,old))for(const key of ['id','name','muscle','equipment','execution','grip'])other[key]=e[key];});
+ }
+ return source;
+}
+
 function saveExercise(ev){
  ev.preventDefault();if(!validateDurationFields())return;if(catalogEditing){saveSharedCatalogExercise();return;}
  const old=formOriginal();if(!old)return;
@@ -551,8 +581,15 @@ function saveExercise(ev){
  }
  const conflict=duplicateVariation(e,old);if(conflict){variationCollision(conflict);return;}
  if(!validFormAttributes(old,e,()=>saveExercise(ev)))return;
+ if(globalThis.MeuTreinoWorkoutUI?.active){
+  if(Array.isArray((state.editRollback||state.buildRollback)?.cardCatalogDrafts)){
+   globalThis.MeuTreinoWorkoutUI.route('editCard',{targetDay:adding?buildAddDay:day,destination:adding?buildAddDay:fDay.value,exercise:e,adding,index:editIndex,confirmed:true,selectedDay:day},()=>{hideUndo();closeModal();renderAllCatalogLists();refreshAllStyledSelects();renderEquipmentOptions();auditRenderNavigation();});
+  }else showCatalogNotice('Editar exercício','Operação ainda não disponível neste ambiente de auditoria.');
+  return;
+ }
  hideUndo();
- if(adding){if(!stageCard120(state,e,old,true))upsertExerciseCatalog(e,old);state.workouts[buildAddDay].push(structuredClone(e));}
+ if(Array.isArray((state.editRollback||state.buildRollback)?.cardCatalogDrafts)&&(adding||fDay.value===day)){try{prepareFichaCard(state,adding?buildAddDay:day,e,{adding,index:editIndex});}catch(err){showCatalogNotice('Editar exercício',err.message);return;}}
+ else if(adding){if(!stageCard120(state,e,old,true))upsertExerciseCatalog(e,old);state.workouts[buildAddDay].push(structuredClone(e));}
  else{
   const sourceDay=day,idx=editIndex,targetDay=structuralEditAllowed()?fDay.value:day;
   if(targetDay!==sourceDay&&lastExerciseProtected())return;

@@ -3,7 +3,7 @@
  const key='meuTreinoStoragePersistenceRequestedV1';
  async function protectStorage(){
   if(!navigator.storage?.persist||!navigator.storage?.persisted)return;
-  try{if(localStorage.getItem(key))return;if(await navigator.storage.persisted()){localStorage.setItem(key,'1');return;}if(localStorage.getItem(key))return;localStorage.setItem(key,'1');if(localStorage.getItem(key)==='1')await navigator.storage.persist();}catch(_){}
+  try{if(globalThis.MeuTreinoStartupPending||globalThis.MeuTreinoWorkoutUI?.active||localStorage.getItem(key))return;const persisted=await navigator.storage.persisted();if(globalThis.MeuTreinoStartupPending||globalThis.MeuTreinoWorkoutUI?.active||localStorage.getItem(key))return;localStorage.setItem(key,'1');if(!persisted&&localStorage.getItem(key)==='1')await navigator.storage.persist();}catch(_){}
  }
  if(document.readyState==='complete')protectStorage();else window.addEventListener('load',protectStorage,{once:true});
  // Suppress rapid repeats of the same critical action, not exercise gestures or ordinary navigation.

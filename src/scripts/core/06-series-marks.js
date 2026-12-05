@@ -16,6 +16,35 @@ function allowWorkoutMarks122(){
  }
  return true;
 }
+// Shared set mutation, retaining the session's original week and performed load.
+function prepareSetMark(source,targetDay,i,j,v){
+ const e=source.workouts[targetDay]?.[i],session=source.sessions?.[targetDay];
+ if(!e||!Number.isInteger(i)||!Number.isInteger(j)||j<0||j>=Number(e.sets||1)||typeof v!=='boolean'||!isWorkoutOpenStatus(session?.status)||source.buildMode||source.editRollback)throw Error('Série indisponível');
+ const cutoff=new Date(session.startedAt);cutoff.setHours(23,59,0,0);
+ if(!Number.isFinite(+cutoff)||Date.now()>=+cutoff||clockUnsafe110()||(v&&!validLoad110(e,j,source)))throw Error('Série indisponível');
+ const weeks=source.weeklyChecks||={},current=weekKey(),data=weeks[current]||={};
+ const target=session.week!==current?(weeks[session.week]||={}):data;
+ const key=targetDay+'_'+i;if(!Array.isArray(target[key]))target[key]=[];
+ const a=target[key],wasDone=a[j]===true;a[j]=v;
+ if(wasDone!==v){session.performedLoads||={};const values=session.performedLoads[e.id]||={};if(v)values[j]=String(e.loads?.[j]??'');else delete values[j];}
+ return wasDone;
+}
+function prepareLoadChange(source,targetDay,i,j,v){
+ const e=source.workouts[targetDay]?.[i];
+ if(!e||!Number.isInteger(i)||!Number.isInteger(j)||j<0||j>=Number(e.sets||1)||typeof v!=='string')throw Error('Carga indisponível');
+ if((e.loads||[])[j]===v)return false;
+ e.loads||=[];e.loads[j]=v;return true;
+}
+
+// Shared bulk mutation: invalid loads remain unmarked, as in the legacy UI.
+function prepareExerciseMarks(source,targetDay,i){
+ const exercise=source.workouts[targetDay]?.[i],session=source.sessions?.[targetDay];
+ if(!exercise||!Number.isInteger(i)||!isWorkoutOpenStatus(session?.status)||source.buildMode||source.editRollback)throw Error('Exercício indisponível');
+ const checks=checksFor(targetDay,i,source),count=+exercise.sets||1;
+ const alreadyDone=Array.from({length:count},(_,j)=>checks[j]===true).every(Boolean);
+ for(let j=0;j<count;j++)prepareSetMark(source,targetDay,i,j,!alreadyDone&&validLoad110(exercise,j,source));
+ return alreadyDone;
+}
 function toggleSet(i,j,v){
 if(clockUnsafe110()||tabConflict||workoutStorageReadBlocked||unsaved110)return;
 if(!allowWorkoutMarks122())return;
@@ -25,15 +54,15 @@ if(state.buildMode)return;
 if(!isWorkoutOpenStatus(getWorkoutStatus().status)) return;
 
 
+if(globalThis.MeuTreinoWorkoutUI?.route('mark',{targetDay:day,index:i,set:j,done:v}))return;
 const a=checksFor(day,i);
 const wasDone=a[j]===true;
 const motionProgress=motionProgressCapture128();
 const motionBefore=motionCapture128();
-a[j]=v;
-if(wasDone!==v)rememberPerformedLoad(state.workouts[day][i],j,v);
+prepareSetMark(state,day,i,j,v);
 // A marcação é provisória; a carga só entra no histórico ao finalizar o treino.
 
-save();
+if(!save())return;
 
 // Atualização pontual: não reconstrói os cartões nem a barra lateral de ícones.
 // Reconstruir exerciseList com innerHTML a cada OK causava o salto/piscada.
@@ -96,23 +125,12 @@ const exercise=state.workouts[day][i];
 if(!exercise) return;
 
 
-const checks=checksFor(day,i);
-const count=+exercise.sets||1;
-const alreadyDone=Array.from(
-{length:count},
-(_,j)=>checks[j]===true
-).every(Boolean);
-
-for(let j=0;j<count;j++){
-  const wasDone=checks[j]===true;
-  checks[j]=!alreadyDone&&validLoad110(exercise,j);
-  if(wasDone!==checks[j])rememberPerformedLoad(exercise,j,checks[j]);
-  // Nenhum registro de carga é criado antes da finalização do treino.
-}
+if(globalThis.MeuTreinoWorkoutUI?.route('markExercise',{targetDay:day,index:i}))return;
+const alreadyDone=prepareExerciseMarks(state,day,i);
 
 // O check geral não altera a abertura/recolhimento do card.
 const motionProgress=motionProgressCapture128();
-save();
+if(!save())return;
 render();
 motionProgress128(motionProgress);
 if(!alreadyDone)motionCheck128(document.querySelector('#exerciseList .exercise[data-exercise-index="'+i+'"] .exercise-done-btn.done .check-mark'));
@@ -189,12 +207,8 @@ function adjustLoadStep(i,j,direction,button){
 }
 
 function changeLoad(i,j,v){
-
-const e=state.workouts[day][i];
-if((e.loads||[])[j]===v) return;
-e.loads=e.loads||[];
-
-e.loads[j]=v;
+if(globalThis.MeuTreinoWorkoutUI?.route('changeLoad',{targetDay:day,index:i,set:j,value:v}))return;
+if(!prepareLoadChange(state,day,i,j,v))return;
 
 save();
 

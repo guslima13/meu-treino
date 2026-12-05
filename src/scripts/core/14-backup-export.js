@@ -15,7 +15,23 @@ function validateBackupProfile(profile){
   let h=number(profile.profileHeight);if(h>=50&&h<=250){h/=100;profile.profileHeight=String(h).replace('.',',');}const w=number(profile.profileWeight),b=w/(h*h);
   if(!(h>0&&w>0&&b>0&&Number.isFinite(b)))throw new Error('Altura ou peso inválido');
 }
+function prepareBackupPayload(source,profile,settings,now=new Date()){
+ const x=structuredClone(source),p=structuredClone(profile);
+ validateBackupProfile(p);validateBackupSettings(settings);
+ if(!isValidWorkoutData(x)||auditIntegrity138(x).length)throw Error('Dados inconsistentes');
+ return {...x,futureAdjustments:x.futureAdjustments||[],futureDraft:undefined,auditDraftGeneration138:undefined,backupProfile:p,backupSettings:structuredClone(settings),backupExportedAt:now.toISOString()};
+}
+function requestIndexedDBBackupDownload(raw){
+ let url=null;
+ try{
+  url=URL.createObjectURL(new Blob([raw],{type:'application/json'}));
+  const a=document.createElement('a'),now=new Date(),pad=v=>String(v).padStart(2,'0');
+  a.href=url;a.download=`backup-meu-treino_${pad(now.getDate())}-${pad(now.getMonth()+1)}-${now.getFullYear()}_${pad(now.getHours())}h${pad(now.getMinutes())}.json`;
+  a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);return true;
+ }catch(e){if(url)URL.revokeObjectURL(url);showCatalogNotice('Falha na exportação','Não foi possível solicitar o arquivo de backup. Nenhum dado foi alterado.');return false;}
+}
 function exportData(){
+if(globalThis.MeuTreinoWorkoutUI?.active)return globalThis.MeuTreinoWorkoutUI.route('requestBackupExport',requestIndexedDBBackupDownload,updateLastBackupExport);
 if(tabConflict||localStorage.getItem('smartWorkoutData')!==observedWorkoutRaw||localStorage.getItem(backupProfileKey)!==observedProfileRaw){showTabConflict();return;}
 if(workoutStorageReadBlocked){showCatalogNotice('Backup indisponível','Os dados salvos não puderam ser lidos. Importe um backup válido para recuperá-los.');return;}
 let profile;
@@ -24,15 +40,15 @@ try{
   validateBackupProfile(profile);
 }catch(error){showCatalogNotice('Backup indisponível','Não foi possível ler o perfil para exportar o backup. Nenhum dado foi alterado.');return;}
 
-const blob=new Blob(
+let url=null;try{const blob=new Blob(
 
-[JSON.stringify({...((unsaved110)||state),futureAdjustments:((unsaved110)||state).futureAdjustments||[],futureDraft:undefined,auditDraftGeneration138:undefined,backupProfile:profile,backupSettings:collectBackupSettings(),backupExportedAt:new Date().toISOString()},null,2)],
+[JSON.stringify(prepareBackupPayload((unsaved110)||state,profile,collectBackupSettings()),null,2)],
 
 {type:'application/json'}
 
 );
 
-const url=URL.createObjectURL(blob);
+url=URL.createObjectURL(blob);
 
 const a=document.createElement('a');
 
@@ -46,7 +62,7 @@ try{localStorage.setItem('meuTreinoLastExport',now.toISOString());localStorage.r
 setTimeout(
 ()=>URL.revokeObjectURL(url),
 1000
-);
-
+);return true;
+}catch(e){if(url)URL.revokeObjectURL(url);showCatalogNotice('Falha na exportação','Não foi possível solicitar o arquivo de backup. Nenhum dado foi alterado.');return false;}
 }
 

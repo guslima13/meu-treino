@@ -132,6 +132,31 @@ function closeDuplicateExerciseConfirm(){
   pendingDirectExerciseSwap=null;
 }
 
+// Structural operations are valid only in a protected ficha draft.
+function assertFichaStructure(x,targetDay,index){
+ if(!days.includes(targetDay)||!(x.buildMode||x.editRollback)||Object.values(x.sessions||{}).some(s=>isWorkoutOpenStatus(s?.status)||actionDeadline(s)>Date.now()))throw Error('Ficha indisponível');
+ const e=x.workouts[targetDay]?.[index];if(!Number.isInteger(index)||!e)throw Error('Exercício indisponível');
+ return e;
+}
+function prepareFichaReplace(x,targetDay,index,masterId){
+ assertFichaStructure(x,targetDay,index);
+ const master=x.exerciseCatalog.find(e=>e.id===masterId);
+ const selected=master&&x.buildMode?(cardDrafts120(x).find(e=>e.id===master.id)||master):master;
+ if(!selected||Object.values(x.workouts).flat().some(e=>sameExercise(e,selected)))throw Error('Exercício já vinculado ou indisponível');
+ x.workouts[targetDay][index]=structuredClone(selected);
+ if(isAerobicExercise(selected,x))x.workouts[targetDay][index].type='aerobico';
+ weekData(x)[targetDay+'_'+index]=[];
+ return x;
+}
+function prepareFichaSwap(x,targetDay,targetIndex,sourceDay,sourceIndex){
+ const target=assertFichaStructure(x,targetDay,targetIndex),source=assertFichaStructure(x,sourceDay,sourceIndex);
+ if(targetDay===sourceDay||duplicateLinks(x.workouts).length)throw Error('Troca indisponível');
+ x.workouts[targetDay][targetIndex]=structuredClone(source);
+ x.workouts[sourceDay][sourceIndex]=structuredClone(target);
+ const checks=weekData(x);delete checks[targetDay+'_'+targetIndex];delete checks[sourceDay+'_'+sourceIndex];
+ return x;
+}
+
 function confirmDirectExerciseSwap(){
   if(!structuralEditAllowed()) return;
   const pending=pendingDirectExerciseSwap;
@@ -144,14 +169,9 @@ function confirmDirectExerciseSwap(){
   if(!target || !source) return;
 
   if(duplicateLinks(state.workouts).length){showCatalogNotice('Exercícios vinculados mais de uma vez','Retire os vínculos repetidos antes de realizar esta troca.');return;}
+  if(globalThis.MeuTreinoWorkoutUI?.route('fichaStructure',{action:'swap',targetDay,index:targetIndex,sourceDay,sourceIndex,confirmed:true,selectedDay:day},()=>closeReplaceModal(),'Exercícios trocados entre treinos'))return;
   recordUndo('Exercícios trocados entre treinos');
-  state.workouts[targetDay][targetIndex]=JSON.parse(JSON.stringify(source));
-  state.workouts[sourceDay][sourceIndex]=JSON.parse(JSON.stringify(target));
-
-  // A conclusão pertence à sessão do dia, não ao exercício em outra sessão.
-  const checks=currentWeekData();
-  delete checks[targetDay+'_'+targetIndex];
-  delete checks[sourceDay+'_'+sourceIndex];
+  prepareFichaSwap(state,targetDay,targetIndex,sourceDay,sourceIndex);
 
   closeReplaceModal();
   save();
@@ -206,10 +226,9 @@ function chooseReplacement(index){
     return;
   }
 
+  if(globalThis.MeuTreinoWorkoutUI?.route('fichaStructure',{action:'replace',targetDay:day,index:i,exerciseId:master.id,confirmed:true,selectedDay:day},()=>closeReplaceModal(),'Exercício substituído'))return;
   recordUndo('Exercício substituído');
-  state.workouts[day][i]=JSON.parse(JSON.stringify(selected));
-  if(isAerobicExercise(selected)) state.workouts[day][i].type='aerobico';
-  currentWeekData()[day+'_'+i]=[];
+  prepareFichaReplace(state,day,i,master.id);
   closeReplaceModal();
   save();
   render();

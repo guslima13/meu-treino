@@ -113,7 +113,7 @@ document.getElementById('auditRestoreFuture').addEventListener('change',refreshF
 if('serviceWorker' in navigator)(()=>{
  let registration=null,checking=false,offered=null,snoozed=false,requested=false;
  const notice=document.createElement('div');notice.id='reviewUpdateNotice';notice.hidden=true;notice.setAttribute('role','status');notice.textContent='Nova versão disponível. Conclua a atividade atual para atualizar.';document.body.append(notice);
- function protectedDraft(){if(!state.futureDraft)return true;try{const raw=localStorage.getItem('smartWorkoutData');return raw===observedWorkoutRaw&&!!raw&&localStorage.getItem(draftStorageKey138)===observedDraftRaw138&&eq(auditApplyDraft138(JSON.parse(raw),draftOverlay138).futureDraft,state.futureDraft)&&futureTargetValid(state,state.futureDraft);}catch(_){return false;}}
+ function protectedDraft(){if(globalThis.MeuTreinoWorkoutUI?.active)return MeuTreinoWorkoutUI.readyForUpdate(state.futureDraft);if(!state.futureDraft)return true;try{const raw=localStorage.getItem('smartWorkoutData');return raw===observedWorkoutRaw&&!!raw&&localStorage.getItem(draftStorageKey138)===observedDraftRaw138&&eq(auditApplyDraft138(JSON.parse(raw),draftOverlay138).futureDraft,state.futureDraft)&&futureTargetValid(state,state.futureDraft);}catch(_){return false;}}
  const busy=()=>auditBusy(document.getElementById('safeUpdateDialog'))||!!pendingImportedBackup||!!window.meuTreinoReadingBackup||!!storageRollbackPending||!!futureEditor||!protectedDraft()||!!document.querySelector('#headerMenu:not([hidden]),.replace-modal-backdrop');
  function inspect(){
   const waiting=registration?.waiting;if(!waiting||!navigator.serviceWorker.controller){notice.hidden=true;return;}

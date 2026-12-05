@@ -6,14 +6,14 @@ let summaryLoadGroupIndex='0';
 // Persistência da navegação: independe do ciclo de vida da página.
 const UI_STATE_KEY='smartWorkoutUiState_v1';
 function readUiState(){
-  try { return JSON.parse(localStorage.getItem(UI_STATE_KEY)||'{}')||{}; }
+  try { return JSON.parse((globalThis.MeuTreinoWorkoutUI?.active?MeuTreinoWorkoutUI.readSetting(UI_STATE_KEY):localStorage.getItem(UI_STATE_KEY))||'{}')||{}; }
   catch(_){ return {}; }
 }
 function persistUiState(){
-  if(tabConflict||workoutStorageReadBlocked)return;
+  if(globalThis.MeuTreinoStartupPending||tabConflict||workoutStorageReadBlocked)return;
   try {
     const summary=document.getElementById('summaryPage');
-    localStorage.setItem(UI_STATE_KEY,JSON.stringify({
+    const value={
       screen:document.getElementById('weeklyEvolutionPage')?.hidden===false?'weekly':summary && !summary.hidden?'summary':'workout',
       filter:activeSummaryFilter,
       selectedDay:day,
@@ -22,7 +22,13 @@ function persistUiState(){
       scrollY:window.scrollY||0,
       summaryScroll:summary?.scrollTop||0,
       savedAt:Date.now()
-    }));
+    };
+    if(globalThis.MeuTreinoWorkoutUI?.active){
+      // Scroll restoration is temporary within the current session only.
+      value.scrollY=0;value.summaryScroll=0;
+      MeuTreinoWorkoutUI.saveNavigation(value);return;
+    }
+    localStorage.setItem(UI_STATE_KEY,JSON.stringify(value));
   }catch(_){}
 }
 function restoreUiState(){
@@ -283,7 +289,8 @@ document.getElementById('headerMenuTrigger')?.addEventListener('click',toggleHea
     const available=Math.max(0,Math.floor(bottom-menu.getBoundingClientRect().top-8));
     menu.style.setProperty('--menu-available-height',available+'px');
   }
-  toggle.addEventListener('click',()=>{expanded=!expanded;apply();try{localStorage.setItem(key,expanded?'1':'0');}catch(_){}fit();});
+  globalThis.auditApplyMenuPreference=()=>{try{expanded=(globalThis.MeuTreinoWorkoutUI?.active?MeuTreinoWorkoutUI.readSetting(key):localStorage.getItem(key))==='1';}catch(_){}apply();fit();};
+  toggle.addEventListener('click',()=>{const next=!expanded;if(globalThis.MeuTreinoWorkoutUI?.route('savePreference',{key,value:next?'1':'0'},auditApplyMenuPreference))return;expanded=next;apply();try{localStorage.setItem(key,expanded?'1':'0');}catch(_){}fit();});
   document.getElementById('headerMenuTrigger')?.addEventListener('click',fit);
   window.addEventListener('resize',fit);
   window.visualViewport?.addEventListener('resize',fit);
@@ -309,17 +316,17 @@ document.addEventListener('keydown',event=>{
   if(event.key==='Escape') closeHeaderMenu();
 });
 window.addEventListener('beforeunload',()=>{
-  try{state.selectedDay=day;save();persistUiState();}catch(_){}
+  if(globalThis.MeuTreinoWorkoutUI?.active)return;try{state.selectedDay=day;save();persistUiState();}catch(_){}
 });
-window.addEventListener('pagehide',()=>{try{save();persistUiState();}catch(_){}});
+window.addEventListener('pagehide',()=>{if(globalThis.MeuTreinoWorkoutUI?.active)return;try{save();persistUiState();}catch(_){}});
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){try{save();persistUiState();}catch(_){}}
+  if(document.hidden&&!globalThis.MeuTreinoWorkoutUI?.active){try{save();persistUiState();}catch(_){}}
 });
 let uiScrollSavePending=false;
 window.addEventListener('scroll',()=>{
-  if(uiScrollSavePending)return;
+  if(globalThis.MeuTreinoWorkoutUI?.active||uiScrollSavePending)return;
   uiScrollSavePending=true;
   requestAnimationFrame(()=>{uiScrollSavePending=false;persistUiState();});
 },{passive:true});
-document.getElementById('summaryPage')?.addEventListener('scroll',persistUiState,{passive:true});
+document.getElementById('summaryPage')?.addEventListener('scroll',()=>{if(!globalThis.MeuTreinoWorkoutUI?.active)persistUiState();},{passive:true});
 

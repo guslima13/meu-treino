@@ -1,0 +1,40 @@
+name: Comparativo controlado IndexedDB
+on:
+  push:
+    branches: ['audit/consolidacao-1.1.41']
+    paths:
+      - 'tests/audit-138.cjs'
+      - 'tests/cards-129.cjs'
+      - 'tests/indexeddb-ab.cjs'
+      - 'index.html'
+      - 'service-worker.js'
+      - '.github/workflows/indexeddb-ab.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    if: github.ref == 'refs/heads/audit/consolidacao-1.1.41'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [webkit, chromium, firefox]
+    name: A/B / ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check tests/indexeddb-ab.cjs
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: node tests/indexeddb-ab.cjs ${{ matrix.browser }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: indexeddb-ab-${{ matrix.browser }}
+          path: reports/indexeddb-ab-${{ matrix.browser }}.json

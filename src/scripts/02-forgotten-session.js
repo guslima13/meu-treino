@@ -19,7 +19,7 @@
       .sort((a,b)=>startDate(a.session)-startDate(b.session));
   }
   function checkForgottenWorkouts(){
-    if(typeof state==='undefined'||typeof finishWorkout!=='function'||clockUnsafe110())return;
+    if(globalThis.MeuTreinoStartupPending||typeof state==='undefined'||typeof finishWorkout!=='function'||clockUnsafe110())return;
     const now=new Date();
     for(const item of pendingSessions()){
       const started=startDate(item.session);
@@ -45,6 +45,7 @@
   keep.addEventListener('click',()=>{
     const session=state.sessions?.[pendingDay];
     if(isWorkoutOpenStatus(session?.status)){
+      if(globalThis.MeuTreinoWorkoutUI?.route('dismissForgottenNotice',{targetDay:pendingDay,expectedStartedAt:session.startedAt,selectedDay:day},()=>{pendingDay=null;modal.hidden=true;checkForgottenWorkouts();}))return;
       session.forgottenNoticeDismissedFor=session.startedAt;
       save();
     }
@@ -59,6 +60,7 @@
     if(target && isWorkoutOpenStatus(state.sessions?.[target]?.status))finishWorkout({targetDay:target});
     checkForgottenWorkouts();
   });
+  globalThis.auditCheckForgottenWorkouts=checkForgottenWorkouts;
   setInterval(checkForgottenWorkouts,10000);
   window.addEventListener('pageshow',checkForgottenWorkouts);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkForgottenWorkouts()});
