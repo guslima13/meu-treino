@@ -5098,25 +5098,14 @@ html.mt-session-pending body{background:#0c0d0d}
 </div>
 <section class="summary-page" id="storageDetails" hidden aria-labelledby="storageDetailsTitle">
  <div class="summary-page-shell">
-  <div class="summary-page-topline"><span class="eyebrow">GERENCIAMENTO</span><button type="button" class="btn summary-back-btn" id="storageClose" aria-describedby="storageCloseHelp">Voltar</button></div>
+  <div class="summary-page-topline"><span class="eyebrow">CONSULTAR E GERENCIAR ESPAÇO UTILIZADO</span><button type="button" class="btn summary-back-btn" id="storageClose">Voltar</button></div>
   <h1 id="storageDetailsTitle">ARMAZENAMENTO</h1>
-  <p class="summary-page-intro">Consulte o espaço utilizado e gerencie históricos com segurança.</p>
   <div id="storageDetailsContent" aria-live="polite"></div>
-  <section class="storage-block storage-actions" aria-labelledby="storageActionsTitle">
-   <h2 id="storageActionsTitle">Ações</h2>
-   <div class="confirm-actions storage-buttons">
-    <button type="button" class="btn" id="storageRefresh" aria-describedby="storageRefreshHelp">Atualizar</button>
-    <button type="button" class="btn" id="storageBackup" aria-describedby="storageBackupHelp">Exportar backup</button>
-    <button type="button" class="btn primary" id="storageReview" aria-describedby="storageReviewHelp" disabled>Revisar limpeza</button>
-   </div>
-   <details id="storageActionsHelp" class="storage-disclosure">
-    <summary>O que cada botão faz?</summary>
-    <p id="storageRefreshHelp" class="storage-note"><strong>Atualizar:</strong> recalcula os valores, sem excluir dados.</p>
-    <p id="storageBackupHelp" class="storage-note"><strong>Exportar backup:</strong> abre a confirmação para baixar uma cópia de segurança.</p>
-    <p id="storageReviewHelp" class="storage-note"><strong>Revisar limpeza:</strong> mostra o período e os registros elegíveis. Só exclui após sua confirmação.</p>
-    <p id="storageCloseHelp" class="storage-note"><strong>Voltar:</strong> retorna ao treino sem excluir dados.</p>
-   </details>
-  </section>
+  <div class="confirm-actions storage-buttons">
+   <button type="button" class="btn" id="storageRefresh">Atualizar</button>
+   <button type="button" class="btn" id="storageBackup">Exportar backup</button>
+   <button type="button" class="btn primary" id="storageReview" disabled>Revisar limpeza</button>
+  </div>
  </div>
 </section>
 <div class="confirm-backdrop" id="libraryConfirm" hidden style="z-index:10000"><section class="confirm-dialog" role="dialog" aria-modal="true"><h2 id="libraryConfirmTitle"></h2><p id="libraryConfirmText"></p><div id="libraryRestoreDetails" hidden></div><p id="libraryRestoreAfter" hidden>As informações serão restauradas no cadastro ao confirmar a reativação.</p><div class="confirm-actions"><button class="btn" onclick="closeLibraryConfirm()">Voltar</button><button class="btn primary" onclick="confirmLibraryAction()">Confirmar</button></div></section></div>
@@ -10550,6 +10539,51 @@ function weekly133Info(){
   if(target)target.innerHTML=weekly133StatusItems().map(row=>'<div>'+row[1]+'<span><strong>'+esc(row[2])+'</strong><br>'+esc(row[3])+'</span></div>').join('');
 }
 function weeklyPeriods(){const start=new Date(weekKey()+'T00:00:00');return [0,1,2,3].map(n=>{const d=new Date(start);d.setDate(d.getDate()-7*n);return d;});}
+function weeklyChartSvg(chartWeeks,aerobic=false){
+    const available=chartWeeks.map((w,i)=>({...w,i})).filter(w=>w.average!==null);
+    if(!available.length)return '';
+    const compact=window.matchMedia('(max-width: 600px)').matches;
+    const height=compact?352:422,top=52,bottom=88,axisFont=compact?11:12,font=compact?11:14;
+    const vals=available.map(w=>w.average), min=Math.min(...vals),max=Math.max(...vals),pad=Math.max((max-min)*.15,1),low=Math.max(0,min-pad),high=max+pad;
+    const measure=document.createElement('canvas').getContext('2d'),family=getComputedStyle(document.body).fontFamily;
+    const textWidth=(value,size,weight=400)=>{if(!measure)return value.length*size;measure.font=weight+' '+size+'px '+family;return measure.measureText(value).width;};
+    const ticks=[0,.25,.5,.75,1].map(f=>({f,label:aerobic?formatDurationLabel(high-f*(high-low)):(high-f*(high-low)).toLocaleString('pt-BR',{maximumFractionDigits:1})+' kg'}));
+    const weekLabels=chartWeeks.map((w,i)=>'Sem. '+(chartWeeks.length-i));
+    // Reserve measured axis gutters, plus an explicit exclusion zone for data labels.
+    const left=Math.max(compact?55:75,Math.ceil(Math.max(...ticks.map(t=>textWidth(t.label,axisFont)))+19));
+    const right=Math.max(compact?38:48,Math.ceil(textWidth(weekLabels.at(-1),axisFont,700)/2+10));
+    const width=Math.max(compact?360:680,left+right+180);
+    const x=i=>left+i*(width-left-right)/Math.max(1,chartWeeks.length-1),y=v=>top+(high-v)/(high-low)*(height-top-bottom);
+    const grid=ticks.map(({f,label})=>{const yy=top+f*(height-top-bottom);return `<line class="gridline" x1="${left}" y1="${yy}" x2="${width-right}" y2="${yy}"/><text class="weekly-axis-y" x="${left-9}" y="${yy+4}" text-anchor="end">${esc(label)}</text>`}).join('');
+    // Interrompe a linha em semanas sem dados, sem sugerir uma evolução inexistente.
+    let paths='';for(let i=1;i<chartWeeks.length;i++){const a=chartWeeks[i-1],b=chartWeeks[i];if(a.average!==null&&b.average!==null)paths+=`<line class="trend${b.current?' current-trend':''}" x1="${x(i-1)}" y1="${y(a.average)}" x2="${x(i)}" y2="${y(b.average)}"/>`;}
+    // Fill only adjacent valid weeks; no implied continuity across missing records.
+    let area='';for(let i=1;i<chartWeeks.length;i++){const a=chartWeeks[i-1],b=chartWeeks[i];if(a.average!==null&&b.average!==null)area+=`<path class="weekly-chart-area" aria-hidden="true" d="M ${x(i-1)} ${y(a.average)} L ${x(i)} ${y(b.average)} L ${x(i)} ${height-bottom} L ${x(i-1)} ${height-bottom} Z" fill="url(#weeklyEvolutionArea)"/>`;}
+    // Reserve two horizontal bands outside the trend, with collision-checked local labels.
+    const segments=[];for(let i=1;i<chartWeeks.length;i++){const a=chartWeeks[i-1],b=chartWeeks[i];if(a.average!==null&&b.average!==null)segments.push({x1:x(i-1),y1:y(a.average),x2:x(i),y2:y(b.average)});}
+    const boxes=[],safeLeft=left+8,safeRight=width-8,safeBottom=height-31-axisFont-10;
+    const overlap=(a,b)=>a.l<b.r&&a.r>b.l&&a.t<b.b&&a.b>b.t;
+    const hits=(b,seg)=>{const l=Math.max(b.l-4,seg.x1),r=Math.min(b.r+4,seg.x2);if(l>r)return false;const at=xx=>seg.y1+(seg.y2-seg.y1)*(xx-seg.x1)/(seg.x2-seg.x1);return Math.min(at(l),at(r))<=b.b+4&&Math.max(at(l),at(r))>=b.t-4;};
+    const dots=available.map(w=>{
+      const px=x(w.i),py=y(w.average),value=weeklyFmtAvg(w.average,aerobic),latest=w.i===available.at(-1).i;
+      const bw=Math.max(24,textWidth(value,font,700)+(latest?14:8));
+      const clampX=n=>Math.max(safeLeft+bw/2,Math.min(safeRight-bw/2,n));
+      const boxAt=(cx,base)=>({l:cx-bw/2,r:cx+bw/2,t:base-font-(latest?5:3),b:base+(latest?6:4)});
+      const fits=(cx,base)=>{const b=boxAt(cx,base);return b.l>=safeLeft-.01&&b.r<=safeRight+.01&&b.t>=4&&b.b<=safeBottom&&!segments.some(seg=>hits(b,seg))&&!boxes.some(o=>overlap(b,o))&&!available.some(o=>{const ox=x(o.i),oy=y(o.average);return ox>=b.l-6&&ox<=b.r+6&&oy>=b.t-6&&oy<=b.b+6;});};
+      const candidates=[];
+      for(const base of [py-16,py+font+14,py-34,py+font+32,font+8,top-12,height-bottom+font+15,safeBottom-4])for(const cx of [clampX(px),clampX(px-bw/4),clampX(px+bw/4)])candidates.push({cx,base});
+      const pos=candidates.find(p=>fits(p.cx,p.base));
+      if(pos)boxes.push(boxAt(pos.cx,pos.base));
+      const halo=latest?`<circle class="weekly-latest-halo" aria-hidden="true" cx="${px}" cy="${py}" r="${compact?9:11}"/>`:'';
+      const dot=halo+`<circle class="dot${w.current?' current-dot':''}${w.i===available[available.length-1].i?' weekly131-latest-dot':''}" cx="${px}" cy="${py}" r="${w.i===available[available.length-1].i?(compact?5:6.5):(compact?3.5:5)}"><title>${w.current?'Semana 1 (Atual)':'Semana '+(chartWeeks.length-w.i)}: ${esc(value)}</title></circle>`;
+      // If a very long label cannot fit safely, its full value remains in the legend and point tooltip.
+      const b=pos?boxAt(pos.cx,pos.base):null;
+      const chip=latest&&b?`<rect class="weekly-latest-chip" aria-hidden="true" x="${b.l}" y="${b.t}" width="${b.r-b.l}" height="${b.b-b.t}" rx="6"/>`:'';
+      return dot+(pos?chip+`<text class="weekly-point-label${latest?' weekly-latest-value':''}" x="${pos.cx}" y="${pos.base}" text-anchor="middle" style="font-size:${font}px" font-weight="700">${esc(value)}</text>`:'');
+    }).join('');
+    const labels=chartWeeks.map((w,i)=>`<text x="${x(i)}" y="${height-31}" text-anchor="middle" class="weekly-axis-x${w.current?' current-label':''}">${weekLabels[i]}${w.current?`<tspan x="${x(i)}" dy="14" class="weekly-axis-current">Atual</tspan>`:''}</text>`).join('');
+    return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Média de ${aerobic?'tempos':'cargas'} por semana, da mais antiga à mais recente, com lacunas nas semanas sem dados"><defs><linearGradient id="weeklyEvolutionArea" gradientUnits="userSpaceOnUse" x1="0" y1="${top}" x2="0" y2="${height-bottom}"><stop offset="0%" stop-color="#d7ff00" stop-opacity=".12"/><stop offset="100%" stop-color="#d7ff00" stop-opacity="0"/></linearGradient></defs>${grid}${area}${paths}${dots}${labels}</svg>`;
+}
 function renderWeeklyEvolution(mode='all'){
   weeklyLastRenderedWeek=weekKey();
   const page=document.getElementById('weeklyEvolutionPage');if(!page||page.hidden)return;
@@ -10639,38 +10673,9 @@ function renderWeeklyEvolution(mode='all'){
   }else{
     const chartWeeks=[...weeks].reverse(); // Da semana mais antiga à mais recente, para leitura temporal do gráfico.
     const available=chartWeeks.map((w,i)=>({...w,i})).filter(w=>w.average!==null);
-     const legend=`<div class="weekly-chart-legend weekly131-legend"><h3>Médias por semana</h3>${weeks.map((w,i)=>`<div class="weekly131-legend-row${w.current?' weekly131-legend-current':''}"><span><strong>${w.current?'Semana 1 (Atual)':'Semana '+(i+1)}</strong><small>${esc(w.label)}</small></span><span class="weekly131-legend-value"><span class="weekly132-average">${w.average!==null?esc(weeklyFmtAvg(w.average,aerobic)):'—'}</span><span class="weekly132-statuses">${weeklyChartStatuses132(w)}</span></span></div>`).join('')}${weeklyChartKey132()}</div>`;
+     const legend=`<div class="weekly-chart-legend weekly131-legend"><h3>Médias por semana</h3>${weeks.map((w,i)=>`<div class="weekly131-legend-row${w.current?' weekly131-legend-current':''}${w.average!==null&&i===weeks.findIndex(item=>item.average!==null)?' weekly-legend-latest':''}"><span><strong>${w.current?'Semana 1 (Atual)':'Semana '+(i+1)}</strong><small>${esc(w.label)}</small></span><span class="weekly131-legend-value"><span class="weekly132-average">${w.average!==null?esc(weeklyFmtAvg(w.average,aerobic)):'—'}</span><span class="weekly132-statuses">${weeklyChartStatuses132(w)}</span></span></div>`).join('')}${weeklyChartKey132()}</div>`;
     if(!available.length){return `${periodSummary}<div class="weekly-chart-wrap"><div class="summary-empty-state weekly131-empty"><strong>Sem médias para exibir</strong><span>Não há séries concluídas com registros válidos no período.</span></div></div>${legend}`;}
-    const compact=window.matchMedia('(max-width: 600px)').matches;
-    const width=compact?360:680,height=compact?340:410,left=compact?55:75,right=compact?38:48,top=52,bottom=76;
-    const vals=available.map(w=>w.average), min=Math.min(...vals),max=Math.max(...vals),pad=Math.max((max-min)*.15,1),low=Math.max(0,min-pad),high=max+pad;
-    const x=i=>left+i*(width-left-right)/Math.max(1,chartWeeks.length-1),y=v=>top+(high-v)/(high-low)*(height-top-bottom);
-    const grid=[0,.25,.5,.75,1].map(f=>{const yy=top+f*(height-top-bottom);return `<line class="gridline" x1="${left}" y1="${yy}" x2="${width-right}" y2="${yy}"/><text x="${left-9}" y="${yy+4}" text-anchor="end">${esc(aerobic?formatDurationLabel(high-f*(high-low)):(high-f*(high-low)).toLocaleString('pt-BR',{maximumFractionDigits:1}))}</text>`}).join('');
-    // Interrompe a linha em semanas sem dados, sem sugerir uma evolução inexistente.
-    let paths='';for(let i=1;i<chartWeeks.length;i++){const a=chartWeeks[i-1],b=chartWeeks[i];if(a.average!==null&&b.average!==null)paths+=`<line class="trend${b.current?' current-trend':''}" x1="${x(i-1)}" y1="${y(a.average)}" x2="${x(i)}" y2="${y(b.average)}"/>`;}
-    // Reserve two horizontal bands outside the trend, with collision-checked local labels.
-    const segments=[];for(let i=1;i<chartWeeks.length;i++){const a=chartWeeks[i-1],b=chartWeeks[i];if(a.average!==null&&b.average!==null)segments.push({x1:x(i-1),y1:y(a.average),x2:x(i),y2:y(b.average)});}
-    const boxes=[],font=compact?11:14;
-    const measure=document.createElement('canvas').getContext('2d');
-    if(measure)measure.font='700 '+font+'px '+getComputedStyle(document.body).fontFamily;
-    const overlap=(a,b)=>a.l<b.r&&a.r>b.l&&a.t<b.b&&a.b>b.t;
-    const hits=(b,seg)=>{const l=Math.max(b.l-4,seg.x1),r=Math.min(b.r+4,seg.x2);if(l>r)return false;const at=xx=>seg.y1+(seg.y2-seg.y1)*(xx-seg.x1)/(seg.x2-seg.x1);return Math.min(at(l),at(r))<=b.b+4&&Math.max(at(l),at(r))>=b.t-4;};
-    const dots=available.map(w=>{
-      const px=x(w.i),py=y(w.average),value=weeklyFmtAvg(w.average,aerobic);
-      const bw=Math.max(24,(measure?measure.measureText(value).width:value.length*font)+8);
-      const clampX=n=>Math.max(bw/2+2,Math.min(width-bw/2-2,n));
-      const boxAt=(cx,base)=>({l:cx-bw/2,r:cx+bw/2,t:base-font-3,b:base+4});
-      const fits=(cx,base)=>{const b=boxAt(cx,base);return b.l>=0&&b.r<=width&&b.t>=0&&b.b<height-27&&!segments.some(seg=>hits(b,seg))&&!boxes.some(o=>overlap(b,o))&&!available.some(o=>{const ox=x(o.i),oy=y(o.average);return ox>=b.l-6&&ox<=b.r+6&&oy>=b.t-6&&oy<=b.b+6;});};
-      const candidates=[];
-      for(const base of [py-16,py+font+14,py-34,py+font+32,font+5,top-12,height-bottom+font+15,height-34])for(const cx of [clampX(px),clampX(px-bw/4),clampX(px+bw/4)])candidates.push({cx,base});
-      const pos=candidates.find(p=>fits(p.cx,p.base));
-      if(pos)boxes.push(boxAt(pos.cx,pos.base));
-      const dot=`<circle class="dot${w.current?' current-dot':''}${w.i===available[available.length-1].i?' weekly131-latest-dot':''}" cx="${px}" cy="${py}" r="${w.i===available[available.length-1].i?(compact?5:6.5):(compact?3.5:5)}"><title>${w.current?'Semana 1 (Atual)':'Semana '+(chartWeeks.length-w.i)}: ${esc(value)}</title></circle>`;
-      // If a very long label cannot fit safely, its full value remains in the legend and point tooltip.
-      return dot+(pos?`<text class="weekly-point-label" x="${pos.cx}" y="${pos.base}" text-anchor="middle" style="font-size:${font}px" font-weight="700">${esc(value)}</text>`:'');
-    }).join('');
-    const labels=chartWeeks.map((w,i)=>`<text x="${x(i)}" y="${height-19}" text-anchor="middle" class="${w.current?'current-label':''}">${w.current?'Sem. 1 (atual)':'Sem. '+(chartWeeks.length-i)}</text>`).join('');
-    return `${periodSummary}<div class="weekly-chart-wrap weekly131-chart"><div class="weekly131-section-heading"><h3>Média por semana</h3><span>${aerobic?'Tempo':'Carga'}</span></div><svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Média de ${aerobic?'tempos':'cargas'} por semana, da mais antiga à mais recente, com lacunas nas semanas sem dados">${grid}${paths}${dots}${labels}</svg><p class="weekly131-chart-note"><i aria-hidden="true"></i> Última média válida · Séries concluídas</p></div>${legend}`;
+    return `${periodSummary}<div class="weekly-chart-wrap weekly131-chart"><div class="weekly131-section-heading"><h3>Média por semana</h3></div>${weeklyChartSvg(chartWeeks,aerobic)}<p class="weekly131-chart-note"><i aria-hidden="true"></i> Última média válida · Séries concluídas</p></div>${legend}`;
   }
   }
   const target=document.getElementById('weeklyEvolutionContent');
@@ -11717,26 +11722,40 @@ document.addEventListener('visibilitychange',()=>{
   pointer-events:none;
 }
 
-/* Armazenamento: página de gerenciamento com os componentes e tokens existentes. */
+/* Armazenamento: mesmos tons, escala de títulos e espaçamento das páginas do app. */
 #storageDetails[hidden]{display:none!important}
 body.storage-page-open{overflow:hidden}
-#storageDetails .summary-page-shell{max-width:760px}
-#storageDetails .storage-block,#storageDetails .storage-disclosure{margin:12px 0;padding:12px;border:1px solid #394b3e;border-radius:10px;background:#202b23;text-align:left;min-width:0}
-#storageDetails .storage-block h2{font-size:14px;margin:0 0 8px}
-#storageDetails .storage-row{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #394b3e;font-size:13px}
-#storageDetails .storage-row:last-child{border-bottom:0}
+#storageDetails .summary-page-shell{max-width:940px}
+#storageDetails .summary-page-topline{gap:10px}
+#storageDetails .summary-page-topline .eyebrow{color:var(--accent,#d7ff00)!important;min-width:0;overflow-wrap:break-word}
+#storageDetails .summary-page-topline .summary-back-btn{flex-shrink:0}
+#storageDetails h1{font-size:clamp(23px,6.4vw,27px)!important;line-height:1.15!important;font-weight:800!important;letter-spacing:0!important;margin:-1px 0 12px!important;text-align:left!important;overflow-wrap:break-word}
+#storageDetailsContent{display:grid;gap:8px;min-width:0}
+#storageDetails .storage-block,#storageDetails .storage-disclosure{margin:0;border:1px solid var(--line);border-radius:12px;background:var(--panel);text-align:left;min-width:0}
+#storageDetails .storage-block{padding:12px}
+#storageDetails .storage-block h2{font-size:14px;line-height:1.4;margin:0 0 8px}
+#storageDetails .storage-total{display:block;font-size:clamp(24px,5vw,30px);line-height:1.2;color:var(--accent);font-variant-numeric:tabular-nums}
+#storageDetails .storage-row{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px;line-height:1.4}
+#storageDetails .storage-row:last-child{border-bottom:0;padding-bottom:0}
 #storageDetails .storage-row span{min-width:0;overflow-wrap:anywhere}
 #storageDetails .storage-row strong{min-width:0;text-align:right;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
-#storageDetails .storage-total{font-size:clamp(24px,5vw,30px);color:var(--accent)}
-#storageDetails .storage-note,#storageDetails .storage-help{font-size:12px;line-height:1.5;color:var(--muted);margin:4px 0 0}
-#storageDetails .storage-block .storage-disclosure{margin:10px 0 0;background:transparent}
-#storageDetails .storage-disclosure summary{cursor:pointer;font-size:13px;font-weight:750;color:var(--text);padding:4px 0}
-#storageDetails .storage-disclosure[open] summary{margin-bottom:8px}
+#storageDetails .storage-note{font-size:12px;line-height:1.5;color:var(--muted);margin:4px 0 0}
+#storageDetails .storage-block>.storage-note:first-of-type{margin-bottom:8px}
+#storageDetails .storage-block>.storage-note:last-child{margin-bottom:0}
+#storageDetails .storage-meter{height:5px;border-radius:999px;background:var(--line);overflow:hidden;margin:8px 0 0}
+#storageDetails .storage-meter i{display:block;height:100%;background:var(--accent);border-radius:inherit}
+#storageDetails .storage-disclosure summary{display:flex;align-items:center;justify-content:space-between;gap:12px;list-style:none;cursor:pointer;min-height:44px;padding:12px;font-size:13px;line-height:1.4;font-weight:700;color:var(--text)}
+#storageDetails .storage-disclosure summary::-webkit-details-marker{display:none}
+#storageDetails .storage-disclosure summary::marker{content:""}
+#storageDetails .storage-disclosure summary span{min-width:0;overflow-wrap:anywhere}
+#storageDetails .storage-disclosure summary::after{content:"";width:8px;height:8px;flex:0 0 8px;border-right:2px solid var(--accent);border-bottom:2px solid var(--accent);transform:translateY(-2px) rotate(45deg);margin-right:3px}
+#storageDetails .storage-disclosure[open] summary::after{transform:translateY(2px) rotate(225deg)}
+#storageDetails .storage-disclosure summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:10px}
+#storageDetails .storage-disclosure-content{border-top:1px solid var(--line);margin:0 12px;padding:8px 0 12px}
+#storageDetails .storage-disclosure-content .storage-note{margin:0}
 #storageDetails .storage-buttons{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0 0}
-#storageDetails .storage-buttons .btn{min-width:0!important;max-width:100%!important;white-space:normal!important;overflow-wrap:anywhere}
+#storageDetails .storage-buttons .btn{min-width:0!important;max-width:100%!important;white-space:normal!important;overflow-wrap:anywhere;min-height:44px}
 #storageDetails #storageReview{grid-column:1/-1}
-#storageDetails #storageActionsHelp .storage-note{margin:8px 0}
-#storageDetails #storageActionsHelp .storage-note strong{color:var(--text)}
 </style>
 <div class="confirm-backdrop" id="historyReviewPrompt" hidden>
  <section class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="historyReviewTitle">
@@ -11857,7 +11876,7 @@ function localHistoryDate(d){return [d.getFullYear(),String(d.getMonth()+1).padS
  const fmt=n=>n>=1048576?(n/1048576).toLocaleString('pt-BR',{maximumFractionDigits:2})+' MiB':(n/1024).toLocaleString('pt-BR',{maximumFractionDigits:2})+' KiB';
  function close(){++serial;panel.hidden=true;body.replaceChildren();expanded.clear();document.body.classList.remove('storage-page-open');document.getElementById('headerMenuTrigger')?.focus({preventScroll:true});}
  function block(title){const el=document.createElement('section');el.className='storage-block';const h=document.createElement('h2');h.textContent=title;el.append(h);body.append(el);return el;}
- function disclosure(parent,title,key){const el=document.createElement('details');el.className='storage-disclosure';el.open=expanded.has(key);const h=document.createElement('summary');h.textContent=title;const content=document.createElement('div');el.append(h,content);parent.append(el);el.addEventListener('toggle',()=>{if(!el.isConnected)return;if(el.open)expanded.add(key);else expanded.delete(key);});return content;}
+ function disclosure(parent,title,key){const el=document.createElement('details');el.className='storage-disclosure';el.open=expanded.has(key);const h=document.createElement('summary'),label=document.createElement('span');label.textContent=title;h.append(label);const content=document.createElement('div');content.className='storage-disclosure-content';el.append(h,content);parent.append(el);el.addEventListener('toggle',()=>{if(!el.isConnected)return;if(el.open)expanded.add(key);else expanded.delete(key);});return content;}
  function line(el,label,value){const row=document.createElement('div');row.className='storage-row';const a=document.createElement('span'),b=document.createElement('strong');a.textContent=label;b.textContent=value;row.append(a,b);el.append(row);}
  function note(el,text){const p=document.createElement('p');p.className='storage-note';p.textContent=text;el.append(p);}
  async function refresh(){
@@ -11870,17 +11889,17 @@ function localHistoryDate(d){return [d.getFullYear(),String(d.getMonth()+1).padS
    const t=document.createElement('strong');t.className='storage-total';t.textContent=fmt(data.total);total.append(t);
    note(total,'Tamanho lógico dos dados identificados (não é o espaço físico ocupado).');
    if(!data.legacyKnown)note(total,'Não foi possível medir todos os dados da versão anterior.');
-   if(policy.known){line(total,'Ocupação estimada',policy.percent.toLocaleString('pt-BR',{maximumFractionDigits:2})+'%');line(total,'Uso / cota da origem',fmt(policy.used)+' / '+fmt(policy.limit));}
+   if(policy.known){line(total,'Ocupação estimada',policy.percent.toLocaleString('pt-BR',{maximumFractionDigits:2})+'%');const meter=document.createElement('div'),fill=document.createElement('i');meter.className='storage-meter';meter.setAttribute('aria-hidden','true');fill.style.width=Math.max(0,Math.min(100,policy.percent))+'%';meter.append(fill);total.append(meter);line(total,'Uso / cota da origem',fmt(policy.used)+' / '+fmt(policy.limit));}
    else note(total,'Estimativa de uso e cota indisponível neste navegador.');
-   const measurement=disclosure(total,'Como os valores são calculados','measurement');note(measurement,'O tamanho lógico não inclui chaves, índices, overhead ou arquivos do aplicativo. A estimativa do navegador pode incluir outros dados da origem, inclusive cache. A cota pode variar.');
+   const measurement=disclosure(body,'Como os valores são calculados','measurement');note(measurement,'O tamanho lógico não inclui chaves, índices, overhead ou arquivos do aplicativo. A estimativa do navegador pode incluir outros dados da origem, inclusive cache. A cota pode variar.');
    const list=disclosure(body,'Detalhamento dos dados','categories');for(const row of data.rows)line(list,row.label,fmt(row.bytes));
    const clean=block('Limpeza de históricos');note(clean,'Mantém os seis últimos meses completos, o mês atual e a semana de transição. Nenhuma exclusão automática.');
-   const rules=disclosure(clean,'O que será preservado','rules');note(rules,'Fichas, cadastros, cargas, ajustes e registros necessários à evolução de carga. Cópias de recuperação, dados da migração e cache não podem ser apagados nesta tela.');
+   const rules=disclosure(body,'O que será preservado','rules');note(rules,'Fichas, cadastros, cargas, ajustes e registros necessários à evolução de carga. Cópias de recuperação, dados da migração e cache não podem ser apagados nesta tela.');
    review.disabled=auditBusy(panel);
    if(review.disabled)note(clean,'Conclua o treino, edição ou operação pendente antes de revisar a limpeza.');
   }catch(_){if(seq===serial&&!panel.hidden)body.textContent='Não foi possível consultar os dados confirmados. Tente novamente após concluir operações pendentes.';}
  }
- globalThis.openStorageDetails=()=>{if(!panel.hidden)return;panel.hidden=false;document.body.classList.add('storage-page-open');panel.scrollTop=0;document.getElementById('storageActionsHelp').open=false;document.getElementById('storageClose').focus({preventScroll:true});refresh();};
+ globalThis.openStorageDetails=()=>{if(!panel.hidden)return;panel.hidden=false;document.body.classList.add('storage-page-open');panel.scrollTop=0;document.getElementById('storageClose').focus({preventScroll:true});refresh();};
  document.getElementById('storageClose').onclick=close;
  document.getElementById('storageRefresh').onclick=refresh;
  document.getElementById('storageBackup').onclick=()=>{close();exportData();};
@@ -12971,7 +12990,7 @@ body:has(#exerciseReplaceModal) #undoToast{visibility:hidden;pointer-events:none
 #progressCarousel .progress-side{position:absolute;top:50%;transform:translateY(-50%);width:25px;height:40px;display:grid;place-items:center;background:transparent;border:0;padding:0;color:var(--accent);cursor:pointer;z-index:2;}
 #progressCarousel .progress-prev{left:2px}#progressCarousel .progress-next{right:2px}#progressCarousel .progress-side:disabled{color:#414a43;cursor:default}#progressCarousel .progress-side svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .exercise.exercise-finished-active .exhead>div:first-child,.exercise.exercise-finished-active .exercise-head-controls,.exercise.exercise-finished-active .set-row,.exercise.exercise-finished-active .actions .iconbtn:not([onclick^="editExercise"]){opacity:var(--completed-opacity);filter:saturate(.65);transition:opacity .22s ease,filter .22s ease;}
-#modal #fName.locked-exercise-name:disabled{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23aebbb2' stroke-width='1.8'%3E%3Crect x='5' y='10' width='14' height='11' rx='2'/%3E%3Cpath d='M8 10V7a4 4 0 0 1 8 0v3'/%3E%3C/svg%3E")!important;background-position:right 10px center!important;background-size:15px!important;background-repeat:no-repeat!important;padding-right:32px!important;}
+#modal #fName.locked-exercise-name:disabled{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2389958c' stroke-width='1.8'%3E%3Crect x='5' y='10' width='14' height='11' rx='2'/%3E%3Cpath d='M8 10V7a4 4 0 0 1 8 0v3'/%3E%3C/svg%3E")!important;background-position:right 10px center!important;background-size:15px!important;background-repeat:no-repeat!important;padding-right:32px!important;}
 #workoutActionCountdown{grid-column:1/-1;text-align:center;color:#d7ff00;font-size:12px;line-height:1.2;font-weight:650;font-variant-numeric:tabular-nums;padding:0 0 2px}#workoutActionCountdown[hidden]{display:none!important}
 .workout-grace #exerciseList .actions .iconbtn:disabled,.workout-grace #infoCatalogModal button:disabled,.workout-grace #infoCatalogModal input:disabled{opacity:.42!important;cursor:not-allowed;}
 /* Consulta compacta de outras variações na edição do exercício. */
@@ -12994,7 +13013,7 @@ body:has(#exerciseReplaceModal) #undoToast{visibility:hidden;pointer-events:none
 #otherVariationsDialog .other-variation-field span{color:var(--muted)}
 #otherVariationsDialog .other-variation-field b{font-weight:650;text-align:right;overflow-wrap:anywhere}
 /* Identificação fixa do exercício: contraste normal e sem aparência de campo editável. */
-#modal.edit-mode #fName.locked-exercise-name:disabled,#modal #fName.locked-exercise-name:disabled{opacity:1!important;filter:none!important;background-color:#2b3830!important;color:var(--text,#f0f3ef)!important;-webkit-text-fill-color:var(--text,#f0f3ef)!important;border:1px solid #607064!important;border-left:3px solid #d7ff00!important;border-radius:7px!important;font-weight:750!important;cursor:not-allowed!important;box-shadow:none!important;padding-left:11px!important;}
+#modal.edit-mode #fName.locked-exercise-name:disabled,#modal #fName.locked-exercise-name:disabled{opacity:1!important;filter:none!important;background-color:#1c211e!important;color:#cdd4ce!important;-webkit-text-fill-color:#cdd4ce!important;border:1px solid #363f38!important;border-left:3px solid #46533a!important;border-radius:7px!important;font-weight:600!important;cursor:not-allowed!important;box-shadow:none!important;padding-left:11px!important;}
 /* Encerramento definitivo: uma única camada de esmaecimento; controles acessíveis conservam o contraste. */
 #exerciseList .exercise.exercise-week-closed .exhead>div:first-child,#exerciseList .exercise.exercise-week-closed .exercise-head-controls,#exerciseList .exercise.exercise-week-closed .sets-head,#exerciseList .exercise.exercise-week-closed .set-row,#exerciseList .exercise.exercise-week-closed .actions .iconbtn:not([onclick^="editExercise"]){opacity:.56!important;filter:saturate(.65);transition:opacity .22s ease,filter .22s ease;}
 #exerciseList .exercise.exercise-week-closed .set-row .saved-load-value,#exerciseList .exercise.exercise-week-closed .set-done-btn:disabled,#exerciseList .exercise.exercise-week-closed .exercise-done-btn:disabled{opacity:1!important;filter:none!important;}
@@ -13947,6 +13966,23 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
  #weeklyEvolutionPage .weekly131-overview .weekly-period-summary>div{padding:5px 5px;min-height:84px}
  #weeklyEvolutionPage .weekly131-overview .weekly-period-summary small{font-size:10px;line-height:13px}
 }
+
+/* Gráfico semanal: unidade nos eixos, destaque da média válida e lacunas reais. */
+#weeklyEvolutionPage .weekly131-chart .gridline{stroke-opacity:.44;stroke-width:.8;stroke-dasharray:3 5}
+#weeklyEvolutionPage .weekly131-chart .trend{stroke:#a6c34b;stroke-width:2.3}
+#weeklyEvolutionPage .weekly131-chart .current-trend{stroke:var(--accent);stroke-dasharray:5 4}
+#weeklyEvolutionPage .weekly131-chart .dot:not(.current-dot):not(.weekly131-latest-dot){fill:#a6c34b;stroke:#171919;stroke-width:1.4}
+#weeklyEvolutionPage .weekly131-chart .weekly131-latest-dot{fill:#171919;stroke:var(--accent);stroke-width:2.4}
+#weeklyEvolutionPage .weekly131-chart .weekly-latest-halo{fill:var(--accent);opacity:.09}
+#weeklyEvolutionPage .weekly131-chart .weekly-latest-chip{fill:#29331c;stroke:#52672b;stroke-width:.7}
+#weeklyEvolutionPage .weekly131-chart .weekly-point-label{fill:var(--text)}
+#weeklyEvolutionPage .weekly131-chart .weekly-latest-value{fill:var(--accent)}
+#weeklyEvolutionPage .weekly131-chart .weekly-axis-x,#weeklyEvolutionPage .weekly131-chart .weekly-axis-y{fill:var(--muted)}
+#weeklyEvolutionPage .weekly131-chart .weekly-axis-x.current-label{fill:var(--accent);font-weight:700}
+#weeklyEvolutionPage .weekly131-chart .weekly-axis-current{font-size:10px;font-weight:600}
+#weeklyEvolutionPage .weekly131-chart-note{border-top:1px solid var(--line);padding-top:9px}
+#weeklyEvolutionPage .weekly131-legend-current{background:#222a1b;border-radius:8px;padding-inline:8px}
+#weeklyEvolutionPage .weekly131-legend-current strong,#weeklyEvolutionPage .weekly-legend-latest .weekly132-average{color:var(--accent)}
 </style>
 <style id="audit-accessibility-138">
 /* Foco visível sem mudar dimensões, cores de estado ou layout aprovado. */
