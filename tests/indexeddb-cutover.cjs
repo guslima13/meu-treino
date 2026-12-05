@@ -244,18 +244,31 @@ const server=http.createServer((req,res)=>{
   await page.reload({waitUntil:'domcontentloaded'});await assertReady(page);
   assert.deepEqual(await rawRead(page),original);
   assert.equal(await page.evaluate(async()=>{const r=await caches.open('meu-treino-v52');return !!await r.match(new URL('./index.html',location.href).href);}),true);
-  simulateFailedUpdate=false;
-  // Reconnect with a workout in progress before offering the successful update.
+  assert.deepEqual(await sourceRead(page),source);
+  console.log(JSON.stringify({engine,failedInstallationPreservesActive:true,offlineAfterFailure:true,legacyUntouched:true}));
+ }finally{simulateFailedUpdate=false;await safetyUpdateCtx.setOffline(false);await safetyUpdateCtx.close();}
+ // A new online context isolates activity guards from an offline registration
+ // startup: the actual worker registration must be established before staging.
+ const activityCtx=await browser.newContext({serviceWorkers:'allow',timezoneId:'UTC'});
+ try{
+  const page=await activityCtx.newPage();await page.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));
+  await page.goto(base+'startup-fixture.html');await page.evaluate(entries=>{for(const [k,v] of Object.entries(entries))if(v!==null)localStorage.setItem(k,v);localStorage.setItem('otherAppKey','preservar');},fixture);
+  const source=await sourceRead(page);
+  await page.goto(url);await assertReady(page);await page.waitForFunction(()=>!!navigator.serviceWorker.controller,{},{timeout:20000});
+  // Start a workout before offering the successful update.
   await page.locator('#startWorkoutBtn').click();await page.waitForFunction(()=>!MeuTreinoWorkoutUI.busy&&state.sessions.Quinta.status==='active');
   await page.evaluate(()=>document.querySelector('#exerciseList .set-done-btn').click());await page.waitForFunction(()=>!MeuTreinoWorkoutUI.busy);
-  simulateUpdate=true;await safetyUpdateCtx.setOffline(false);
+  simulateUpdate=true;
   await page.evaluate(async()=>{const r=await navigator.serviceWorker.ready;try{await r.update();}catch(_){}});
   await page.waitForFunction(async()=>!!(await navigator.serviceWorker.getRegistration())?.waiting,{},{timeout:20000});
   const blocked=async()=>{await page.locator('#reviewUpdateNotice').waitFor({state:'visible',timeout:20000});assert.equal(await page.locator('#safeUpdateDialog').count(),0);assert.equal(await page.evaluate(async()=>!!(await navigator.serviceWorker.getRegistration())?.waiting),true);};
   await blocked();
   await page.locator('#finishWorkoutBtn').click();await page.waitForFunction(()=>!MeuTreinoWorkoutUI.busy&&state.sessions.Quinta.status==='finished');
-  // The existing return/restart window is also protected; advance beyond it.
-  await page.clock.setFixedTime(new Date('2026-12-03T22:00:00Z'));
+  // Advance beyond the ten-minute return/restart window, but remain below
+  // the app's 15-minute clock-discontinuity threshold.
+  await page.clock.setFixedTime(new Date('2026-12-03T15:11:00Z'));
+  assert.equal(await page.evaluate(()=>!!protectedWorkoutDay()),false);
+  assert.equal(await page.evaluate(()=>clockUnsafe110()),false);
   await page.locator('#safeUpdateDialog').waitFor({state:'visible',timeout:20000});
   // Exercise the actual update confirmation recheck with activity that begins
   // after the prompt was offered. UI handlers are invoked in the test only.
@@ -283,8 +296,8 @@ const server=http.createServer((req,res)=>{
   await assertReady(page);
   assert.deepEqual(await rawRead(page),saved);assert.deepEqual(await sourceRead(page),source);
   assert.equal(JSON.parse(saved.values[K]).completedWorkouts.length,1);
-  console.log(JSON.stringify({engine,failedInstallationPreservesActive:true,offlineAfterFailure:true,activeWorkoutDeferred:true,editingDeferred:true,constructionDeferred:true,importDeferred:true,explicitUpdate:true,historyPreserved:true}));
- }finally{simulateUpdate=false;simulateFailedUpdate=false;await safetyUpdateCtx.close();}
+  console.log(JSON.stringify({engine,activeWorkoutDeferred:true,editingDeferred:true,constructionDeferred:true,importDeferred:true,explicitUpdate:true,historyPreserved:true}));
+ }finally{simulateUpdate=false;await activityCtx.close();}
  // A real waiting Service Worker must defer activation for an open editor,
  // a failed write and an unprotected draft, but allow a confirmed draft.
  const updateCtx=await browser.newContext({serviceWorkers:'allow',timezoneId:'UTC'});
