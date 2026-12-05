@@ -42,6 +42,7 @@ on:
       - 'src/scripts/core/04-workout-lifecycle.js'
       - 'src/scripts/core/02-storage-and-integrity.js'
       - 'index.html'
+      - 'service-worker.js'
       - 'tests/indexeddb-workout-storage.cjs'
       - 'tests/indexeddb-migration.cjs'
       - '.github/workflows/indexeddb-poc.yml'
@@ -60,6 +61,8 @@ jobs:
     name: IndexedDB / ${{ matrix.browser }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '22'

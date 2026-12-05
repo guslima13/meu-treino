@@ -4,7 +4,7 @@ Aplicativo PWA de treino com fichas, planejamento, execução, histórico, evolu
 
 **Versão oficial publicada: 1.1.41.** Endereço: https://guslima13.github.io/meu-treino/
 
-**Consolidação em auditoria:** `audit/consolidacao-1.1.41`. A candidata utiliza IndexedDB por padrão; a versão oficial permanece intacta. A migração não está publicada. A aprovação dos testes automatizados não equivale a autorização de publicação ou homologação física.
+**Consolidação em auditoria:** `audit/consolidacao-1.1.41`. A candidata 1.1.42/cache v53 utiliza IndexedDB por padrão; a versão oficial permanece intacta. A migração não está publicada. A aprovação dos testes automatizados não equivale a autorização de publicação ou homologação física.
 
 ## Manual e evidências
 - [Manual Oficial — 44 decisões aprovadas e regras anteriores auditadas](MANUAL_OFICIAL.md).
@@ -35,4 +35,4 @@ Instalação pelo menu do navegador compatível no Android/Chrome ou Compartilha
 ## Publicação protegida
 Ruleset 28712192 ativo em 05/12/2026: branch padrão, bloqueio de exclusão e force push, PR obrigatório, conversas resolvidas, checks integridade/visual/cobertura/navegadores/acessibilidade obrigatórios e estritos; sem bypass. A configuração não exige número mínimo de revisores (0); por isso a autorização expressa do responsável é uma regra adicional do projeto, não uma garantia técnica do ruleset. Publicação via GitHub Actions na main, após regressão e preparação dos arquivos públicos selecionados em dist. Não integrar nem publicar sem aprovação expressa. Alterações administrativas não justificam publicação.
 
-Revisão complementar: [regras preexistentes, conferência da candidata e roteiro de homologação física](docs/REVISAO_CANDIDATA_HOMOLOGACAO.md). A versão/cache finais ainda não foram definidos; a candidata auditada mantém 1.1.41/cache v52. Não constitui liberação.
+Revisão complementar: [regras preexistentes, conferência da candidata e roteiro de homologação física](docs/REVISAO_CANDIDATA_HOMOLOGACAO.md). A identificação 1.1.42/cache v53 foi preparada exclusivamente na branch de auditoria. A base anterior de execução aprovada é histórica; nova regressão, IndexedDB e comparativo A/B foram disparados e precisam de confirmação. Não constitui liberação.

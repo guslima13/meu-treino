@@ -4,6 +4,8 @@ on:
     branches: ['audit/consolidacao-1.1.41']
     paths:
       - 'tests/indexeddb-ab.cjs'
+      - 'index.html'
+      - 'service-worker.js'
       - '.github/workflows/indexeddb-ab.yml'
   workflow_dispatch:
 permissions:
