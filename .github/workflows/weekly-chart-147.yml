@@ -1,0 +1,29 @@
+name: Validação focal — espaçamento do gráfico
+on:
+  push:
+    branches: ['audit/espacamento-grafico-147']
+permissions:
+  contents: read
+jobs:
+  chart:
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/build.cjs --check
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: node tests/weekly-chart-spacing.cjs ${{ matrix.browser }}
+      # A mudança é visual: validação focal nos três motores e atualização real
+      # com preservação dos dados em um motor, sem repetir toda a auditoria independente.
+      - if: matrix.browser == 'chromium'
+        run: node tests/indexeddb-cutover.cjs chromium
