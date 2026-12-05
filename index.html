@@ -5098,25 +5098,14 @@ html.mt-session-pending body{background:#0c0d0d}
 </div>
 <section class="summary-page" id="storageDetails" hidden aria-labelledby="storageDetailsTitle">
  <div class="summary-page-shell">
-  <div class="summary-page-topline"><span class="eyebrow">GERENCIAMENTO</span><button type="button" class="btn summary-back-btn" id="storageClose" aria-describedby="storageCloseHelp">Voltar</button></div>
+  <div class="summary-page-topline"><span class="eyebrow">GERENCIAMENTO</span><button type="button" class="btn summary-back-btn" id="storageClose">Voltar</button></div>
   <h1 id="storageDetailsTitle">ARMAZENAMENTO</h1>
-  <p class="summary-page-intro">Consulte o espaço utilizado e gerencie históricos com segurança.</p>
   <div id="storageDetailsContent" aria-live="polite"></div>
-  <section class="storage-block storage-actions" aria-labelledby="storageActionsTitle">
-   <h2 id="storageActionsTitle">Ações</h2>
-   <div class="confirm-actions storage-buttons">
-    <button type="button" class="btn" id="storageRefresh" aria-describedby="storageRefreshHelp">Atualizar</button>
-    <button type="button" class="btn" id="storageBackup" aria-describedby="storageBackupHelp">Exportar backup</button>
-    <button type="button" class="btn primary" id="storageReview" aria-describedby="storageReviewHelp" disabled>Revisar limpeza</button>
-   </div>
-   <details id="storageActionsHelp" class="storage-disclosure">
-    <summary>O que cada botão faz?</summary>
-    <p id="storageRefreshHelp" class="storage-note"><strong>Atualizar:</strong> recalcula os valores, sem excluir dados.</p>
-    <p id="storageBackupHelp" class="storage-note"><strong>Exportar backup:</strong> abre a confirmação para baixar uma cópia de segurança.</p>
-    <p id="storageReviewHelp" class="storage-note"><strong>Revisar limpeza:</strong> mostra o período e os registros elegíveis. Só exclui após sua confirmação.</p>
-    <p id="storageCloseHelp" class="storage-note"><strong>Voltar:</strong> retorna ao treino sem excluir dados.</p>
-   </details>
-  </section>
+  <div class="confirm-actions storage-buttons">
+   <button type="button" class="btn" id="storageRefresh">Atualizar</button>
+   <button type="button" class="btn" id="storageBackup">Exportar backup</button>
+   <button type="button" class="btn primary" id="storageReview" disabled>Revisar limpeza</button>
+  </div>
  </div>
 </section>
 <div class="confirm-backdrop" id="libraryConfirm" hidden style="z-index:10000"><section class="confirm-dialog" role="dialog" aria-modal="true"><h2 id="libraryConfirmTitle"></h2><p id="libraryConfirmText"></p><div id="libraryRestoreDetails" hidden></div><p id="libraryRestoreAfter" hidden>As informações serão restauradas no cadastro ao confirmar a reativação.</p><div class="confirm-actions"><button class="btn" onclick="closeLibraryConfirm()">Voltar</button><button class="btn primary" onclick="confirmLibraryAction()">Confirmar</button></div></section></div>
@@ -11717,26 +11706,37 @@ document.addEventListener('visibilitychange',()=>{
   pointer-events:none;
 }
 
-/* Armazenamento: página de gerenciamento com os componentes e tokens existentes. */
+/* Armazenamento: mesmos tons, escala de títulos e espaçamento das páginas do app. */
 #storageDetails[hidden]{display:none!important}
 body.storage-page-open{overflow:hidden}
-#storageDetails .summary-page-shell{max-width:760px}
-#storageDetails .storage-block,#storageDetails .storage-disclosure{margin:12px 0;padding:12px;border:1px solid #394b3e;border-radius:10px;background:#202b23;text-align:left;min-width:0}
-#storageDetails .storage-block h2{font-size:14px;margin:0 0 8px}
-#storageDetails .storage-row{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #394b3e;font-size:13px}
-#storageDetails .storage-row:last-child{border-bottom:0}
+#storageDetails .summary-page-shell{max-width:940px}
+#storageDetails h1{font-size:clamp(23px,6.4vw,27px)!important;line-height:1.15!important;font-weight:800!important;letter-spacing:0!important;margin:-1px 0 12px!important;text-align:left!important;overflow-wrap:break-word}
+#storageDetailsContent{display:grid;gap:8px;min-width:0}
+#storageDetails .storage-block,#storageDetails .storage-disclosure{margin:0;border:1px solid var(--line);border-radius:12px;background:var(--panel);text-align:left;min-width:0}
+#storageDetails .storage-block{padding:12px}
+#storageDetails .storage-block h2{font-size:14px;line-height:1.4;margin:0 0 8px}
+#storageDetails .storage-total{display:block;font-size:clamp(24px,5vw,30px);line-height:1.2;color:var(--accent);font-variant-numeric:tabular-nums}
+#storageDetails .storage-row{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px;line-height:1.4}
+#storageDetails .storage-row:last-child{border-bottom:0;padding-bottom:0}
 #storageDetails .storage-row span{min-width:0;overflow-wrap:anywhere}
 #storageDetails .storage-row strong{min-width:0;text-align:right;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
-#storageDetails .storage-total{font-size:clamp(24px,5vw,30px);color:var(--accent)}
-#storageDetails .storage-note,#storageDetails .storage-help{font-size:12px;line-height:1.5;color:var(--muted);margin:4px 0 0}
-#storageDetails .storage-block .storage-disclosure{margin:10px 0 0;background:transparent}
-#storageDetails .storage-disclosure summary{cursor:pointer;font-size:13px;font-weight:750;color:var(--text);padding:4px 0}
-#storageDetails .storage-disclosure[open] summary{margin-bottom:8px}
+#storageDetails .storage-note{font-size:12px;line-height:1.5;color:var(--muted);margin:4px 0 0}
+#storageDetails .storage-block>.storage-note:first-of-type{margin-bottom:8px}
+#storageDetails .storage-block>.storage-note:last-child{margin-bottom:0}
+#storageDetails .storage-meter{height:5px;border-radius:999px;background:var(--line);overflow:hidden;margin:8px 0 0}
+#storageDetails .storage-meter i{display:block;height:100%;background:var(--accent);border-radius:inherit}
+#storageDetails .storage-disclosure summary{display:flex;align-items:center;justify-content:space-between;gap:12px;list-style:none;cursor:pointer;min-height:44px;padding:12px;font-size:13px;line-height:1.4;font-weight:700;color:var(--text)}
+#storageDetails .storage-disclosure summary::-webkit-details-marker{display:none}
+#storageDetails .storage-disclosure summary::marker{content:""}
+#storageDetails .storage-disclosure summary span{min-width:0;overflow-wrap:anywhere}
+#storageDetails .storage-disclosure summary::after{content:"";width:8px;height:8px;flex:0 0 8px;border-right:2px solid var(--accent);border-bottom:2px solid var(--accent);transform:translateY(-2px) rotate(45deg);margin-right:3px}
+#storageDetails .storage-disclosure[open] summary::after{transform:translateY(2px) rotate(225deg)}
+#storageDetails .storage-disclosure summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:10px}
+#storageDetails .storage-disclosure-content{border-top:1px solid var(--line);margin:0 12px;padding:8px 0 12px}
+#storageDetails .storage-disclosure-content .storage-note{margin:0}
 #storageDetails .storage-buttons{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0 0}
-#storageDetails .storage-buttons .btn{min-width:0!important;max-width:100%!important;white-space:normal!important;overflow-wrap:anywhere}
+#storageDetails .storage-buttons .btn{min-width:0!important;max-width:100%!important;white-space:normal!important;overflow-wrap:anywhere;min-height:44px}
 #storageDetails #storageReview{grid-column:1/-1}
-#storageDetails #storageActionsHelp .storage-note{margin:8px 0}
-#storageDetails #storageActionsHelp .storage-note strong{color:var(--text)}
 </style>
 <div class="confirm-backdrop" id="historyReviewPrompt" hidden>
  <section class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="historyReviewTitle">
@@ -11857,7 +11857,7 @@ function localHistoryDate(d){return [d.getFullYear(),String(d.getMonth()+1).padS
  const fmt=n=>n>=1048576?(n/1048576).toLocaleString('pt-BR',{maximumFractionDigits:2})+' MiB':(n/1024).toLocaleString('pt-BR',{maximumFractionDigits:2})+' KiB';
  function close(){++serial;panel.hidden=true;body.replaceChildren();expanded.clear();document.body.classList.remove('storage-page-open');document.getElementById('headerMenuTrigger')?.focus({preventScroll:true});}
  function block(title){const el=document.createElement('section');el.className='storage-block';const h=document.createElement('h2');h.textContent=title;el.append(h);body.append(el);return el;}
- function disclosure(parent,title,key){const el=document.createElement('details');el.className='storage-disclosure';el.open=expanded.has(key);const h=document.createElement('summary');h.textContent=title;const content=document.createElement('div');el.append(h,content);parent.append(el);el.addEventListener('toggle',()=>{if(!el.isConnected)return;if(el.open)expanded.add(key);else expanded.delete(key);});return content;}
+ function disclosure(parent,title,key){const el=document.createElement('details');el.className='storage-disclosure';el.open=expanded.has(key);const h=document.createElement('summary'),label=document.createElement('span');label.textContent=title;h.append(label);const content=document.createElement('div');content.className='storage-disclosure-content';el.append(h,content);parent.append(el);el.addEventListener('toggle',()=>{if(!el.isConnected)return;if(el.open)expanded.add(key);else expanded.delete(key);});return content;}
  function line(el,label,value){const row=document.createElement('div');row.className='storage-row';const a=document.createElement('span'),b=document.createElement('strong');a.textContent=label;b.textContent=value;row.append(a,b);el.append(row);}
  function note(el,text){const p=document.createElement('p');p.className='storage-note';p.textContent=text;el.append(p);}
  async function refresh(){
@@ -11870,17 +11870,17 @@ function localHistoryDate(d){return [d.getFullYear(),String(d.getMonth()+1).padS
    const t=document.createElement('strong');t.className='storage-total';t.textContent=fmt(data.total);total.append(t);
    note(total,'Tamanho lógico dos dados identificados (não é o espaço físico ocupado).');
    if(!data.legacyKnown)note(total,'Não foi possível medir todos os dados da versão anterior.');
-   if(policy.known){line(total,'Ocupação estimada',policy.percent.toLocaleString('pt-BR',{maximumFractionDigits:2})+'%');line(total,'Uso / cota da origem',fmt(policy.used)+' / '+fmt(policy.limit));}
+   if(policy.known){line(total,'Ocupação estimada',policy.percent.toLocaleString('pt-BR',{maximumFractionDigits:2})+'%');const meter=document.createElement('div'),fill=document.createElement('i');meter.className='storage-meter';meter.setAttribute('aria-hidden','true');fill.style.width=Math.max(0,Math.min(100,policy.percent))+'%';meter.append(fill);total.append(meter);line(total,'Uso / cota da origem',fmt(policy.used)+' / '+fmt(policy.limit));}
    else note(total,'Estimativa de uso e cota indisponível neste navegador.');
-   const measurement=disclosure(total,'Como os valores são calculados','measurement');note(measurement,'O tamanho lógico não inclui chaves, índices, overhead ou arquivos do aplicativo. A estimativa do navegador pode incluir outros dados da origem, inclusive cache. A cota pode variar.');
+   const measurement=disclosure(body,'Como os valores são calculados','measurement');note(measurement,'O tamanho lógico não inclui chaves, índices, overhead ou arquivos do aplicativo. A estimativa do navegador pode incluir outros dados da origem, inclusive cache. A cota pode variar.');
    const list=disclosure(body,'Detalhamento dos dados','categories');for(const row of data.rows)line(list,row.label,fmt(row.bytes));
    const clean=block('Limpeza de históricos');note(clean,'Mantém os seis últimos meses completos, o mês atual e a semana de transição. Nenhuma exclusão automática.');
-   const rules=disclosure(clean,'O que será preservado','rules');note(rules,'Fichas, cadastros, cargas, ajustes e registros necessários à evolução de carga. Cópias de recuperação, dados da migração e cache não podem ser apagados nesta tela.');
+   const rules=disclosure(body,'O que será preservado','rules');note(rules,'Fichas, cadastros, cargas, ajustes e registros necessários à evolução de carga. Cópias de recuperação, dados da migração e cache não podem ser apagados nesta tela.');
    review.disabled=auditBusy(panel);
    if(review.disabled)note(clean,'Conclua o treino, edição ou operação pendente antes de revisar a limpeza.');
   }catch(_){if(seq===serial&&!panel.hidden)body.textContent='Não foi possível consultar os dados confirmados. Tente novamente após concluir operações pendentes.';}
  }
- globalThis.openStorageDetails=()=>{if(!panel.hidden)return;panel.hidden=false;document.body.classList.add('storage-page-open');panel.scrollTop=0;document.getElementById('storageActionsHelp').open=false;document.getElementById('storageClose').focus({preventScroll:true});refresh();};
+ globalThis.openStorageDetails=()=>{if(!panel.hidden)return;panel.hidden=false;document.body.classList.add('storage-page-open');panel.scrollTop=0;document.getElementById('storageClose').focus({preventScroll:true});refresh();};
  document.getElementById('storageClose').onclick=close;
  document.getElementById('storageRefresh').onclick=refresh;
  document.getElementById('storageBackup').onclick=()=>{close();exportData();};
@@ -12968,7 +12968,7 @@ body:has(#exerciseReplaceModal) #undoToast{visibility:hidden;pointer-events:none
 #progressCarousel .progress-side{position:absolute;top:50%;transform:translateY(-50%);width:25px;height:40px;display:grid;place-items:center;background:transparent;border:0;padding:0;color:var(--accent);cursor:pointer;z-index:2;}
 #progressCarousel .progress-prev{left:2px}#progressCarousel .progress-next{right:2px}#progressCarousel .progress-side:disabled{color:#414a43;cursor:default}#progressCarousel .progress-side svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .exercise.exercise-finished-active .exhead>div:first-child,.exercise.exercise-finished-active .exercise-head-controls,.exercise.exercise-finished-active .set-row,.exercise.exercise-finished-active .actions .iconbtn:not([onclick^="editExercise"]){opacity:var(--completed-opacity);filter:saturate(.65);transition:opacity .22s ease,filter .22s ease;}
-#modal #fName.locked-exercise-name:disabled{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23aebbb2' stroke-width='1.8'%3E%3Crect x='5' y='10' width='14' height='11' rx='2'/%3E%3Cpath d='M8 10V7a4 4 0 0 1 8 0v3'/%3E%3C/svg%3E")!important;background-position:right 10px center!important;background-size:15px!important;background-repeat:no-repeat!important;padding-right:32px!important;}
+#modal #fName.locked-exercise-name:disabled{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2389958c' stroke-width='1.8'%3E%3Crect x='5' y='10' width='14' height='11' rx='2'/%3E%3Cpath d='M8 10V7a4 4 0 0 1 8 0v3'/%3E%3C/svg%3E")!important;background-position:right 10px center!important;background-size:15px!important;background-repeat:no-repeat!important;padding-right:32px!important;}
 #workoutActionCountdown{grid-column:1/-1;text-align:center;color:#d7ff00;font-size:12px;line-height:1.2;font-weight:650;font-variant-numeric:tabular-nums;padding:0 0 2px}#workoutActionCountdown[hidden]{display:none!important}
 .workout-grace #exerciseList .actions .iconbtn:disabled,.workout-grace #infoCatalogModal button:disabled,.workout-grace #infoCatalogModal input:disabled{opacity:.42!important;cursor:not-allowed;}
 /* Consulta compacta de outras variações na edição do exercício. */
@@ -12991,7 +12991,7 @@ body:has(#exerciseReplaceModal) #undoToast{visibility:hidden;pointer-events:none
 #otherVariationsDialog .other-variation-field span{color:var(--muted)}
 #otherVariationsDialog .other-variation-field b{font-weight:650;text-align:right;overflow-wrap:anywhere}
 /* Identificação fixa do exercício: contraste normal e sem aparência de campo editável. */
-#modal.edit-mode #fName.locked-exercise-name:disabled,#modal #fName.locked-exercise-name:disabled{opacity:1!important;filter:none!important;background-color:#2b3830!important;color:var(--text,#f0f3ef)!important;-webkit-text-fill-color:var(--text,#f0f3ef)!important;border:1px solid #607064!important;border-left:3px solid #d7ff00!important;border-radius:7px!important;font-weight:750!important;cursor:not-allowed!important;box-shadow:none!important;padding-left:11px!important;}
+#modal.edit-mode #fName.locked-exercise-name:disabled,#modal #fName.locked-exercise-name:disabled{opacity:1!important;filter:none!important;background-color:#1c211e!important;color:#cdd4ce!important;-webkit-text-fill-color:#cdd4ce!important;border:1px solid #363f38!important;border-left:3px solid #46533a!important;border-radius:7px!important;font-weight:600!important;cursor:not-allowed!important;box-shadow:none!important;padding-left:11px!important;}
 /* Encerramento definitivo: uma única camada de esmaecimento; controles acessíveis conservam o contraste. */
 #exerciseList .exercise.exercise-week-closed .exhead>div:first-child,#exerciseList .exercise.exercise-week-closed .exercise-head-controls,#exerciseList .exercise.exercise-week-closed .sets-head,#exerciseList .exercise.exercise-week-closed .set-row,#exerciseList .exercise.exercise-week-closed .actions .iconbtn:not([onclick^="editExercise"]){opacity:.56!important;filter:saturate(.65);transition:opacity .22s ease,filter .22s ease;}
 #exerciseList .exercise.exercise-week-closed .set-row .saved-load-value,#exerciseList .exercise.exercise-week-closed .set-done-btn:disabled,#exerciseList .exercise.exercise-week-closed .exercise-done-btn:disabled{opacity:1!important;filter:none!important;}
