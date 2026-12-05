@@ -13,7 +13,7 @@ const server=http.createServer((req,res)=>{
 });
 const timeout=120000,report=path.join(root,'reports','indexeddb-capacity-'+engine+'.json');
 const results=[];
-const writeReport=()=>{fs.mkdirSync(path.dirname(report),{recursive:true});fs.writeFileSync(report,JSON.stringify({engine,method:'Default IndexedDB app; synthetic 52-week years; real backup import/export, full-save adjustment, reopen and second restore; opaque synthetic legacy loadHistory records; UTF-8 logical lengths, not physical database size; origin estimate sampled after operations, not measured peak; CI timings only',results},null,2)+'\n');};
+const writeReport=()=>{fs.mkdirSync(path.dirname(report),{recursive:true});fs.writeFileSync(report,JSON.stringify({engine,method:'Default IndexedDB app; synthetic 52-week years; real backup import/export, full-save adjustment, reopen and second restore; opaque synthetic legacy loadHistory records; UTF-8 logical lengths, not physical database size; origin estimate sampled after operations, not measured peak; CI timings only; series profiling has instrumentation overhead and nested inclusive durations must not be summed',results},null,2)+'\n');};
 (async()=>{let browser;
  try{
   await new Promise(r=>server.listen(0,'127.0.0.1',r));browser=await playwright[engine].launch();
@@ -219,8 +219,43 @@ const writeReport=()=>{fs.mkdirSync(path.dirname(report),{recursive:true});fs.wr
      stage='quotaMark';await quotaFailure(()=>mark(0),async()=>assert.equal(await checkMark(0,false),true));
      assert.equal(await checkMark(0,true),true);
     }
+    // Keep the ordinary timing uninstrumented; measure another series with
+    // scoped profiling immediately afterwards. No validation or writes skipped.
     const j=years===10?1:0;
     await measure('markSetMs',async()=>{await mark(j);await page.waitForFunction(j=>!MeuTreinoWorkoutUI.busy&&state.weeklyChecks[state.sessions[day].week]?.[day+'_0']?.[j]===true,j,{timeout});});
+    stage='profileSeries';
+    row.profile=await page.evaluate(async()=>{
+     const repo=await MeuTreinoIndexedDB.open(),repoProto=Object.getPrototypeOf(repo);repo.close();
+     const adapter=MeuTreinoWorkoutStorage.WorkoutStorage.prototype;
+     const metrics={},stack=[],restore=[];
+     const add=(name,elapsed,exclusive)=>{const m=metrics[name]||={calls:0,inclusiveMs:0,exclusiveMs:0};m.calls++;m.inclusiveMs+=elapsed;m.exclusiveMs+=exclusive;};
+     function sync(name,fn){return function(...args){const frame={children:0};stack.push(frame);const start=performance.now();try{return fn.apply(this,args);}finally{const elapsed=performance.now()-start;stack.pop();if(stack.length)stack[stack.length-1].children+=elapsed;add(name,elapsed,Math.max(0,elapsed-frame.children));}};}
+     function asyncMeasure(name,fn){return async function(...args){const start=performance.now();try{return await fn.apply(this,args);}finally{add(name,performance.now()-start,0);}};}
+     const patch=(obj,key,name,async=false)=>{const original=obj[key];if(typeof original!=='function')throw Error('Profiling missing '+key);obj[key]=(async?asyncMeasure:sync)(name,original);restore.push(()=>{obj[key]=original;});};
+     // These classic-script functions are invoked by the real application
+     // rules. Wrap their bindings, not a separate prototype implementation.
+     const normal=normalizeState,valid=isValidWorkoutData,integrity=auditIntegrity138,renderNav=auditRenderNavigation;
+     try{
+      normalizeState=sync('normalize',normal);restore.push(()=>{normalizeState=normal;});
+      isValidWorkoutData=sync('validateShape',valid);restore.push(()=>{isValidWorkoutData=valid;});
+      auditIntegrity138=sync('validateIntegrity',integrity);restore.push(()=>{auditIntegrity138=integrity;});
+      auditRenderNavigation=sync('renderNavigation',renderNav);restore.push(()=>{auditRenderNavigation=renderNav;});
+      patch(globalThis,'structuredClone','clone');patch(JSON,'parse','parse');patch(JSON,'stringify','stringify');
+      patch(adapter,'checkWorkout','checkWorkout');patch(adapter,'commitWorkout','commitWorkout',true);
+      patch(repoProto,'commit','repositoryCommit',true);patch(IDBObjectStore.prototype,'put','nativePut');
+      const start=performance.now();
+      toggleSet(0,2,true);
+      const result=await new Promise((resolve,reject)=>{
+       function check(){if(!MeuTreinoWorkoutUI.busy){const done=state.weeklyChecks[state.sessions[day].week]?.[day+'_0']?.[2]===true;if(done)return resolve(performance.now()-start);return reject(Error('Série não confirmada'));}
+        if(performance.now()-start>120000)return reject(Error('Profiling timeout'));setTimeout(check,10);}
+       check();
+      });
+      return {totalMs:result,metrics};
+     }finally{while(restore.length)restore.pop()();}
+    });
+    for(const name of ['normalize','validateShape','validateIntegrity','clone','parse','stringify','checkWorkout','commitWorkout','repositoryCommit','nativePut','renderNavigation'])assert.ok(row.profile.metrics[name]?.calls>0,'Profiling missing '+name);
+    assert.equal(row.profile.metrics.repositoryCommit.calls,1);
+    console.log(JSON.stringify({engine,years,scenario:row.scenario,profile:row.profile}));
     if(years===10){
      stage='quotaFinish';await quotaFailure(()=>page.locator('#finishWorkoutBtn').click(),async()=>{assert.equal(await page.evaluate(()=>state.sessions[day].status),'active');assert.equal(await page.evaluate(()=>state.completedWorkouts.length),beforeWorkout.workouts);});
      await page.waitForFunction(()=>!MeuTreinoWorkoutUI.busy&&state.sessions[day].status==='finished',null,{timeout});
