@@ -38,7 +38,10 @@ function storageAlertPolicy(estimate,values,now,busy=false){
  const used=estimate?.usage,limit=estimate?.quota;
  if(!Number.isFinite(used)||used<0||!Number.isFinite(limit)||limit<=0)return {known:false,due:false,level:'unknown',percent:null};
  const percent=100*used/limit,level=percent>=90?'critical':percent>=75?'attention':'normal';
- return {known:true,percent,level,due:!busy&&level!=='normal'&&now>=Number(values.meuTreinoStorageAlertAt||0),snoozeDays:level==='critical'?1:30,used,limit};
+ // The legacy timestamp has no severity. Treat it as attention only; a critical alert must not inherit an attention snooze.
+ const at=Number(values.meuTreinoStorageAlertAt||0),storedLevel=values.meuTreinoStorageAlertLevelV1;
+ const until=Number.isFinite(at)&&at>=0&&(level!=='critical'||storedLevel==='critical')?at:0;
+ return {known:true,percent,level,due:!busy&&level!=='normal'&&now>=until,snoozeDays:level==='critical'?1:30,used,limit};
 }
 function auditStorageEstimate(){let used=0;try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);used+=2*(k.length+(localStorage.getItem(k)||'').length);}}catch(_){}const limit=5*1024*1024;return {used,limit,percent:Math.round(100*used/limit)};}
 function auditBusy(except=null){return !!globalThis.MeuTreinoStartupPending||!!globalThis.MeuTreinoWorkoutUI?.busy||workoutStorageReadBlocked||tabConflict||!!unsaved110||hasWorkoutInProgress()||!!protectedWorkoutDay()||state.buildMode||editingWorkout||!!document.querySelector('#modal.open')||[...document.querySelectorAll('.confirm-backdrop:not([hidden]),#myProfilePage:not([hidden]),#infoCatalogModal:not([hidden]),#backupMenuConfirm:not([hidden]),#weeklyEvolutionPage:not([hidden]),#summaryPage:not([hidden]),#futurePage:not([hidden]),#storageDetails:not([hidden])')].some(el=>el!==except&&getComputedStyle(el).display!=='none');}
