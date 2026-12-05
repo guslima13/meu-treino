@@ -1,6 +1,7 @@
 // Real automatic startup in the staged audit entry point; no manual attach.
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
 const playwright=require('playwright'),engine=process.argv[2]||'chromium',root=path.resolve(__dirname,'..');
+let simulateUpdate=false;
 const server=http.createServer((req,res)=>{
  const pathname=new URL(req.url,'http://localhost').pathname;
  // Real same-origin blank document for fixtures, without running app startup.
@@ -8,7 +9,8 @@ const server=http.createServer((req,res)=>{
  const file=path.resolve(root,'.'+(pathname==='/'?'/index.html':pathname));
  if(!file.startsWith(root+path.sep))return res.writeHead(403).end();
  let body;try{body=fs.readFileSync(file);}catch{return res.writeHead(404).end();}
- res.writeHead(200,{'Content-Type':file.endsWith('.html')?'text/html; charset=utf-8':file.endsWith('.js')?'text/javascript':'application/octet-stream'});res.end(body);
+ if(simulateUpdate&&pathname==='/service-worker.js')body=Buffer.from(body.toString('utf8').replace(/meu-treino-v\d+/,'meu-treino-v999'));
+ res.writeHead(200,{'Cache-Control':'no-store','Content-Type':file.endsWith('.html')?'text/html; charset=utf-8':file.endsWith('.js')?'text/javascript':'application/octet-stream'});res.end(body);
 });
 (async()=>{let browser;try{
  await new Promise(r=>server.listen(0,'127.0.0.1',r));browser=await playwright[engine].launch();const ctx=await browser.newContext({serviceWorkers:'block',timezoneId:'UTC'});try{
@@ -190,6 +192,55 @@ const server=http.createServer((req,res)=>{
   await page.reload();await assertReady(page);assert.deepEqual(await rawRead(page),migrated);
  });
  console.log(JSON.stringify({engine,startupLegacyRecovery:true,startupIndexedDBRecovery:true,unrecoverableBlocked:true,emergencyEvidence:true,atomicMigrationAbort:true,retryMigration:true,idempotentReopen:true,legacyUntouched:true}));
+ // A real waiting Service Worker must defer activation for an open editor,
+ // a failed write and an unprotected draft, but allow a confirmed draft.
+ const updateCtx=await browser.newContext({serviceWorkers:'allow',timezoneId:'UTC'});
+ try{
+  const page=await updateCtx.newPage();await page.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));
+  await page.goto(base+'startup-fixture.html');await page.evaluate(entries=>{for(const [k,v] of Object.entries(entries))if(v!==null)localStorage.setItem(k,v);localStorage.setItem('otherAppKey','preservar');},fixture);
+  const before=await sourceRead(page);
+  await page.goto(url);await assertReady(page);await page.waitForFunction(()=>!!navigator.serviceWorker?.controller,{},{timeout:20000});
+  await page.evaluate(()=>{openFuturePage();futureGoDay('Quinta');futureOpenEditor(futureTarget());});
+  await page.locator('#futureEditorText').fill('Rascunho protegido para atualização');
+  await page.waitForFunction(()=>!MeuTreinoWorkoutUI.busy&&!MeuTreinoWorkoutUI.draftBusy&&state.futureDraft?.text==='Rascunho protegido para atualização');
+  assert.equal(await page.evaluate(()=>MeuTreinoWorkoutUI.readyForUpdate(state.futureDraft)),true);
+  assert.equal(await page.evaluate(()=>localStorage.getItem('smartWorkoutFutureDraftV1')),before.smartWorkoutFutureDraftV1??null);
+  simulateUpdate=true;
+  await page.evaluate(async()=>{const reg=await navigator.serviceWorker.ready;await reg.update();});
+  await page.waitForFunction(async()=>!!(await navigator.serviceWorker.getRegistration())?.waiting,{},{timeout:20000});
+  await page.locator('#reviewUpdateNotice').waitFor({state:'visible',timeout:20000});
+  assert.equal(await page.locator('#safeUpdateDialog').count(),0);
+  // Abort an actual draft transaction; even an absent UI draft must not
+  // make a pending write eligible for activation.
+  await page.evaluate(()=>{window.updateOriginalPut=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(...args){const req=window.updateOriginalPut.apply(this,args);this.transaction.abort();return req;};});
+  await page.locator('#futureEditorText').fill('Rascunho após nova tentativa');
+  await page.locator('#auditIndexedDBSaveFailure').waitFor({state:'visible'});
+  assert.equal(await page.evaluate(()=>MeuTreinoWorkoutUI.readyForUpdate(null)),false);
+  assert.equal(await page.evaluate(()=>MeuTreinoWorkoutUI.readyForUpdate(state.futureDraft)),false);
+  assert.equal(await page.locator('#safeUpdateDialog').count(),0);
+  await page.evaluate(()=>{IDBObjectStore.prototype.put=window.updateOriginalPut;});
+  await page.locator('#auditIndexedDBSaveFailure').getByRole('button',{name:'Tentar novamente'}).click();
+  await page.waitForFunction(()=>!MeuTreinoWorkoutUI.busy&&!MeuTreinoWorkoutUI.draftBusy&&state.futureDraft?.text==='Rascunho após nova tentativa');
+  // Simulate a recovered draft outside its editor without discarding it.
+  // This isolates the protection check from the existing open-editor guard.
+  await page.evaluate(()=>{futureHideEditor();closeFuturePage();window.confirmedUpdateDraft=structuredClone(state.futureDraft);state.futureDraft.text='texto não confirmado';});
+  assert.equal(await page.evaluate(()=>MeuTreinoWorkoutUI.readyForUpdate(state.futureDraft)),false);
+  await page.waitForFunction(()=>!auditBusy()&&!document.getElementById('reviewUpdateNotice').hidden);
+  assert.equal(await page.locator('#safeUpdateDialog').count(),0);
+  await page.evaluate(()=>{state.futureDraft=window.confirmedUpdateDraft;window.updateDocumentMarker=true;});
+  assert.equal(await page.evaluate(()=>MeuTreinoWorkoutUI.readyForUpdate(state.futureDraft)),true);
+  const saved=await rawRead(page);
+  await page.locator('#safeUpdateDialog').waitFor({state:'visible',timeout:20000});
+  await page.locator('#safeUpdateDialog').getByRole('button',{name:'Atualizar',exact:true}).click();
+  await page.waitForFunction(()=>window.updateDocumentMarker===undefined&&document.getElementById('mtSessionGate')?.hidden&&globalThis.MeuTreinoWorkoutUI?.active,{},{timeout:20000});
+  await assertReady(page);
+  assert.equal(await page.evaluate(async()=>{const keys=await caches.keys();return keys.includes('meu-treino-v999')&&!keys.includes('meu-treino-v52');}),true);
+  assert.deepEqual(await rawRead(page),saved);assert.deepEqual(await sourceRead(page),before);
+  await page.evaluate(()=>openFuturePage());
+  await page.locator('#futureEditor').waitFor({state:'visible'});
+  assert.equal(await page.locator('#futureEditorText').inputValue(),'Rascunho após nova tentativa');
+  console.log(JSON.stringify({engine,waitingWorker:true,openEditorDeferred:true,pendingWriteDeferred:true,unconfirmedDraftDeferred:true,confirmedDraftUpdate:true,draftRecovered:true,legacyUntouched:true}));
+ }finally{simulateUpdate=false;await updateCtx.close();}
  // Real PWA cache and IndexedDB must coexist. Use a separate context with
  // service workers enabled, a warm shell, and actual offline emulation.
  const offlineCtx=await browser.newContext({serviceWorkers:'allow',timezoneId:'UTC'});

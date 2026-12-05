@@ -118,10 +118,20 @@
   resetTerminal=true;const gate=document.getElementById('mtSessionGate');document.documentElement.classList.add('mt-session-pending');gate.hidden=false;gate.dataset.blocked='true';document.getElementById('mtSessionTitle').textContent='MEU TREINO';document.getElementById('mtSessionMessage').textContent='Redefinindo os dados do Meu Treino…';const retry=document.getElementById('mtSessionRetry');retry.hidden=true;
   const task=(async()=>{try{await connected.resetAll(options);document.getElementById('mtSessionMessage').textContent='Dados do Meu Treino apagados. Reabra o aplicativo para iniciar uma nova configuração.';}catch(error){console.warn('Redefinição não confirmada:',error?.code||error?.name||'Error',error?.message);document.getElementById('mtSessionMessage').textContent='Não foi possível confirmar a redefinição. Reabra o aplicativo para verificar o estado dos dados. Não limpe os dados do navegador.';}finally{retry.hidden=false;retry.disabled=false;retry.textContent='Reabrir aplicativo';retry.onclick=()=>location.reload();}})();inFlight=task;task.finally(()=>{if(inFlight===task)inFlight=null;});return true;
  }
+ // The confirmed transaction, not the obsolete localStorage mirror, is
+ // authoritative. Pending/failed work must block even without a visible dialog.
+ function readyForUpdate(draft){
+  if(!connected||resetTerminal||inFlight||draftActive||draftQueued||navigationActive||navigationQueued||deferredAction||connected.busy||connected.blocked||connected.pending())return false;
+  try{
+   if(!draft)return true;
+   const saved=connected.confirmed();
+   return !!saved.futureDraft&&eq(saved.futureDraft,draft)&&connected.rules.validateDraft(saved,draft)===true&&connected.rules.currentFutureTarget(saved,draft);
+  }catch(_){return false;}
+ }
  function readSetting(key){if(!connected)throw Error('Sessão indisponível');if(!['smartWorkoutProfileV1','smartWorkoutUiState_v1','smartWorkoutNewExercisePickerSignatures','meuTreinoHistoryReviewAtV1','meuTreinoLastExport','meuTreinoBackupFirstUse','meuTreinoBackupSnooze','meuTreinoStorageAlertAt','meuTreinoMenuDescriptionsExpanded'].includes(key))throw Error('Configuração indisponível');return connected.storage.snapshot().values[key]??null;}
  function previewBackup(raw){if(!connected||inFlight||connected.busy||connected.blocked||connected.pending())throw Error('Sessão indisponível');return {...connected.previewBackup(raw),raw,expectedRevision:connected.revision};}
  function reminderDue(){return !!connected&&connected.reminderDue({busy:!!inFlight||!!draftQueued});}
  async function storageAlert(){if(!connected)throw Error('Sessão indisponível');return connected.storageAlert({busy:!!inFlight||!!draftQueued});}
  function previewHistoryCleanup(){if(!connected||inFlight||draftQueued)throw Error('Sessão indisponível');return connected.previewHistoryCleanup();}
- root.MeuTreinoWorkoutUI=Object.freeze({attachForAudit,route,protectDraft,saveNavigation,readSetting,previewBackup,emergencyPayload,emergencyEvidence,previewReset,resetAll,reminderDue,storageAlert,previewHistoryCleanup,get active(){return !!connected;},get busy(){return resetTerminal||!!inFlight||!!draftQueued||!!navigationQueued;},get draftBusy(){return draftActive||!!draftQueued;}});
+ root.MeuTreinoWorkoutUI=Object.freeze({attachForAudit,route,protectDraft,saveNavigation,readyForUpdate,readSetting,previewBackup,emergencyPayload,emergencyEvidence,previewReset,resetAll,reminderDue,storageAlert,previewHistoryCleanup,get active(){return !!connected;},get busy(){return resetTerminal||!!inFlight||!!draftQueued||!!navigationQueued;},get draftBusy(){return draftActive||!!draftQueued;}});
 })(globalThis);
