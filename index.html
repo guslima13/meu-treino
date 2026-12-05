@@ -5098,7 +5098,7 @@ html.mt-session-pending body{background:#0c0d0d}
 </div>
 <section class="summary-page" id="storageDetails" hidden aria-labelledby="storageDetailsTitle">
  <div class="summary-page-shell">
-  <div class="summary-page-topline"><span class="eyebrow">GERENCIAMENTO</span><button type="button" class="btn summary-back-btn" id="storageClose">Voltar</button></div>
+  <div class="summary-page-topline"><span class="eyebrow">CONSULTAR E GERENCIAR ESPAÇO UTILIZADO</span><button type="button" class="btn summary-back-btn" id="storageClose">Voltar</button></div>
   <h1 id="storageDetailsTitle">ARMAZENAMENTO</h1>
   <div id="storageDetailsContent" aria-live="polite"></div>
   <div class="confirm-actions storage-buttons">
@@ -11710,6 +11710,9 @@ document.addEventListener('visibilitychange',()=>{
 #storageDetails[hidden]{display:none!important}
 body.storage-page-open{overflow:hidden}
 #storageDetails .summary-page-shell{max-width:940px}
+#storageDetails .summary-page-topline{gap:10px}
+#storageDetails .summary-page-topline .eyebrow{color:var(--accent,#d7ff00)!important;min-width:0;overflow-wrap:break-word}
+#storageDetails .summary-page-topline .summary-back-btn{flex-shrink:0}
 #storageDetails h1{font-size:clamp(23px,6.4vw,27px)!important;line-height:1.15!important;font-weight:800!important;letter-spacing:0!important;margin:-1px 0 12px!important;text-align:left!important;overflow-wrap:break-word}
 #storageDetailsContent{display:grid;gap:8px;min-width:0}
 #storageDetails .storage-block,#storageDetails .storage-disclosure{margin:0;border:1px solid var(--line);border-radius:12px;background:var(--panel);text-align:left;min-width:0}
