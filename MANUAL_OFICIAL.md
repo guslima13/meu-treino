@@ -121,3 +121,7 @@ Diretriz visual registrada naquela auditoria: destaque #d7ff00, concluído #45d6
 
 ## Critérios restantes para liberação
 Manter pendências de avaliação física (decisões 05, 11, 20, 25, 26, 43 e 44), análise manual de acessibilidade, inspeção visual das capturas, inventário de regras anteriores e revisão final da candidata. Confirmar versão/cache e fluxo de atualização da candidata final; repetir regressão de publicação conforme código efetivamente destinado à main. Nenhuma nova regra de retenção ou exclusão é autorizada por este registro. Não simular homologação física como concluída. Solicitar aprovação expressa antes de integrar/publicar.
+
+
+## Revisão final de regras preexistentes e critérios físicos
+Consultar [revisão final da candidata e roteiro H01–H10](docs/REVISAO_CANDIDATA_HOMOLOGACAO.md), integrante do Manual. Rastreia as 20 regras anteriores, fontes visuais 1.1.40/41 e domínios funcionais examinados; preserva as 44 decisões sem alterar suas redações. Não há inventário normativo exaustivo das aprovações anteriores a 1.1.38, nem homologação física demonstrada. Candidata ainda com identificação 1.1.41/cache v52 de auditoria: preparar identificação final e repetir testes antes de publicar.

@@ -20,8 +20,8 @@ Data: 05/12/2026. Base automatizada auditada: `9b6d60d2dc02c6beb2510b5db346d04f2
 | 03 | Minha Evolução | E | indexeddb-integrated-ui; audit-138 | Quatro semanas exatas, médias 20→50 kg e evolução 150%; quinta semana mantida fora da janela; números e gráfico em 12 combinações motor/resolução. |
 | 04 | Sincronização | E | indexeddb-cutover; indexeddb-backup | Persistência local e transferência via backup; funcionamento offline. |
 | 05 | Recuperação | P | indexeddb-workout-storage; migration; cutover; workout-ui | Abortos, fechamento após aborto injetado e reabertura testados; quota física e interrupção elétrica/processo real pendentes. |
-| 06 | Código | P | regression; indexeddb | Alterações graduais, cinco suítes verdes e auditoria automatizada de UI/acessibilidade concluída; revisão manual, física e final da candidata pendentes. |
-| 07 | Documentação | P | MANUAL_OFICIAL.md; esta matriz | 44 decisões preservadas; 20 regras anteriores auditadas transcritas, evidências vinculadas. Inventário integral de regras anteriores e revisão final ainda pendentes. |
+| 06 | Código | P | regression; indexeddb | Alterações graduais, cinco suítes verdes e auditoria automatizada de UI/acessibilidade concluída; comparação de árvores e logs de paridade favoráveis; revisão manual, física e identificação final da candidata pendentes. |
+| 07 | Documentação | P | MANUAL_OFICIAL.md; esta matriz | 44 decisões preservadas; 20 regras anteriores auditadas transcritas, evidências vinculadas. Inventário das 20 regras e fontes visuais 1.1.40/41 rastreado; inventário exaustivo anterior a 1.1.38 não demonstrado. |
 | 08 | GitHub | E | README.md; MANUAL_OFICIAL.md; issue #11; ruleset 28712192 | README regularizado na branch de auditoria; única issue aberta encerrada com evidência da main e candidata; proteção ativa. Não publicar apenas por documentação. |
 | 09 | Publicação | E | histórico da branch; main 7880943 | Sem publicação automática desta candidata; alterações agrupadas. |
 | 10 | Históricos | E | indexeddb-history-cleanup; workout-ui | Capacidade e confirmação exigidas, sem limpeza periódica automática. |
@@ -85,3 +85,6 @@ Esta matriz é um diagnóstico de rastreabilidade; não substitui o manual, os t
 | Total | 429 | 361 | 68 | 0 |
 
 Mínimos por tela nos alvos mensuráveis (entre motores): treino 7,86; fichas 6,70; cadastro 6,60; resumo 5,89; evolução inicial 6,47; números 6,47; gráfico 6,27; ajustes 6,41. 66 registros de SVG/símbolos/textos aninhados, dois sem pixels centrais suficientes. Não são 68 defeitos distintos; manter revisão manual, inclusive leitores de tela e capturas. Encerrar auditoria automatizada sem alterar identidade visual; não declarar conformidade integral. Documentação regularizada na branch de auditoria, issue fechada; publicação não autorizada.
+
+
+Revisão final: [conferência da candidata e roteiro de homologação H01–H10](REVISAO_CANDIDATA_HOMOLOGACAO.md). Comparação das árvores confirmou 45 CSS, manifestos e ícones idênticos à main; código executável idêntico à base automatizada testada. Evidência de paridade nos três motores nos cenários examinados. Classificação 35 E/8 P/1 N mantida: não encerrar lacunas físicas ou documentais não demonstradas.

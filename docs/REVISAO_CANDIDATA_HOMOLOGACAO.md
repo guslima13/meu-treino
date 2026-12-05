@@ -1,0 +1,58 @@
+# Revisão final da candidata e homologação física — 05/12/2026
+
+## Escopo e integridade
+Base oficial: 1.1.41, main 788094383aa3eabc700fd42a5bf956b435bc7d84. Candidata conferida: 30625f893401915061bf811e4324407e587718fd. Base de execução testada: 9b6d60d2dc02c6beb2510b5db346d04f2ae0e345. Comparação recursiva das árvores Git, sem truncamento: 127 arquivos oficiais e 162 na candidata; 176 commits à frente, nenhum atrás. Desde a base testada, só README, MANUAL_OFICIAL e matriz de decisões mudaram. Nenhum arquivo de execução alterado após os últimos testes. 45 arquivos CSS originais idênticos por SHA de blob, dois manifestos, ícones e adaptador sw.js idênticos; worker canônico com cache v52 em auditoria. Igualdade do CSS não prova igualdade de toda a renderização dinâmica.
+
+[Regressão 47537838401](https://github.com/guslima13/meu-treino/actions/runs/47537838401) e [IndexedDB 47537838391](https://github.com/guslima13/meu-treino/actions/runs/47537838391): cinco suítes e três motores aprovados, respectivamente. Logs dos três motores conferidos: onze grupos de paridade funcional/armazenamento e cenários adicionais de entrada padrão, migração, retomada e worker offline. Parte da paridade usa fixture legada e conexão manual da sessão, não equivale a cobertura integral do fluxo padrão. Regressão visual automática e amostras de contraste favoráveis não equivalem a inspeção humana de todas as telas.
+
+## Regras preexistentes rastreadas
+Fontes normativas: [auditoria 1.1.38](../AUDITORIA_1.1.38.md), [auditoria estrutural 1.1.39](../AUDITORIA_ESTRUTURAL_1.1.39.md), [ajustes 1.1.40](AJUSTES_VISUAIS_1.1.40.md), [ajustes 1.1.41](AJUSTES_VISUAIS_1.1.41.md), [Manual Oficial](../MANUAL_OFICIAL.md). Identificação das 20 regras da auditoria 1.1.38, sem somá-las às 44 decisões posteriores:
+
+| Regra anterior | Evidência favorável delimitada | Ressalva |
+|---|---|---|
+| 1. Exclusividade | indexeddb-cutover; browser-138 | PWA instalada a conferir |
+| 2. Duplicidade e conflito | audit-138; indexeddb-active-workout; cutover | Cenários testados |
+| 3. Unidade histórica | audit-138; indexeddb-catalog-attributes | Paridade em cenários específicos |
+| 4. Domingo válido | audit-138 | Datas reais/inválidas |
+| 5. Referência semanal | audit-138; indexeddb-integrated-ui | Calendário e relógio físicos a conferir |
+| 6. Relações e identidade | audit-138; indexeddb-ficha-structure; catalog-attributes | Não cobre todas as combinações |
+| 7. Recuperação exclusiva | indexeddb-migration; cutover; backup | Interrupção real pendente |
+| 8. Evolução por unidade | audit-138; weekly-evolution | Leitura visual final |
+| 9. Corpo não é carga numérica | audit-138 | Cenário de cálculo |
+| 10. Evolução vinculada à ficha salva | audit-138; indexeddb-library; integrated-ui | Quatro semanas em 12 combinações |
+| 11. Ajustes e vínculos | indexeddb-future-adjustments; ficha-modes; ficha-structure | Cancelar/arquivar/excluir seletivamente |
+| 12. Backups comum/emergencial | indexeddb-backup; workout-ui | Download real em aparelho pendente |
+| 13. Semana de transição | indexeddb-history-cleanup; capacity | Retenção provisória |
+| 14. Exportação solicitada não confirma download | indexeddb-reminders | Conferência do arquivo físico pendente |
+| 15. Recuperação e espaço | indexeddb-capacity; integrated-ui | Quota efetiva pendente |
+| 16. Atualização consentida e segura | indexeddb-cutover; audit-138 | Atualização física final pendente |
+| 17. Autosave de rascunho | indexeddb-future-adjustments; workout-ui | Teclado móvel e interrupção real |
+| 18. CSS preservado | comparação SHA de 45 fontes; cards-129 | Inspeção humana pendente |
+| 19. Acessibilidade | accessibility-138; integrated-ui; rendered-contrast | Símbolos, leitores de tela e toque físico pendentes |
+| 20. Regressão obrigatória | cinco suítes verdes; ruleset 28712192 | Repetir na identificação final da candidata |
+
+Outros domínios conferidos nos testes de paridade: fichas (construção, cancelamento, edição, conclusão, reativação, arquivamento, exclusão, histórico preservado); estrutura de ficha (ordem, movimento, troca, substituição, exclusão, vínculo de ajustes e identidade); cadastros (adição, renomeação, tipo de unidade, dependências, preservação de histórico); execução (início, marcação, cargas realizadas, alteração posterior, retorno/reinício/cancelamento e finalização); ajustes (rascunho, edição, exclusão seletiva, confirmação e reabertura); backups, lembretes, limpeza e preferências. Logs confirmam paridade nos três motores para os cenários especificados. Não afirmar equivalência universal ou inventário exaustivo de todas as aprovações anteriores a 1.1.38: não há um registro normativo único dessas decisões antigas no repositório.
+
+## Regras visuais mais recentes
+A documentação 1.1.41 prevalece sobre as alturas históricas incompatíveis de 1.1.39/40: Minha Evolução com mínimo de 84 px, travessão quando indisponível e rótulo acessível. Os 15 ajustes de janelas e refinamentos posteriores constam em AJUSTES_VISUAIS_1.1.41.md; preservação do layout de diálogos, ordem DOM, ações e geometria em cards-129. Barra de progresso da 1.1.40 e demais regras não substituídas permanecem. Nenhuma alteração CSS da candidata. Alterações de recuperação exigidas pelas decisões 25/38 e semântica ARIA foram documentadas; não pressupor paridade de todas as telas de erro novas com a versão anterior.
+
+## Roteiro de homologação física (não executado)
+Ambiente descartável, dados sintéticos, origem isolada da instalação pessoal. Identificar hash, versão, cache, dispositivo, SO, versão do navegador, modo navegador/PWA, armazenamento inicial e final, horários, passos, evidência e resultado. Não limpar ou encher armazenamento de uso pessoal, não usar dados reais, não forçar relógio do aparelho de uso pessoal, não provocar queda elétrica. Nenhuma distribuição pública autorizada por este roteiro.
+
+| ID | Cenário | Critério de aceite | Decisões relacionadas |
+|---|---|---|---|
+| H01 | Android/Chrome e iPhone/Safari: navegador e PWA; desktop representativo | Instalar, abrir, retomar; proteção de sessão e mensagens corretas; ícone/manifesto/abertura sem regressão | 06,20,21,34,44 |
+| H02 | Atualização da versão oficial 1.1.41 para a candidata final, mesma origem de teste | Cache anterior íntegro até consentimento; deferir durante treino, edição, construção, importação e pendência; preservar fichas, histórico, cargas, perfil, opções e ajustes | 17,18,19,35,43,44 |
+| H03 | Migração e reabertura | Migração automática uma vez, dados e cópias consistentes, origem legada preservada; nova gravação não substituída por base antiga | 05,16,36,43,44 |
+| H04 | Treino offline e retomada | Após carregar online, desligar rede, iniciar/marcar/mudar carga/finalizar, fechar e reabrir offline; reconectar sem perda ou duplicação | 20,21,23,24,30 |
+| H05 | Encerramento inesperado | Fechar app e processo em momentos distintos de gravação num ambiente descartável; reabrir; observar somente estados confirmados/recuperáveis, sem confirmação indevida ou corrupção | 05,20,23,36 |
+| H06 | Quota e pressão real controlada | Medir estimativa reportada e espaço do sistema em dispositivo/perfil de laboratório; testar falha real se alcançável sem risco; último estado válido, mensagem e recuperação preservados; sem exclusão automática | 05,11,25,36,43,44 |
+| H07 | Capacidade/desempenho em aparelho | Importar volumes sintéticos 1/3/5/10 anos, medir latência de abertura, início, marcação, finalização, ajuste, exportação e restauração; registrar tamanho lógico e, se mensurável, pico/estimativa física; não confundir estimativa de origem com quota garantida | 02,11,20,26,32,36,43,44 |
+| H08 | Backup físico | Abrir arquivo salvo, conferir conteúdo e restaurar em contexto descartável; opções perfil/preferências/ajustes; rascunho comum/emergencial; validar arquivo anterior e rejeição de incompatível | 01,04,13–16,31,39,40 |
+| H09 | Limpeza voluntária e reinício | Com massa sintética e condição de capacidade reproduzível, confirmar período, quantidade, preservação de cargas e semana limítrofe, cancelamento e cópias; reinício somente em base descartável, confirmação reforçada | 10–12,26–28,32,33,37,38 |
+| H10 | Visual, toque e tecnologias assistivas | Comparar capturas nas telas e diálogos principais, modo horizontal, teclado virtual, aumento de texto, VoiceOver/TalkBack, foco e nomes; revisar 68 alvos não mensurados, 12 avisos de símbolo + e contraste não textual | 06,20,41,44 |
+
+Critérios: registrar aprovado/falhou/não executado por cenário e aparelho; não converter não executado em aprovado. Falhas comprovadas bloqueiam publicação; investigar e repetir testes após correção. Se pressão real, interrupção real ou pico não puderem ser medidos com segurança, registrar limitação e manter a decisão correspondente parcial. Nenhuma tarefa de desenvolvimento ou coleta é atribuída ao usuário por este documento. O executor de auditoria atual não possui acesso a dispositivos físicos ou leitores de tela reais.
+
+## Preparação final ainda necessária
+A candidata mantém texto de versão 1.1.41; cache v52 é identificador de auditoria. Antes de homologar o artefato final para publicação, definir identificação de versão e cache distinto das versões anteriores, ajustar somente metadados pertinentes, gerar HTML, validar artefato público e repetir cinco suítes, três motores e atualização real a partir da oficial. Não alterar versão/cache nesta revisão documental; não publicar, integrar ou criar release sem autorização expressa. Testes físicos e inspeção manual permanecem pendentes. Não declarar a decisão 20 cumprida.
