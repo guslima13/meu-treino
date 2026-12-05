@@ -1,7 +1,7 @@
-name: Auditoria independente — armazenamento 1.1.44
+name: Consolidação — armazenamento e refinamento visual
 on:
   push:
-    branches: ['audit/armazenamento-144-independente']
+    branches: ['audit/consolidacao-145']
 permissions:
   contents: read
 jobs:
@@ -27,6 +27,8 @@ jobs:
       - run: node tests/storage-guard-144.cjs ${{ matrix.browser }}
       - run: node tests/indexeddb-migration.cjs ${{ matrix.browser }}
       - run: node tests/indexeddb-cutover.cjs ${{ matrix.browser }}
+      - run: node tests/storage-details.cjs ${{ matrix.browser }}
+      - run: node tests/weekly-chart-spacing.cjs ${{ matrix.browser }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
