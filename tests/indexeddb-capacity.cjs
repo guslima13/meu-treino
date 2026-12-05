@@ -261,7 +261,7 @@ const writeReport=()=>{fs.mkdirSync(path.dirname(report),{recursive:true});fs.wr
     assert.equal(row.profile.metrics.validateShape.calls,3);
     assert.equal(row.profile.metrics.validateIntegrity.calls,3);
     assert.equal(row.profile.metrics.nativePut.calls,1);
-    assert.ok(row.profile.metrics.clone.calls<10,'Expected fewer copies than baseline');
+    assert.equal(row.profile.metrics.clone.calls,6,'Second optimization must remove two defensive copies');
     console.log(JSON.stringify({engine,years,scenario:row.scenario,profile:row.profile}));
     if(years===10){
      stage='quotaFinish';await quotaFailure(()=>page.locator('#finishWorkoutBtn').click(),async()=>{assert.equal(await page.evaluate(()=>state.sessions[day].status),'active');assert.equal(await page.evaluate(()=>state.completedWorkouts.length),beforeWorkout.workouts);});

@@ -11,9 +11,9 @@
  const value=(x,k)=>x.values[k]??null;
  const equalPatch=(x,patch)=>Object.entries(patch).every(([k,v])=>value(x,k)===v);
  class WorkoutStorage{
-  constructor({repository,snapshot,validateWorkout,validateDraft,newGeneration}){
+  constructor({repository,snapshot,validateWorkout,validateDraft,newGeneration,validateWorkoutReadOnly=false}){
    if(!snapshot||!Number.isSafeInteger(snapshot.revision)||typeof validateWorkout!=='function'||typeof validateDraft!=='function'||typeof newGeneration!=='function')throw TypeError('Adaptador não inicializado');
-   this.repository=repository;this.confirmed=clone(snapshot);this.validateWorkout=validateWorkout;this.validateDraft=validateDraft;this.newGeneration=newGeneration;
+   this.repository=repository;this.confirmed=clone(snapshot);this.validateWorkout=validateWorkout;this.validateWorkoutReadOnly=validateWorkoutReadOnly===true;this.validateDraft=validateDraft;this.newGeneration=newGeneration;
    this.busy=false;this.pending=null;this.blocked=false;
   }
   get revision(){return this.confirmed.revision;}
@@ -23,7 +23,9 @@
    if(this.busy)throw new Pending();
    if(this.blocked||this.pending)throw new Unresolved();
   }
-  checkWorkout(candidate){if(this.validateWorkout(clone(candidate))!==true)throw Error('Dados de treino inconsistentes');}
+  // Only the audited real application rules opt into read-only validation.
+  // Generic/injected validators retain the defensive copy by default.
+  checkWorkout(candidate){if(this.validateWorkout(this.validateWorkoutReadOnly?candidate:clone(candidate))!==true)throw Error('Dados de treino inconsistentes');}
   async commitWorkout(candidate,{clock=null,clearUndo=false,compactRecovery=false,storageAlertAt=null}={}){
    this.guard();
    const next=clone(candidate);this.checkWorkout(next);

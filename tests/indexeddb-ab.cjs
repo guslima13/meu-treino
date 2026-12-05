@@ -3,7 +3,8 @@
 const fs=require('node:fs'),http=require('node:http'),path=require('node:path'),assert=require('node:assert/strict');
 const {execFileSync}=require('node:child_process'),{performance}=require('node:perf_hooks');
 const playwright=require('playwright'),engine=process.argv[2]||'webkit',root=path.resolve(__dirname,'..');
-const commits={before:'a1fcb83059d236c28fcc37feed605961d4f9621a',after:'5f9dc61acebca8368d63b133c7ab70538d858f05'};
+// Baseline is the approved first optimization; compare the checked-out candidate.
+const commits={before:'5f9dc61acebca8368d63b133c7ab70538d858f05',after:execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim()};
 const html=Object.fromEntries(Object.entries(commits).map(([key,sha])=>[key,execFileSync('git',['show',sha+':index.html'],{cwd:root,maxBuffer:20*1024*1024})]));
 assert.notDeepEqual(html.before,html.after);
 const timeout=120000,report=path.join(root,'reports','indexeddb-ab-'+engine+'.json');

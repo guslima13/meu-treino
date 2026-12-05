@@ -336,7 +336,7 @@
  }
  async function open({repository,legacyStorage,rules}){
   const migrated=await root.MeuTreinoMigration.migrate({repository,storage:legacyStorage,validateWorkout:rules.classifyWorkout,validateMetadata:rules.validateMetadata});
-  const adapter=new root.MeuTreinoWorkoutStorage.WorkoutStorage({repository,snapshot:migrated.snapshot,validateWorkout:rules.validateWorkout,validateDraft:rules.validateDraft,newGeneration:rules.newGeneration});
+  const adapter=new root.MeuTreinoWorkoutStorage.WorkoutStorage({repository,snapshot:migrated.snapshot,validateWorkout:rules.validateWorkout,validateDraft:rules.validateDraft,newGeneration:rules.newGeneration,validateWorkoutReadOnly:rules.validateWorkoutReadOnly===true});
   const session=new Session(adapter,rules,legacyStorage);
   session.confirmed(); // Fail closed if the committed data cannot be hydrated.
   return {session,created:migrated.created,events:migrated.events};

@@ -14084,9 +14084,9 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
  const value=(x,k)=>x.values[k]??null;
  const equalPatch=(x,patch)=>Object.entries(patch).every(([k,v])=>value(x,k)===v);
  class WorkoutStorage{
-  constructor({repository,snapshot,validateWorkout,validateDraft,newGeneration}){
+  constructor({repository,snapshot,validateWorkout,validateDraft,newGeneration,validateWorkoutReadOnly=false}){
    if(!snapshot||!Number.isSafeInteger(snapshot.revision)||typeof validateWorkout!=='function'||typeof validateDraft!=='function'||typeof newGeneration!=='function')throw TypeError('Adaptador não inicializado');
-   this.repository=repository;this.confirmed=clone(snapshot);this.validateWorkout=validateWorkout;this.validateDraft=validateDraft;this.newGeneration=newGeneration;
+   this.repository=repository;this.confirmed=clone(snapshot);this.validateWorkout=validateWorkout;this.validateWorkoutReadOnly=validateWorkoutReadOnly===true;this.validateDraft=validateDraft;this.newGeneration=newGeneration;
    this.busy=false;this.pending=null;this.blocked=false;
   }
   get revision(){return this.confirmed.revision;}
@@ -14096,7 +14096,9 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
    if(this.busy)throw new Pending();
    if(this.blocked||this.pending)throw new Unresolved();
   }
-  checkWorkout(candidate){if(this.validateWorkout(clone(candidate))!==true)throw Error('Dados de treino inconsistentes');}
+  // Only the audited real application rules opt into read-only validation.
+  // Generic/injected validators retain the defensive copy by default.
+  checkWorkout(candidate){if(this.validateWorkout(this.validateWorkoutReadOnly?candidate:clone(candidate))!==true)throw Error('Dados de treino inconsistentes');}
   async commitWorkout(candidate,{clock=null,clearUndo=false,compactRecovery=false,storageAlertAt=null}={}){
    this.guard();
    const next=clone(candidate);this.checkWorkout(next);
@@ -14535,7 +14537,7 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
  }
  async function open({repository,legacyStorage,rules}){
   const migrated=await root.MeuTreinoMigration.migrate({repository,storage:legacyStorage,validateWorkout:rules.classifyWorkout,validateMetadata:rules.validateMetadata});
-  const adapter=new root.MeuTreinoWorkoutStorage.WorkoutStorage({repository,snapshot:migrated.snapshot,validateWorkout:rules.validateWorkout,validateDraft:rules.validateDraft,newGeneration:rules.newGeneration});
+  const adapter=new root.MeuTreinoWorkoutStorage.WorkoutStorage({repository,snapshot:migrated.snapshot,validateWorkout:rules.validateWorkout,validateDraft:rules.validateDraft,newGeneration:rules.newGeneration,validateWorkoutReadOnly:rules.validateWorkoutReadOnly===true});
   const session=new Session(adapter,rules,legacyStorage);
   session.confirmed(); // Fail closed if the committed data cannot be hydrated.
   return {session,created:migrated.created,events:migrated.events};
@@ -14568,6 +14570,9 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
      return true;
     }catch(_){return false;}
    },
+   // Shape and integrity validators inspect the candidate without modifying it.
+   // Keep all checks; avoid cloning the already isolated candidate for each check.
+   validateWorkoutReadOnly:true,
    validateWorkout:x=>isValidWorkoutData(x)&&!auditIntegrity138(x).length,
    validateDraft:(x,d)=>auditDraftValid138(x,d),newGeneration:()=>newExerciseId('draft-base'),
    fresh:()=>freshWorkoutState(),normalize:x=>normalizeState(x),isOpen:isWorkoutOpenStatus,

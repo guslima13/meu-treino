@@ -24,6 +24,9 @@
      return true;
     }catch(_){return false;}
    },
+   // Shape and integrity validators inspect the candidate without modifying it.
+   // Keep all checks; avoid cloning the already isolated candidate for each check.
+   validateWorkoutReadOnly:true,
    validateWorkout:x=>isValidWorkoutData(x)&&!auditIntegrity138(x).length,
    validateDraft:(x,d)=>auditDraftValid138(x,d),newGeneration:()=>newExerciseId('draft-base'),
    fresh:()=>freshWorkoutState(),normalize:x=>normalizeState(x),isOpen:isWorkoutOpenStatus,

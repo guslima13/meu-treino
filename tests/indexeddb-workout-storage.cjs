@@ -24,7 +24,21 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+(new
   try{
    const first=await repository.migrate({[K]:JSON.stringify(started),[C]:'0'});
    const options={repository,snapshot:first.snapshot,validateWorkout:x=>isValidWorkoutData(x)&&!auditIntegrity138(x).length,validateDraft:(x,d)=>auditDraftValid138(x,d),newGeneration:()=>newExerciseId('draft-base')};
-   const adapter=new MeuTreinoWorkoutStorage.WorkoutStorage(options);
+   // Validate the actual production rule against deeply frozen data and
+   // compare its contents before and after, including rejection of bad data.
+   const actualRules=MeuTreinoAppRules.create();
+   check(actualRules.validateWorkoutReadOnly===true,'Real rules opt into read-only validation');
+   const deepFreeze=x=>{if(x&&typeof x==='object'&&!Object.isFrozen(x)){Object.values(x).forEach(deepFreeze);Object.freeze(x);}return x;};
+   const immutable=deepFreeze(structuredClone(finished)),immutableRaw=JSON.stringify(immutable);
+   check(actualRules.validateWorkout(immutable)===true&&JSON.stringify(immutable)===immutableRaw,'Valid state unchanged');
+   const invalid=structuredClone(finished);invalid.completedWorkouts.push(structuredClone(invalid.completedWorkouts[0]));
+   const invalidRaw=JSON.stringify(invalid);check(actualRules.validateWorkout(deepFreeze(invalid))===false&&JSON.stringify(invalid)===invalidRaw,'Invalid state rejected unchanged');
+   // A generic validator is allowed to mutate its input, but that mutation
+   // must not leak into the candidate or the confirmed state.
+   const generic=new MeuTreinoWorkoutStorage.WorkoutStorage({...options,validateWorkout:x=>{x.__validationMarker=true;return true;}});
+   const genericCandidate=structuredClone(finished);generic.checkWorkout(genericCandidate);
+   check(!Object.hasOwn(genericCandidate,'__validationMarker'),'Generic validator isolated');
+   const adapter=new MeuTreinoWorkoutStorage.WorkoutStorage({...options,validateWorkout:actualRules.validateWorkout,validateWorkoutReadOnly:actualRules.validateWorkoutReadOnly});
    const actualCommit=repository.commit.bind(repository);
    let release;repository.commit=(...args)=>new Promise((resolve,reject)=>{release=()=>actualCommit(...args).then(resolve,reject);});
    const writing=adapter.commitWorkout(finished,{clock:Date.now()});
