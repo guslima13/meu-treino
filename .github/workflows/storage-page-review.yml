@@ -1,10 +1,12 @@
-name: Armazenamento em página — segurança e cadastro
+name: Candidata 1.1.44 — segurança e sete ajustes
 on:
   push:
     branches: ['feature/armazenamento-pagina']
 permissions:
   contents: read
 jobs:
+  regression:
+    uses: ./.github/workflows/regression.yml
   storage:
     strategy:
       fail-fast: false
