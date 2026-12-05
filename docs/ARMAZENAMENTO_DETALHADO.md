@@ -3,3 +3,6 @@ Base publicada 1.1.42/v53, main 66e8e4e0d1da02d1791b68226cf3e8c669b6c4c2. Propos
 
 ## Evidências de validação
 47546973564 8/8; 47550185950 8/8; nova normalização 47550271497 6/6 e 47550271427 5/5. Limpeza protegida, cancelamento, recuperação, preservação dos dados e simulações de capacidade aprovadas nos três motores. A validação integrada do novo head e a comparação direta final são repetidas. A inspeção manual e a homologação física continuam pendentes. Ver docs/CONSOLIDACAO_DESEMPENHO.md.
+
+## Encerramento da validação integrada
+47551060101 8/8, 47551060023 4/4, base f3d49ba2172a5f185d8ab816f683de3845faff47. Ver [relatório de encerramento](ENCERRAMENTO_ARMAZENAMENTO_DESEMPENHO.md). O texto anterior de validação pendente é histórico. Cópia de recuperação compactada atomicamente, undo transitório descartado após limpeza confirmada; não se trata de apagar toda a recuperação. Dados legados e cache preservados. Nenhuma publicação; identificação de futura atualização pendente.
