@@ -111,20 +111,24 @@ document.getElementById('auditRestoreFuture').addEventListener('change',refreshF
 })();
 // Atualização: a instalação fica aguardando; somente o usuário autoriza a ativação.
 if('serviceWorker' in navigator)(()=>{
- let registration=null,checking=false,offered=null,snoozed=false,requested=false;
+ let registration=null,checking=false,offered=null,snoozed=false,requested=false,dismissOffer=null;
  const notice=document.createElement('div');notice.id='reviewUpdateNotice';notice.hidden=true;notice.setAttribute('role','status');notice.textContent='Nova versão disponível. Conclua a atividade atual para atualizar.';document.body.append(notice);
  function protectedDraft(){if(globalThis.MeuTreinoWorkoutUI?.active)return MeuTreinoWorkoutUI.readyForUpdate(state.futureDraft);if(!state.futureDraft)return true;try{const raw=localStorage.getItem('smartWorkoutData');return raw===observedWorkoutRaw&&!!raw&&localStorage.getItem(draftStorageKey138)===observedDraftRaw138&&eq(auditApplyDraft138(JSON.parse(raw),draftOverlay138).futureDraft,state.futureDraft)&&futureTargetValid(state,state.futureDraft);}catch(_){return false;}}
  const busy=()=>auditBusy(document.getElementById('safeUpdateDialog'))||!!pendingImportedBackup||!!window.meuTreinoReadingBackup||!!storageRollbackPending||!!futureEditor||!protectedDraft()||!!document.querySelector('#headerMenu:not([hidden]),.replace-modal-backdrop');
+ function validWaiting(){const worker=registration?.waiting;return worker?.state==='installed'?worker:null;}
+ function clearOffer(){dismissOffer?.();dismissOffer=null;offered=null;}
  function inspect(){
-  const waiting=registration?.waiting;if(!waiting||!navigator.serviceWorker.controller){notice.hidden=true;return;}
+  const waiting=validWaiting();if(!waiting||!navigator.serviceWorker.controller){notice.hidden=true;if(!requested)clearOffer();return;}
   if(requested)return;
+  if(offered&&offered!==waiting)clearOffer();
   if(snoozed){notice.hidden=true;return;}
   if(busy()){notice.hidden=false;return;}notice.hidden=true;
   if(offered===waiting||document.getElementById('safeUpdateDialog'))return;
   offered=waiting;
-  auditDialog('safeUpdateDialog','Atualização disponível','Uma nova versão do aplicativo está disponível. A atualização não altera os dados salvos.',[['Depois',()=>{snoozed=true;offered=null;},''],['Atualizar',()=>{if(busy()){offered=null;return;}const latest=registration?.waiting;if(!latest){offered=null;check();return;}requested=true;try{latest.postMessage({type:'MEU_TREINO_ACTIVATE'});}catch(_){requested=false;offered=null;}},'primary']]);
+  waiting.addEventListener('statechange',inspect);
+  dismissOffer=auditDialog('safeUpdateDialog','Atualização disponível','Uma nova versão do aplicativo está disponível. A atualização não altera os dados salvos.',[['Depois',()=>{snoozed=true;clearOffer();},''],['Atualizar',()=>{if(busy()){clearOffer();return;}const latest=validWaiting();if(latest!==waiting||!navigator.serviceWorker.controller){clearOffer();check();return;}requested=true;try{latest.postMessage({type:'MEU_TREINO_ACTIVATE'});}catch(_){requested=false;clearOffer();}},'primary']]);
  }
- async function check(){if(checking||!navigator.onLine)return;checking=true;try{if(!registration){const existing=await navigator.serviceWorker.getRegistration();const scope=new URL('./',location.href).href,legacyUrl=new URL('./sw.js',location.href).href;const legacy=existing?.scope===scope&&[existing.active,existing.waiting,existing.installing].some(w=>w?.scriptURL===legacyUrl);registration=await navigator.serviceWorker.register(legacy?'./sw.js':'./service-worker.js',{updateViaCache:'none'});registration.addEventListener('updatefound',()=>{registration.installing?.addEventListener('statechange',inspect);});}await registration.update();inspect();}catch(e){console.warn('Não foi possível verificar a atualização:',e);}finally{checking=false;}}
+ async function check(){if(checking||!navigator.onLine)return;checking=true;try{if(!registration){const existing=await navigator.serviceWorker.getRegistration();const scope=new URL('./',location.href).href,legacyUrl=new URL('./sw.js',location.href).href;const legacy=existing?.scope===scope&&[existing.active,existing.waiting,existing.installing].some(w=>w?.scriptURL===legacyUrl);registration=await navigator.serviceWorker.register(legacy?'./sw.js':'./service-worker.js',{updateViaCache:'none'});registration.addEventListener('updatefound',()=>{registration.installing?.addEventListener('statechange',inspect);});}await registration.update();inspect();}catch(e){inspect();console.warn('Não foi possível verificar a atualização:',e);}finally{checking=false;}}
  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(requested){requested=false;if(!busy())location.reload();else{notice.textContent='Atualização instalada. Reabra o aplicativo após concluir a atividade.';notice.hidden=false;}}});
  navigator.serviceWorker.addEventListener('message',e=>{if(e.data?.type==='MEU_TREINO_ACTIVATION_DENIED'){requested=false;offered=null;snoozed=true;showCatalogNotice('Atualização adiada','Existe outra aba aberta. Feche as outras abas do aplicativo antes de atualizar.');}});
  window.addEventListener('online',check);document.addEventListener('visibilitychange',()=>{if(!document.hidden)check();});setInterval(check,300000);setInterval(inspect,1500);check();

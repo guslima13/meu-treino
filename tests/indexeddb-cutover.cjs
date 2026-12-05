@@ -251,7 +251,12 @@ const server=http.createServer((req,res)=>{
    try{await reg.update();}catch(_){}
   });
   await page.waitForFunction(async()=>{const reg=await navigator.serviceWorker.getRegistration();return window.failedInstallRedundant&&reg.active===window.originalActiveWorker&&!reg.waiting&&!reg.installing;},{},{timeout:20000});
-  assert.equal(await page.locator('#safeUpdateDialog').count(),0);assert.deepEqual(await rawRead(page),original);
+  // Lifecycle changes and UI observers are asynchronous. Demand dismissal
+  // within two existing inspection intervals; still require exact snapshot and old worker.
+  await page.locator('#safeUpdateDialog').waitFor({state:'detached',timeout:4000});
+  assert.equal(await page.locator('#safeUpdateDialog').count(),0);assert.equal(await page.locator('#reviewUpdateNotice').isHidden(),true);
+  assert.equal(await page.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();return r.active===window.originalActiveWorker&&!r.waiting&&!r.installing;}),true);
+  assert.deepEqual(await rawRead(page),original);
   // Even offline, the old installed shell remains functional after failure.
   await safetyUpdateCtx.setOffline(true);
   await page.reload({waitUntil:'domcontentloaded'});await assertReady(page);
@@ -283,6 +288,28 @@ const server=http.createServer((req,res)=>{
   assert.equal(await page.evaluate(()=>!!protectedWorkoutDay()),false);
   assert.equal(await page.evaluate(()=>clockUnsafe110()),false);
   await page.locator('#safeUpdateDialog').waitFor({state:'visible',timeout:20000});
+  // Deterministically model the waiting getter disappearing in the page
+  // while a genuine worker waits. The underlying worker is not activated.
+  const beforeStaleOffer=await rawRead(page);
+  await page.evaluate(async()=>{
+   const proto=ServiceWorkerRegistration.prototype,descriptor=Object.getOwnPropertyDescriptor(proto,'waiting');
+   if(!descriptor?.get||!descriptor.configurable)throw Error('Getter waiting indisponível para simulação');
+   window.waitingDescriptor146=descriptor;
+   const r=await navigator.serviceWorker.ready;window.waitingWorker146=r.waiting;window.activeWorker146=r.active;
+   if(!window.waitingWorker146||window.waitingWorker146.state!=='installed')throw Error('Worker em espera ausente');
+   Object.defineProperty(proto,'waiting',{...descriptor,get(){return null;}});
+   window.waitingWorker146.dispatchEvent(new Event('statechange'));
+  });
+  await page.locator('#safeUpdateDialog').waitFor({state:'detached',timeout:4000});
+  assert.equal(await page.locator('#reviewUpdateNotice').isHidden(),true);assert.deepEqual(await rawRead(page),beforeStaleOffer);
+  await page.evaluate(async()=>{
+   Object.defineProperty(ServiceWorkerRegistration.prototype,'waiting',window.waitingDescriptor146);
+   const r=await navigator.serviceWorker.ready;
+   if(r.active!==window.activeWorker146||r.waiting!==window.waitingWorker146)throw Error('Worker alterado sem confirmação');
+   window.waitingWorker146.dispatchEvent(new Event('statechange'));
+  });
+  await page.locator('#safeUpdateDialog').waitFor({state:'visible',timeout:20000});assert.deepEqual(await rawRead(page),beforeStaleOffer);
+  console.log(JSON.stringify({engine,staleUpdateOfferDismissed:true,waitingRestored:true,noUnauthorizedActivation:true,snapshotPreserved:true}));
   // Exercise the actual update confirmation recheck with activity that begins
   // after the prompt was offered. UI handlers are invoked in the test only.
   await page.evaluate(()=>beginWorkoutEditing());await page.waitForFunction(()=>!MeuTreinoWorkoutUI.busy&&!!state.editRollback);
