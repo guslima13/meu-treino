@@ -17,12 +17,15 @@ const server=http.createServer((req,res)=>{const pathname=new URL(req.url,'http:
  });
  await p.goto(url);await p.waitForFunction(()=>document.getElementById('mtSessionGate').hidden&&MeuTreinoWorkoutUI.active&&!MeuTreinoWorkoutUI.busy,null,{timeout:30000});
  const snapshot=()=>p.evaluate(async()=>{const repo=await MeuTreinoIndexedDB.open();let snap;try{snap=await repo.read();}finally{repo.close();}return {snap,other:localStorage.getItem('other-app'),legacy:localStorage.getItem('smartWorkoutData'),summary:summaryLoadsMarkup(),weekly:weeklyGroups().map(g=>weeklyPeriods().map(d=>weeklyRecords(g.group,d))),fixed:{workouts:state.workouts,catalog:state.exerciseCatalog,loadHistory:state.loadHistory,library:state.trainingLibrary.current,future:state.futureAdjustments}};});
+ // Startup selects today's weekday; explicitly select the fixture's Monday through the real UI.
+ await p.locator('.daybtn[data-day="Segunda"]').click();
+ await p.waitForFunction(()=>day==='Segunda'&&state.workouts[day]?.[0]?.id==='storage-test-a'&&!MeuTreinoWorkoutUI.busy);
  const before=await snapshot();
  const futureSeries=await p.evaluate(()=>{const render=(sets,loads,unit)=>{const box=document.createElement('div');box.innerHTML=futureAttrs({sets,loads,measureUnit123:unit,equipment:'Esteira',grip:'-',execution:'-',note:'Manter anotação'});return [...box.children].map(x=>x.textContent);};return [render(1,['01:00'],'time'),render(2,['30','45'],'time'),render(1,['20'],'kg'),render(3,['20','25','30'],'kg'),render(1,[''],'time')];});
  assert.deepEqual(futureSeries.map(rows=>rows.filter(s=>/^Série[s]?:/.test(s))),[['Série: 1 (60 min.)'],['Séries: 2 (30 min. / 45 min.)'],['Série: 1'],['Séries: 3'],['Série: 1']]);
  assert.ok(futureSeries.every(rows=>!rows.some(s=>s.startsWith('Duração:'))&&rows.includes('Observações: Manter anotação')));
 
- await p.evaluate(()=>editExercise(0));await p.locator('#modal.open').waitFor({state:'visible'});
+ await p.locator('#exerciseList .actions button[onclick^="editExercise"]').first().click();await p.locator('#modal.open').waitFor({state:'visible'});
  const fixedName=await p.locator('#fName').evaluate(el=>{const c=getComputedStyle(el);return {disabled:el.disabled,locked:el.classList.contains('locked-exercise-name'),background:c.backgroundColor,border:c.borderRightWidth,opacity:c.opacity,cursor:c.cursor,value:el.value,icon:c.backgroundImage};});
  assert.equal(fixedName.disabled,true);assert.equal(fixedName.locked,true);assert.equal(fixedName.background,'rgb(43, 56, 48)');assert.equal(fixedName.border,'1px');assert.equal(fixedName.opacity,'1');assert.equal(fixedName.cursor,'not-allowed');assert.match(fixedName.icon,/data:image/);
  await p.locator('#otherVariationsBtn').click();await p.locator('#otherVariationsTitle').waitFor({state:'visible'});
