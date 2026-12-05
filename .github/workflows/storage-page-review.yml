@@ -1,0 +1,42 @@
+name: Candidata 1.1.44 — segurança e sete ajustes
+on:
+  push:
+    branches: ['feature/armazenamento-pagina']
+permissions:
+  contents: read
+jobs:
+  regression:
+    uses: ./.github/workflows/regression.yml
+  storage:
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/build.cjs --check
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: node tests/indexeddb-storage-layer.cjs ${{ matrix.browser }}
+      - run: node tests/indexeddb-migration.cjs ${{ matrix.browser }}
+      - run: node tests/indexeddb-workout-storage.cjs ${{ matrix.browser }}
+      - run: node tests/indexeddb-session.cjs ${{ matrix.browser }}
+      - run: node tests/indexeddb-cutover.cjs ${{ matrix.browser }}
+      - run: node tests/storage-details.cjs ${{ matrix.browser }}
+      - run: node tests/indexeddb-reminders.cjs ${{ matrix.browser }}
+      - run: node tests/indexeddb-history-cleanup.cjs ${{ matrix.browser }}
+      - run: node tests/indexeddb-workout-ui.cjs ${{ matrix.browser }}
+      - run: node tests/indexeddb-integrated-ui.cjs ${{ matrix.browser }}
+      - run: node tests/indexeddb-capacity.cjs ${{ matrix.browser }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: storage-details-${{ matrix.browser }}
+          path: reports/

@@ -96,10 +96,11 @@ function localHistoryDate(d){return [d.getFullYear(),String(d.getMonth()+1).padS
 
 (function(){
  const panel=document.getElementById('storageDetails'),body=document.getElementById('storageDetailsContent'),review=document.getElementById('storageReview');
- let serial=0,restore=()=>{};
+ let serial=0,expanded=new Set();
  const fmt=n=>n>=1048576?(n/1048576).toLocaleString('pt-BR',{maximumFractionDigits:2})+' MiB':(n/1024).toLocaleString('pt-BR',{maximumFractionDigits:2})+' KiB';
- function close(){++serial;panel.hidden=true;body.replaceChildren();restore();restore=()=>{};}
- function block(title){const el=document.createElement('div');el.className='storage-block';const h=document.createElement('h3');h.textContent=title;el.append(h);body.append(el);return el;}
+ function close(){++serial;panel.hidden=true;body.replaceChildren();expanded.clear();document.body.classList.remove('storage-page-open');document.getElementById('headerMenuTrigger')?.focus({preventScroll:true});}
+ function block(title){const el=document.createElement('section');el.className='storage-block';const h=document.createElement('h2');h.textContent=title;el.append(h);body.append(el);return el;}
+ function disclosure(parent,title,key){const el=document.createElement('details');el.className='storage-disclosure';el.open=expanded.has(key);const h=document.createElement('summary');h.textContent=title;const content=document.createElement('div');el.append(h,content);parent.append(el);el.addEventListener('toggle',()=>{if(!el.isConnected)return;if(el.open)expanded.add(key);else expanded.delete(key);});return content;}
  function line(el,label,value){const row=document.createElement('div');row.className='storage-row';const a=document.createElement('span'),b=document.createElement('strong');a.textContent=label;b.textContent=value;row.append(a,b);el.append(row);}
  function note(el,text){const p=document.createElement('p');p.className='storage-note';p.textContent=text;el.append(p);}
  async function refresh(){
@@ -110,18 +111,19 @@ function localHistoryDate(d){return [d.getFullYear(),String(d.getMonth()+1).padS
    if(seq!==serial||panel.hidden)return;
    body.replaceChildren();const total=block('Espaço utilizado');
    const t=document.createElement('strong');t.className='storage-total';t.textContent=fmt(data.total);total.append(t);
-   note(total,'Tamanho lógico dos valores identificados, não o tamanho físico do IndexedDB. Não inclui chaves, índices, overhead ou arquivos do aplicativo.');
+   note(total,'Tamanho lógico dos dados identificados (não é o espaço físico ocupado).');
    if(!data.legacyKnown)note(total,'Não foi possível medir todos os dados da versão anterior.');
-   if(policy.known){line(total,'Uso estimado da origem',fmt(policy.used));line(total,'Cota estimada da origem',fmt(policy.limit));line(total,'Ocupação',policy.percent.toLocaleString('pt-BR',{maximumFractionDigits:2})+'%');note(total,'O navegador inclui outros dados da mesma origem, inclusive cache. A cota pode variar.');}
+   if(policy.known){line(total,'Ocupação estimada',policy.percent.toLocaleString('pt-BR',{maximumFractionDigits:2})+'%');line(total,'Uso / cota da origem',fmt(policy.used)+' / '+fmt(policy.limit));}
    else note(total,'Estimativa de uso e cota indisponível neste navegador.');
-   const list=block('Detalhamento dos dados');for(const row of data.rows)line(list,row.label,fmt(row.bytes));
-   const clean=block('Limpeza de históricos');note(clean,'Preserva os seis últimos meses completos e o atual, a semana de transição, fichas, cadastros, cargas, ajustes e registros necessários à evolução de carga.');
-   note(clean,'Cópias de recuperação, dados da migração e cache não podem ser apagados nesta tela. Nenhuma exclusão automática.');
+   const measurement=disclosure(total,'Como os valores são calculados','measurement');note(measurement,'O tamanho lógico não inclui chaves, índices, overhead ou arquivos do aplicativo. A estimativa do navegador pode incluir outros dados da origem, inclusive cache. A cota pode variar.');
+   const list=disclosure(body,'Detalhamento dos dados','categories');for(const row of data.rows)line(list,row.label,fmt(row.bytes));
+   const clean=block('Limpeza de históricos');note(clean,'Mantém os seis últimos meses completos, o mês atual e a semana de transição. Nenhuma exclusão automática.');
+   const rules=disclosure(clean,'O que será preservado','rules');note(rules,'Fichas, cadastros, cargas, ajustes e registros necessários à evolução de carga. Cópias de recuperação, dados da migração e cache não podem ser apagados nesta tela.');
    review.disabled=auditBusy(panel);
    if(review.disabled)note(clean,'Conclua o treino, edição ou operação pendente antes de revisar a limpeza.');
   }catch(_){if(seq===serial&&!panel.hidden)body.textContent='Não foi possível consultar os dados confirmados. Tente novamente após concluir operações pendentes.';}
  }
- globalThis.openStorageDetails=()=>{if(!panel.hidden)return;const previous=document.getElementById('headerMenuTrigger');panel.hidden=false;restore=auditDialogFocus138(panel,panel.querySelector('.confirm-dialog'),document.getElementById('storageDetailsTitle'),previous);refresh();};
+ globalThis.openStorageDetails=()=>{if(!panel.hidden)return;panel.hidden=false;document.body.classList.add('storage-page-open');panel.scrollTop=0;document.getElementById('storageActionsHelp').open=false;document.getElementById('storageClose').focus({preventScroll:true});refresh();};
  document.getElementById('storageClose').onclick=close;
  document.getElementById('storageRefresh').onclick=refresh;
  document.getElementById('storageBackup').onclick=()=>{close();exportData();};

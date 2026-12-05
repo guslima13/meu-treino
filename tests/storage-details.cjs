@@ -10,17 +10,58 @@ const server=http.createServer((req,res)=>{const pathname=new URL(req.url,'http:
  const url='http://127.0.0.1:'+server.address().port+'/';
  await p.goto(url+'?auditoria-legado=1');await p.locator('#mtSessionGate').waitFor({state:'hidden',timeout:20000});
  await p.evaluate(()=>{
-  day='Segunda';if(!futureCommit(x=>{const e={id:'storage-test-a',name:'Supino armazenamento',muscle:'Peitoral',equipment:'Barra',execution:'Bilateral',grip:'Pronada',sets:2,loads:['20','25'],note:'Preservar anotação'};x.exerciseCatalog=[e];x.workouts=Object.fromEntries(days.map(d=>[d,[]]));x.workouts.Segunda=[structuredClone(e)];x.selectedDay=day;delete x.emptyNewLibrary;x.futureAdjustments=[];}))throw Error('Ficha');
+  day='Segunda';if(!futureCommit(x=>{const e={id:'storage-test-a',name:'Supino armazenamento',muscle:'Peitoral',equipment:'Barra',execution:'Bilateral',grip:'Pronada',sets:2,loads:['20','25'],note:'Preservar anotação'};x.exerciseCatalog=[e,{...structuredClone(e),id:'storage-test-variation',equipment:'Halteres'}];x.workouts=Object.fromEntries(days.map(d=>[d,[]]));x.workouts.Segunda=[structuredClone(e)];x.selectedDay=day;delete x.emptyNewLibrary;x.futureAdjustments=[];}))throw Error('Ficha');
   startWorkout();toggleSet(0,0,true);finishWorkout();state.sessions.Segunda.returnExpiresAt=null;state.sessions.Segunda.resetExpiresAt=null;if(!save())throw Error('Expirar janela');
   if(!futureCommit(x=>{const sample=x.completedWorkouts[0];for(const [id,week,date] of [['discard','2026-03-01','2026-03-02'],['protected-old','2026-05-24','2026-05-25'],['cross','2026-05-31','2026-06-01']]){x.completedWorkouts.push({...structuredClone(sample),id,week,startedAt:date+'T10:00:00.000Z',finishedAt:date+'T10:30:00.000Z',durationMs:1800000});x.weeklyChecks[week]={'Segunda_0':[true,false]};}}))throw Error('Histórico');
   localStorage.setItem('other-app','preserve');
  });
  await p.goto(url);await p.waitForFunction(()=>document.getElementById('mtSessionGate').hidden&&MeuTreinoWorkoutUI.active&&!MeuTreinoWorkoutUI.busy,null,{timeout:30000});
  const snapshot=()=>p.evaluate(async()=>{const repo=await MeuTreinoIndexedDB.open();let snap;try{snap=await repo.read();}finally{repo.close();}return {snap,other:localStorage.getItem('other-app'),legacy:localStorage.getItem('smartWorkoutData'),summary:summaryLoadsMarkup(),weekly:weeklyGroups().map(g=>weeklyPeriods().map(d=>weeklyRecords(g.group,d))),fixed:{workouts:state.workouts,catalog:state.exerciseCatalog,loadHistory:state.loadHistory,library:state.trainingLibrary.current,future:state.futureAdjustments}};});
+ // Startup selects today's weekday; explicitly select the fixture's Monday through the real UI.
+ await p.locator('.daybtn[data-day="Segunda"]').click();
+ await p.waitForFunction(()=>day==='Segunda'&&state.workouts[day]?.[0]?.id==='storage-test-a'&&!MeuTreinoWorkoutUI.busy);
  const before=await snapshot();
+ const futureSeries=await p.evaluate(()=>{const render=(sets,loads,unit)=>{const box=document.createElement('div');box.innerHTML=futureAttrs({sets,loads,measureUnit123:unit,equipment:'Esteira',grip:'-',execution:'-',note:'Manter anotação'});return [...box.children].map(x=>x.textContent);};return [render(1,['01:00'],'time'),render(2,['30','45'],'time'),render(1,['20'],'kg'),render(3,['20','25','30'],'kg'),render(1,[''],'time')];});
+ assert.deepEqual(futureSeries.map(rows=>rows.filter(s=>/^Série[s]?:/.test(s))),[['Série: 1 (60 min.)'],['Séries: 2 (30 min. / 45 min.)'],['Série: 1'],['Séries: 3'],['Série: 1']]);
+ assert.ok(futureSeries.every(rows=>!rows.some(s=>s.startsWith('Duração:'))&&rows.includes('Observações: Manter anotação')));
+
+ // Completed exercises are collapsed by default. Expand via the actual user control.
+ const card=p.locator('#exerciseList .exercise').first();
+ if(await card.evaluate(el=>el.classList.contains('is-collapsed')))await p.locator('#exerciseList .exercise-collapse-all-btn').click();
+ await card.locator('.actions button[onclick^="editExercise"]').click();await p.locator('#modal.open').waitFor({state:'visible'});
+ const fixedName=await p.locator('#fName').evaluate(el=>{const c=getComputedStyle(el);return {disabled:el.disabled,locked:el.classList.contains('locked-exercise-name'),background:c.backgroundColor,border:c.borderRightWidth,opacity:c.opacity,cursor:c.cursor,value:el.value,icon:c.backgroundImage};});
+ assert.equal(fixedName.disabled,true);assert.equal(fixedName.locked,true);assert.equal(fixedName.background,'rgb(43, 56, 48)');assert.equal(fixedName.border,'1px');assert.equal(fixedName.opacity,'1');assert.equal(fixedName.cursor,'not-allowed');assert.match(fixedName.icon,/data:image/);
+ await p.locator('#otherVariationsBtn').click();await p.locator('#otherVariationsTitle').waitFor({state:'visible'});
+ const titleColor=await p.locator('#otherVariationsTitle').evaluate(el=>getComputedStyle(el).color);assert.equal(titleColor,'rgb(244, 245, 242)');
+ await p.locator('#otherVariationsDialog').getByRole('button',{name:'Fechar'}).click();await p.evaluate(()=>closeModal());assert.deepEqual((await snapshot()).snap,before.snap);
  const preview=await p.evaluate(()=>MeuTreinoWorkoutUI.previewHistoryCleanup(true));assert.equal(preview.removed.workouts,1);assert.equal(preview.protectedWorkouts,1);
  const open=async()=>{await p.locator('#headerMenuTrigger').click();await p.getByRole('button',{name:/ARMAZENAMENTO/}).click();await p.locator('#storageDetails .storage-total').waitFor({state:'visible'});};
+ await p.evaluate(()=>openInfoCatalog());
+ const muscle=p.locator('#newMuscle'),addMuscle=p.locator('[data-catalog-add="muscle"]');
+ for(const empty of ['', '   ']){
+  await muscle.fill(empty);await addMuscle.click();
+  await p.locator('#catalogNotice').waitFor({state:'visible'});
+  assert.match(await p.locator('#catalogNotice').textContent(),/Informe uma opção para Grupo muscular/);
+  assert.equal(await p.locator('#catalogEditDialog').isHidden(),true);
+  await p.locator('#catalogNotice').getByRole('button',{name:'OK',exact:true}).click();
+ }
+ await muscle.fill('Grupo de teste');await addMuscle.click();await p.locator('#catalogEditDialog').waitFor({state:'visible'});
+ assert.equal(await p.locator('#catalogEditInput').inputValue(),'Grupo de teste');
+ await p.locator('#cancelCatalogEditBtn').click();await muscle.fill('');await p.evaluate(()=>closeInfoCatalog());
+ assert.deepEqual((await snapshot()).snap,before.snap);
  await open();assert.equal(await p.locator('#storageReview').isEnabled(),true);
+ assert.equal(await p.locator('#storageDetails').evaluate(el=>el.classList.contains('summary-page')),true);
+ assert.equal(await p.locator('#storageDetails').getAttribute('aria-labelledby'),'storageDetailsTitle');
+ assert.equal(await p.locator('#storageDetails details[open]').count(),0);
+ const help=p.locator('#storageActionsHelp');await help.locator('summary').click();assert.equal(await help.getAttribute('open'),'');assert.match(await help.textContent(),/Só exclui após sua confirmação/);await help.locator('summary').click();assert.equal(await help.getAttribute('open'),null);
+ assert.equal(await p.locator('#storageReview').evaluate(el=>el.classList.contains('primary')),true);
+ await p.locator('#storageRefresh').click();await p.locator('#storageDetails .storage-total').waitFor({state:'visible'});assert.deepEqual((await snapshot()).snap,before.snap);
+ const categories=p.locator('#storageDetails summary').filter({hasText:'Detalhamento dos dados'});
+ await categories.click();assert.equal(await categories.locator('..').getAttribute('open'),'');
+ await categories.click();assert.equal(await categories.locator('..').getAttribute('open'),null);
+ for(const id of ['storageClose','storageRefresh','storageBackup','storageReview'])assert.ok(await p.locator('#'+id).getAttribute('aria-describedby'));
+ await p.locator('#storageClose').click();await p.locator('#storageDetails').waitFor({state:'hidden'});assert.deepEqual((await snapshot()).snap,before.snap);
+ await open();
  await p.addScriptTag({path:require.resolve('axe-core/axe.min.js')});
  const a11y=await p.evaluate(async()=>{const r=await axe.run(document.getElementById('storageDetails'),{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}});return {violations:r.violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)})),incomplete:r.incomplete.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)}))};});
  console.log(JSON.stringify({engine,storageAccessibility:a11y}));assert.deepEqual(a11y.violations,[]);
@@ -28,7 +69,7 @@ const server=http.createServer((req,res)=>{const pathname=new URL(req.url,'http:
  // including when axe marks them conclusive. No change to production CSS.
  const {calibrate,runRenderedContrast}=require('./rendered-contrast.cjs');
  await calibrate(p);
- const rendered=await runRenderedContrast(p,[['#storageDetailsTitle'],['section[aria-labelledby="storageDetailsTitle"] > p']]);
+ const rendered=await runRenderedContrast(p,[['#storageDetailsTitle'],['#storageDetails .summary-page-intro']]);
  console.log(JSON.stringify({engine,storageRenderedContrast:rendered}));
  assert.equal(rendered.length,2);
  // A rendered-review result requires investigation, not automatic CSS changes.
@@ -40,7 +81,7 @@ const server=http.createServer((req,res)=>{const pathname=new URL(req.url,'http:
  console.log(JSON.stringify({engine,calendarBoundaries:dates}));
  const report=await p.evaluate(()=>{const v=MeuTreinoWorkoutUI.storageDetails(),r=storageLogicalBreakdown(v,localStorage);return {total:r.total,sum:r.rows.reduce((n,a)=>n+a.bytes,0),expected:Object.values(v).filter(x=>typeof x==='string').reduce((n,x)=>n+new TextEncoder().encode(x).length,0)+MeuTreinoMigration.keys.reduce((n,k)=>n+(localStorage.getItem(k)===null?0:new TextEncoder().encode(localStorage.getItem(k)).length),0)};});assert.equal(report.total,report.sum);assert.equal(report.total,report.expected);
  fs.mkdirSync(path.join(root,'reports'),{recursive:true});
- for(const [width,height] of [[320,640],[390,844],[844,390],[1280,800]]){await p.setViewportSize({width,height});const geom=await p.evaluate(()=>{const el=document.querySelector('#storageDetails .confirm-dialog'),r=el.getBoundingClientRect();return {width:r.width,x:r.x,right:r.right,scroll:el.scrollWidth,client:el.clientWidth};});assert.ok(geom.x>=-1&&geom.right<=width+1&&geom.scroll<=geom.client+1,JSON.stringify(geom));await p.screenshot({path:path.join(root,'reports','storage-'+engine+'-'+width+'.png')});}
+ for(const [width,height] of [[320,640],[390,844],[844,390],[1280,800]]){await p.setViewportSize({width,height});const geom=await p.evaluate(()=>{const el=document.querySelector('#storageDetails .summary-page-shell'),r=el.getBoundingClientRect();return {width:r.width,x:r.x,right:r.right,scroll:el.scrollWidth,client:el.clientWidth};});assert.ok(geom.x>=-1&&geom.right<=width+1&&geom.scroll<=geom.client+1,JSON.stringify(geom));await p.screenshot({path:path.join(root,'reports','storage-'+engine+'-'+width+'.png')});}
  await p.locator('#storageReview').click();await p.locator('#storageManualConfirm').getByRole('button',{name:'Cancelar'}).click();assert.deepEqual((await snapshot()).snap,before.snap);
  // Quota failure in the actual manual cleanup, not a mocked domain method.
  await p.evaluate(()=>{window.storageOriginalPut=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(...args){if(this.name==='snapshots')throw new DOMException('Quota simulada','QuotaExceededError');return window.storageOriginalPut.apply(this,args);};});

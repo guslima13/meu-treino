@@ -68,7 +68,7 @@
       <a class="menu-connection" href="https://open.spotify.com/" onclick="openTrainingConnection(event,'spotify')" aria-label="Abrir Spotify"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#1DB954"/><path d="M6 9c4-1 8-.6 12 1.5M7 12.5c3.4-.8 6.6-.3 10 1.1M8 16c2.6-.5 5-.2 7.6.9" fill="none" stroke="#101010" stroke-width="1.7" stroke-linecap="round"/></svg><span>Spotify</span></a>
       <a class="menu-connection" href="https://www.youtube.com/" onclick="openTrainingConnection(event,'youtube')" aria-label="Abrir YouTube"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="4" width="22" height="16" rx="5" fill="#FF0033"/><path d="m10 8 6 4-6 4z" fill="#fff"/></svg><span>YouTube</span></a>
     </div>
-    <div class="menu-version">Versão 1.1.43</div>
+    <div class="menu-version">Versão 1.1.44</div>
     </nav>
   </div>
 </div>
@@ -256,19 +256,29 @@
     <div class="confirm-actions"><button type="button" class="btn" onclick="document.getElementById('dataBackupMenu').hidden=true">Voltar</button></div>
   </section>
 </div>
-<div class="confirm-backdrop" id="storageDetails" hidden>
- <section class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="storageDetailsTitle">
-  <h2 id="storageDetailsTitle">Armazenamento</h2>
-  <p>Consulte o espaço utilizado e revise os históricos antigos.</p>
+<section class="summary-page" id="storageDetails" hidden aria-labelledby="storageDetailsTitle">
+ <div class="summary-page-shell">
+  <div class="summary-page-topline"><span class="eyebrow">GERENCIAMENTO</span><button type="button" class="btn summary-back-btn" id="storageClose" aria-describedby="storageCloseHelp">Voltar</button></div>
+  <h1 id="storageDetailsTitle">ARMAZENAMENTO</h1>
+  <p class="summary-page-intro">Consulte o espaço utilizado e gerencie históricos com segurança.</p>
   <div id="storageDetailsContent" aria-live="polite"></div>
-  <div class="confirm-actions">
-   <button type="button" class="btn" id="storageRefresh">Atualizar</button>
-   <button type="button" class="btn primary" id="storageReview" disabled>Revisar limpeza</button>
-   <button type="button" class="btn" id="storageBackup">Exportar backup</button>
-   <button type="button" class="btn" id="storageClose">Voltar</button>
-  </div>
- </section>
-</div>
+  <section class="storage-block storage-actions" aria-labelledby="storageActionsTitle">
+   <h2 id="storageActionsTitle">Ações</h2>
+   <div class="confirm-actions storage-buttons">
+    <button type="button" class="btn" id="storageRefresh" aria-describedby="storageRefreshHelp">Atualizar</button>
+    <button type="button" class="btn" id="storageBackup" aria-describedby="storageBackupHelp">Exportar backup</button>
+    <button type="button" class="btn primary" id="storageReview" aria-describedby="storageReviewHelp" disabled>Revisar limpeza</button>
+   </div>
+   <details id="storageActionsHelp" class="storage-disclosure">
+    <summary>O que cada botão faz?</summary>
+    <p id="storageRefreshHelp" class="storage-note"><strong>Atualizar:</strong> recalcula os valores, sem excluir dados.</p>
+    <p id="storageBackupHelp" class="storage-note"><strong>Exportar backup:</strong> abre a confirmação para baixar uma cópia de segurança.</p>
+    <p id="storageReviewHelp" class="storage-note"><strong>Revisar limpeza:</strong> mostra o período e os registros elegíveis. Só exclui após sua confirmação.</p>
+    <p id="storageCloseHelp" class="storage-note"><strong>Voltar:</strong> retorna ao treino sem excluir dados.</p>
+   </details>
+  </section>
+ </div>
+</section>
 <div class="confirm-backdrop" id="libraryConfirm" hidden style="z-index:10000"><section class="confirm-dialog" role="dialog" aria-modal="true"><h2 id="libraryConfirmTitle"></h2><p id="libraryConfirmText"></p><div id="libraryRestoreDetails" hidden></div><p id="libraryRestoreAfter" hidden>As informações serão restauradas no cadastro ao confirmar a reativação.</p><div class="confirm-actions"><button class="btn" onclick="closeLibraryConfirm()">Voltar</button><button class="btn primary" onclick="confirmLibraryAction()">Confirmar</button></div></section></div>
 <style>__MT_SOURCE_BLOCK_03__</style>
 <div class="confirm-backdrop" id="libraryRename" hidden><section class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="libraryRenameTitle"><h2 id="libraryRenameTitle">Renomear treino</h2><form id="libraryRenameForm"><div class="field"><label for="libraryRenameInput">Nome do treino</label><input id="libraryRenameInput" required maxlength="100" autocomplete="off"></div><div class="confirm-actions"><button type="button" class="btn" onclick="auditDiscardForm('libraryRenameForm',closeLibraryRename)">Voltar</button><button type="submit" class="btn primary">Salvar</button></div></form></section></div>

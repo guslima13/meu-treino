@@ -1,7 +1,7 @@
 
 (function(){
  const root=document.documentElement;
- const modalSelector='.confirm-backdrop:not([hidden]),.replace-modal-backdrop:not([hidden]),#modal.modal.open';
+ const modalSelector='.confirm-backdrop:not([hidden]),.replace-modal-backdrop:not([hidden]),#modal.modal.open,#storageDetails:not([hidden])';
  const portalSelector='.styled-select-menu[data-portal="true"]';
  const visible=el=>!!el&&!el.hidden&&el.getClientRects().length>0&&getComputedStyle(el).visibility!=='hidden';
  function topModal(){
@@ -65,7 +65,7 @@
   if(!allowed(event.target,modal)&&!['Escape','BrowserBack','GoBack'].includes(event.key)){
    stop(event);
    if(event.key==='Tab'){
-    const items=[...modal.querySelectorAll('button:not([disabled]),input:not([disabled]):not([type="hidden"]),textarea:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])')].filter(visible);
+    const items=[...modal.querySelectorAll('button:not([disabled]),input:not([disabled]):not([type="hidden"]),textarea:not([disabled]),select:not([disabled]),summary,[tabindex]:not([tabindex="-1"])')].filter(visible);
     const next=event.shiftKey?items[items.length-1]:items[0];next?.focus({preventScroll:true});
    }
   }
