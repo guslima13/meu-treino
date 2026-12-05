@@ -104,6 +104,60 @@ const writeReport=()=>{fs.mkdirSync(path.dirname(report),{recursive:true});fs.wr
     stage='secondRestore';await measure('previewReimportMs',async()=>{await page.locator('#importFile').setInputFiles(file,{timeout});await waitPreview();});await measure('confirmReimportMs',confirm);
     row.restored=await snapshot();expectData(row.restored,row.saved);assert.equal(row.restored.recoveryHash,row.saved.primaryHash);
     stage='finalReopen';await measure('finalReopenMs',async()=>{await page.reload();await ready();});row.final=await snapshot();expectData(row.final,row.saved);assert.equal(row.final.primaryHash,row.restored.primaryHash);assert.equal(row.final.recoveryHash,row.restored.recoveryHash);
+    // Ten-year cleanup uses the real default UI and transaction; only the
+    // estimate is controlled. Never interpret simulated quota as physical space.
+    if(years===10){
+     stage='capacityAlertAndCleanup';
+     const retained=await page.evaluate(async()=>{
+      const repo=await MeuTreinoIndexedDB.open();let snap;try{snap=await repo.read();}finally{repo.close();}
+      const x=JSON.parse(snap.values.smartWorkoutData);
+      const hash=async v=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(v)))),b=>b.toString(16).padStart(2,'0')).join('');
+      const projection=w=>[w.id,w.week,w.trainingId,w.startedAt,w.finishedAt,w.exercises.map(e=>[e.exerciseId,e.loads,e.completedSets])];
+      const expected=x.completedWorkouts.filter(w=>w.week>='2026-05-31');
+      const fixed={workouts:x.workouts,catalog:x.exerciseCatalog,notes:x.futureAdjustments,loadHistory:x.loadHistory,library:x.trainingLibrary.current,archived:x.trainingLibrary.archived.map(t=>({id:t.id,name:t.name,periods:t.periods,workouts:t.snapshot.workouts}))};
+      return {count:expected.length,historyHash:await hash(expected.map(projection)),fixedHash:await hash(fixed),lastExport:snap.values.meuTreinoLastExport,crossing:expected.filter(w=>w.week==='2026-05-31').length};
+     });
+     assert.ok(retained.crossing>0);
+     await page.evaluate(()=>{window.capacityOriginalEstimate=navigator.storage.estimate;window.capacityTestUsage=74.99;Object.defineProperty(navigator.storage,'estimate',{configurable:true,value:async()=>({usage:window.capacityTestUsage,quota:100})});});
+     try{
+      await page.evaluate(()=>auditCheckStorageCapacity());
+      assert.equal(await page.locator('#historyReviewPrompt').isHidden(),true);
+      assert.equal(await page.evaluate(()=>MeuTreinoWorkoutUI.route('cleanupHistory',{expectedRevision:MeuTreinoWorkoutUI.previewHistoryCleanup().revision,expectedCutoff:'2026-06-01',confirmed:true})),true);
+      await page.waitForFunction(()=>!MeuTreinoWorkoutUI.busy&&!document.getElementById('catalogNotice').hidden,null,{timeout});
+      await page.evaluate(()=>closeCatalogNotice());
+      assert.equal((await snapshot()).primaryHash,row.final.primaryHash);
+      await page.evaluate(()=>{window.capacityTestUsage=75;return auditCheckStorageCapacity();});
+      await page.locator('#historyReviewPrompt').waitFor({state:'visible',timeout});
+      assert.match(await page.locator('#auditStorageStats').textContent(),/Atenção/);
+      assert.equal(await page.locator('#historyReviewPrompt').getByRole('button',{name:'Exportar backup',exact:true}).isVisible(),true);
+      await page.locator('#historyReviewDelete').click();
+      await page.locator('#ruleConfirmation').waitFor({state:'visible',timeout});
+      const warning=await page.locator('#ruleConfirmation p').textContent();
+      assert.match(warning,/01\/06\/2026/);assert.match(warning,/Recomendamos exportar um backup/);
+      assert.ok(warning.includes(String(row.final.workouts-retained.count)+' treino(s)'));
+      await page.locator('#ruleConfirmation').getByRole('button',{name:'Voltar',exact:true}).click();
+      assert.equal((await snapshot()).primaryHash,row.final.primaryHash);
+      // Critical estimate, same real cleanup path. No new export is required.
+      await page.evaluate(()=>{window.capacityTestUsage=90;});
+      await page.locator('#historyReviewDelete').click();
+      await measure('cleanupConfirmMs',async()=>{
+       await page.locator('#ruleConfirmation').getByRole('button',{name:'Confirmar',exact:true}).click();
+       await page.waitForFunction(()=>!MeuTreinoWorkoutUI.busy&&!document.getElementById('catalogNotice').hidden,null,{timeout});
+       assert.match(await page.locator('#catalogNotice').textContent(),/Registros antigos excluídos/);await page.evaluate(()=>closeCatalogNotice());
+      });
+      const cleaned=await snapshot();assert.equal(cleaned.workouts,retained.count);assert.equal(cleaned.historyHash,retained.historyHash);assert.equal(cleaned.loadsHash,row.final.loadsHash);assert.equal(cleaned.notesHash,row.final.notesHash);assert.equal(cleaned.archived,row.final.archived);assert.equal(cleaned.primaryHash,cleaned.recoveryHash);assert.equal(cleaned.valid,true);assert.deepEqual(cleaned.legacy,initial.legacy);
+      const protectedData=await page.evaluate(async()=>{
+       const repo=await MeuTreinoIndexedDB.open();let snap;try{snap=await repo.read();}finally{repo.close();}
+       const x=JSON.parse(snap.values.smartWorkoutData);
+       const fixed={workouts:x.workouts,catalog:x.exerciseCatalog,notes:x.futureAdjustments,loadHistory:x.loadHistory,library:x.trainingLibrary.current,archived:x.trainingLibrary.archived.map(t=>({id:t.id,name:t.name,periods:t.periods,workouts:t.snapshot.workouts}))};
+       return {fixedHash:Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(fixed)))),b=>b.toString(16).padStart(2,'0')).join(''),lastExport:snap.values.meuTreinoLastExport,snooze:Number(snap.values.meuTreinoStorageAlertAt)-Date.now()};
+      });
+      assert.equal(protectedData.fixedHash,retained.fixedHash);assert.equal(protectedData.lastExport,retained.lastExport);assert.equal(protectedData.snooze,86400000);
+      await page.reload();await ready();const after=await snapshot();assert.equal(after.primaryHash,cleaned.primaryHash);assert.equal(after.recoveryHash,cleaned.recoveryHash);assert.equal(after.historyHash,retained.historyHash);
+      row.cleanup={cutoff:'2026-06-01',removedWorkouts:row.final.workouts-cleaned.workouts,retainedWorkouts:cleaned.workouts,transitionWorkouts:retained.crossing,loadRecords:cleaned.loadRecords,primaryBytes:cleaned.primaryBytes,recoveryBytes:cleaned.recoveryBytes,logicalSnapshotBytes:cleaned.logicalSnapshotBytes,logicalReductionBytes:row.final.logicalSnapshotBytes-cleaned.logicalSnapshotBytes,confirmMs:row.cleanupConfirmMs,normalCapacityRejected:true,cancelPreserved:true,backupOptional:true,criticalSnooze:true,confirmedCopiesEqual:true,reopenPreserved:true};
+      console.log(JSON.stringify({engine,years,scenario:row.scenario,cleanup:row.cleanup}));
+     }finally{await page.evaluate(()=>{if(window.capacityOriginalEstimate)Object.defineProperty(navigator.storage,'estimate',{configurable:true,value:window.capacityOriginalEstimate});});}
+    }
     // Report the confirmed two-copy envelope; a transient candidate/backup
     // may require extra memory/disk. Never equate an estimate with a quota.
     row.maxObservedUsage=Math.max(...[row.imported,row.reopened,row.saved,row.restored,row.final].map(x=>x.estimate?.usage??0));row.success=true;
