@@ -1,0 +1,23 @@
+name: Verificar publicação 1.1.42 no GitHub Pages
+on:
+  push:
+    branches: ['audit/pos-publicacao-1.1.42']
+    paths:
+      - '.github/workflows/post-release-142.yml'
+      - 'tests/post-release-142.cjs'
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/audit/pos-publicacao-1.1.42'
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check tests/post-release-142.cjs
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/post-release-142.cjs
