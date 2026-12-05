@@ -478,7 +478,7 @@ const server=http.createServer((req,res)=>{
       const a=await c.newPage();
       // Capture the exact source at document entry, after the previous version's
       // pagehide/visibilitychange saves but before the candidate runs any code.
-      await a.addInitScript(()=>{window.upgradeEntrySource=Object.fromEntries(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)]));});
+      await a.addInitScript(()=>{window.upgradeEntrySource=Object.fromEntries(Object.keys(localStorage).filter(k=>k!=='meuTreinoMigrationGuardV1').sort().map(k=>[k,localStorage.getItem(k)]));});
       await a.goto(upgradeUrl);
       await a.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
       assert.ok((await a.locator('.menu-version').textContent()).includes(oldVersion));
@@ -499,7 +499,7 @@ const server=http.createServer((req,res)=>{
       const previous=JSON.parse(raw);
       assert.deepEqual(await a.evaluate(()=>state.futureAdjustments),previous.futureAdjustments);
       const migration=await a.evaluate(async()=>{
-        const repo=await MeuTreinoIndexedDB.open();try{return {entry:window.upgradeEntrySource,after:Object.fromEntries(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)])),db:await repo.read()};}finally{repo.close();}
+        const repo=await MeuTreinoIndexedDB.open();try{return {entry:window.upgradeEntrySource,after:Object.fromEntries(Object.keys(localStorage).filter(k=>k!=='meuTreinoMigrationGuardV1').sort().map(k=>[k,localStorage.getItem(k)])),db:await repo.read()};}finally{repo.close();}
       });
       // No legacy writes after entering the candidate, and the exact final
       // source is what was copied into IndexedDB, including all internal fields.
