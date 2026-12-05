@@ -1,7 +1,7 @@
 
 (function(){
  const root=document.documentElement;
- const modalSelector='.confirm-backdrop:not([hidden]),.replace-modal-backdrop:not([hidden]),#modal.modal.open';
+ const modalSelector='.confirm-backdrop:not([hidden]),.replace-modal-backdrop:not([hidden]),#modal.modal.open,#storageDetails:not([hidden])';
  const portalSelector='.styled-select-menu[data-portal="true"]';
  const visible=el=>!!el&&!el.hidden&&el.getClientRects().length>0&&getComputedStyle(el).visibility!=='hidden';
  function topModal(){
