@@ -20,9 +20,9 @@ const server=http.createServer((req,res)=>{
  const legacy=await ctx.newPage();await legacy.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));await legacy.goto(legacyUrl);await legacy.locator('#mtSessionGate').waitFor({state:'hidden'});
  await legacy.evaluate(()=>{day='Quinta';if(!futureCommit(x=>{const e={id:'cutover-a',name:'Supino migração',muscle:'Peitoral',equipment:'Barra',execution:'Bilateral',grip:'Pronada',sets:2,loads:['20','25'],note:''};x.exerciseCatalog=[e];x.workouts=Object.fromEntries(days.map(d=>[d,[]]));x.workouts.Quinta=[structuredClone(e)];x.selectedDay=day;delete x.emptyNewLibrary;x.futureAdjustments=[];}))throw Error('Fixture');localStorage.setItem('smartWorkoutProfileV1',JSON.stringify({profileName:'Perfil migração',profileBirth:'01/01/1990',profileHeight:'1,70',profileWeight:'70'}));});
  await legacy.close();
- const p=await ctx.newPage();await p.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));await p.addInitScript(()=>{window.beforeLegacy=Object.fromEntries(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)]));});
+ const p=await ctx.newPage();await p.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));await p.addInitScript(()=>{window.beforeLegacy=Object.fromEntries(Object.keys(localStorage).filter(k=>k!=='meuTreinoMigrationGuardV1').sort().map(k=>[k,localStorage.getItem(k)]));});
  const ready=async()=>{await p.waitForFunction(()=>document.getElementById('mtSessionGate').hidden||document.getElementById('mtSessionGate').dataset.blocked==='true',{},{timeout:15000});const gate=await p.evaluate(()=>({hidden:document.getElementById('mtSessionGate').hidden,text:document.getElementById('mtSessionMessage').textContent,active:MeuTreinoWorkoutUI.active}));assert.equal(gate.hidden,true,JSON.stringify(gate));assert.equal(gate.active,true);await p.waitForFunction(()=>!MeuTreinoWorkoutUI.busy);};
- const read=()=>p.evaluate(async()=>{const repo=await MeuTreinoIndexedDB.open();const snap=await repo.read();repo.close();return {revision:snap.revision,values:snap.values,day,legacy:Object.fromEntries(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)])),before:window.beforeLegacy,active:MeuTreinoWorkoutUI.active};});
+ const read=()=>p.evaluate(async()=>{const repo=await MeuTreinoIndexedDB.open();const snap=await repo.read();repo.close();return {revision:snap.revision,values:snap.values,day,legacy:Object.fromEntries(Object.keys(localStorage).filter(k=>k!=='meuTreinoMigrationGuardV1').sort().map(k=>[k,localStorage.getItem(k)])),before:window.beforeLegacy,active:MeuTreinoWorkoutUI.active};});
  await p.goto(url);
  // Closing the sole fixture page may release Web Locks asynchronously in
  // WebKit. Exercise the real explicit retry; never bypass the lock, accept
@@ -35,7 +35,7 @@ const server=http.createServer((req,res)=>{
   await p.locator('#mtSessionGate').waitFor({state:'hidden',timeout:10000});
   console.log(JSON.stringify({engine,initialClosedFixtureLockRetry:true}));
  }
- await ready();assert.equal(new URL(p.url()).search,'');const first=await read();assert.equal(first.day,'Quinta');assert.deepEqual(first.legacy,first.before);assert.equal(JSON.parse(first.values.smartWorkoutData).workouts.Quinta[0].id,'cutover-a');assert.equal(JSON.parse(first.values.smartWorkoutProfileV1).profileName,'Perfil migração');
+ await ready();assert.ok(await p.evaluate(()=>localStorage.getItem('meuTreinoMigrationGuardV1')));assert.equal(new URL(p.url()).search,'');const first=await read();assert.equal(first.day,'Quinta');assert.deepEqual(first.legacy,first.before);assert.equal(JSON.parse(first.values.smartWorkoutData).workouts.Quinta[0].id,'cutover-a');assert.equal(JSON.parse(first.values.smartWorkoutProfileV1).profileName,'Perfil migração');
  await p.locator('#startWorkoutBtn').click();await p.waitForFunction(()=>!MeuTreinoWorkoutUI.busy);await p.evaluate(()=>document.querySelector('#exerciseList .set-done-btn').click());await p.waitForFunction(()=>!MeuTreinoWorkoutUI.busy);const marked=await read();assert.equal(JSON.parse(marked.values.smartWorkoutData).weeklyChecks['2026-11-29'].Quinta_0[0],true);assert.deepEqual(marked.legacy,first.legacy);
  await p.reload();await ready();const reopened=await read();assert.equal(JSON.parse(reopened.values.smartWorkoutData).sessions.Quinta.status,'active');assert.equal(JSON.parse(reopened.values.smartWorkoutData).weeklyChecks['2026-11-29'].Quinta_0[0],true);assert.deepEqual(reopened.legacy,first.legacy);assert.equal(reopened.values.meuTreinoMigrationSourceFingerprintV1,first.values.meuTreinoMigrationSourceFingerprintV1);
  // Recover the original session at the reminder boundary, persist its
@@ -97,7 +97,7 @@ const server=http.createServer((req,res)=>{
  const K='smartWorkoutData',R='smartWorkoutRecoveryV2',O='meuTreinoRecoveryOriginal',F='meuTreinoMigrationSourceFingerprintV1';
  const fixture=first.legacy,valid=first.values[K],broken='{startup-corruption';
  const rawRead=page=>page.evaluate(async()=>{const repo=await MeuTreinoIndexedDB.open();try{return await repo.readRaw();}finally{repo.close();}});
- const sourceRead=page=>page.evaluate(()=>Object.fromEntries(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)])));
+ const sourceRead=page=>page.evaluate(()=>Object.fromEntries(Object.keys(localStorage).filter(k=>k!=='meuTreinoMigrationGuardV1').sort().map(k=>[k,localStorage.getItem(k)])));
  const waitGate=page=>page.waitForFunction(()=>document.getElementById('mtSessionGate').hidden||document.getElementById('mtSessionGate').dataset.blocked==='true',{},{timeout:15000});
  const assertReady=async page=>{await waitGate(page);assert.equal(await page.locator('#mtSessionGate').isHidden(),true,await page.locator('#mtSessionMessage').textContent());assert.equal(await page.evaluate(()=>MeuTreinoWorkoutUI.active),true);await page.waitForFunction(()=>!MeuTreinoWorkoutUI.busy);};
  const assertBlocked=async page=>{await waitGate(page);assert.equal(await page.locator('#mtSessionGate').isVisible(),true);assert.equal(await page.evaluate(()=>MeuTreinoWorkoutUI.active),false);await page.locator('#mtSessionRescue').waitFor({state:'visible'});};
@@ -370,7 +370,7 @@ const server=http.createServer((req,res)=>{
   const page=await releaseCtx.newPage();await page.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));
   await page.goto(base+'startup-fixture.html');
   await page.evaluate(entries=>{for(const [k,v] of Object.entries(entries))if(v!==null)localStorage.setItem(k,v);localStorage.setItem('otherAppKey','preservar');},fixture);
-  await page.addInitScript(()=>{window.releaseEntrySource=Object.fromEntries(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)]));});
+  await page.addInitScript(()=>{window.releaseEntrySource=Object.fromEntries(Object.keys(localStorage).filter(k=>k!=='meuTreinoMigrationGuardV1').sort().map(k=>[k,localStorage.getItem(k)]));});
   await page.goto(url);await page.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
   assert.match(await page.locator('.menu-version').textContent(),/1\.1\.41/);
   await page.waitForFunction(()=>!!navigator.serviceWorker.controller,null,{timeout:20000});
