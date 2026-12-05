@@ -4877,7 +4877,7 @@ html.mt-session-pending body{background:#0c0d0d}
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
     </button>
     <nav class="header-menu" id="headerMenu" hidden aria-label="Menu principal">
-    <div class="menu-category menu-category-first"><span>PESSOAL</span><button type="button" id="menuDescriptionsToggle" class="menu-descriptions-toggle" aria-label="Expandir descrições" aria-expanded="false" aria-controls="menuDescriptionProfile menuDescriptionLibrary menuDescriptionSummary menuDescriptionEvolution menuDescriptionFuture menuDescriptionCatalog menuDescriptionBackup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 5 6 6 6-6m-12 8 6 6 6-6"/></svg></button></div>
+    <div class="menu-category menu-category-first"><span>PESSOAL</span><button type="button" id="menuDescriptionsToggle" class="menu-descriptions-toggle" aria-label="Expandir descrições" aria-expanded="false" aria-controls="menuDescriptionProfile menuDescriptionLibrary menuDescriptionSummary menuDescriptionEvolution menuDescriptionFuture menuDescriptionCatalog menuDescriptionStorage menuDescriptionBackup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 5 6 6 6-6m-12 8 6 6 6-6"/></svg></button></div>
     <button type="button" class="header-menu-item" onclick="closeHeaderMenu();openMyProfile()">
       <span class="menu-item-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg></span><span class="menu-item-copy"><span class="menu-item-title">MEU PERFIL</span><span class="menu-item-description" id="menuDescriptionProfile" hidden>Informações pessoais</span></span>
     </button>
@@ -4898,6 +4898,9 @@ html.mt-session-pending body{background:#0c0d0d}
     <div class="menu-category">GERENCIAMENTO</div>
     <button type="button" class="header-menu-item" onclick="closeHeaderMenu();openInfoCatalog()">
       <span class="menu-item-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h14M4 12h10M4 18h10M19 10v8M15 14h8"/></svg></span><span class="menu-item-copy"><span class="menu-item-title">CADASTROS</span><span class="menu-item-description" id="menuDescriptionCatalog" hidden>Gerenciar informações</span></span>
+    </button>
+    <button type="button" class="header-menu-item" onclick="closeHeaderMenu();openStorageDetails()">
+      <span class="menu-item-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 13h18M7 16h2m3 0h2"/></svg></span><span class="menu-item-copy"><span class="menu-item-title">ARMAZENAMENTO</span><span class="menu-item-description" id="menuDescriptionStorage" hidden>Consultar e gerenciar espaço utilizado</span></span>
     </button>
     <button type="button" class="header-menu-item" onclick="closeHeaderMenu();openDataBackup()"><span class="menu-item-icon"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/></svg></span><span class="menu-item-copy"><span class="menu-item-title">BACKUP DE DADOS</span><span class="menu-item-description" id="menuDescriptionBackup" hidden>Gerenciar a segurança dos dados</span></span></button>
     <div class="menu-category">CONEXÕES</div>
@@ -5092,6 +5095,19 @@ html.mt-session-pending body{background:#0c0d0d}
     <p id="lastBackupExport" class="last-backup-export"></p>
     <div class="confirm-actions"><button type="button" class="btn" onclick="document.getElementById('dataBackupMenu').hidden=true">Voltar</button></div>
   </section>
+</div>
+<div class="confirm-backdrop" id="storageDetails" hidden>
+ <section class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="storageDetailsTitle">
+  <h2 id="storageDetailsTitle">Armazenamento</h2>
+  <p>Consulte o espaço utilizado e revise os históricos antigos.</p>
+  <div id="storageDetailsContent" aria-live="polite"></div>
+  <div class="confirm-actions">
+   <button type="button" class="btn" id="storageRefresh">Atualizar</button>
+   <button type="button" class="btn primary" id="storageReview" disabled>Revisar limpeza</button>
+   <button type="button" class="btn" id="storageBackup">Exportar backup</button>
+   <button type="button" class="btn" id="storageClose">Voltar</button>
+  </div>
+ </section>
 </div>
 <div class="confirm-backdrop" id="libraryConfirm" hidden style="z-index:10000"><section class="confirm-dialog" role="dialog" aria-modal="true"><h2 id="libraryConfirmTitle"></h2><p id="libraryConfirmText"></p><div id="libraryRestoreDetails" hidden></div><p id="libraryRestoreAfter" hidden>As informações serão restauradas no cadastro ao confirmar a reativação.</p><div class="confirm-actions"><button class="btn" onclick="closeLibraryConfirm()">Voltar</button><button class="btn primary" onclick="confirmLibraryAction()">Confirmar</button></div></section></div>
 <style>
@@ -11671,6 +11687,19 @@ document.addEventListener('visibilitychange',()=>{
   cursor:not-allowed;
   pointer-events:none;
 }
+
+/* Armazenamento: usa os componentes de diálogo e tokens existentes. */
+#storageDetails[hidden]{display:none!important}
+#storageDetails .storage-block{margin:12px 0;padding:12px;border:1px solid #394b3e;border-radius:10px;background:#202b23;text-align:left}
+#storageDetails .storage-block h3{font-size:14px;margin:0 0 8px}
+#storageDetails .storage-row{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #394b3e;font-size:13px}
+#storageDetails .storage-row:last-child{border-bottom:0}
+#storageDetails .storage-row span{min-width:0;overflow-wrap:anywhere}
+#storageDetails .storage-row strong{flex-shrink:0;white-space:nowrap;font-variant-numeric:tabular-nums}
+#storageDetails .storage-total{font-size:20px;color:var(--accent)}
+#storageDetails .storage-note{font-size:12px;line-height:1.5}
+#storageDetails .confirm-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#storageDetails .confirm-actions .btn{min-width:0!important;max-width:100%!important;white-space:normal!important;overflow-wrap:anywhere}
 </style>
 <div class="confirm-backdrop" id="historyReviewPrompt" hidden>
  <section class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="historyReviewTitle">
@@ -11690,7 +11719,49 @@ document.addEventListener('visibilitychange',()=>{
  </section>
 </div>
 <script type="text/x-meu-treino">
-function historyCleanupPlan(source,now=new Date()){
+/* Protect the last three comparable sessions per exercise/unit, plus the exact
+ * current/archived Summary groups and at least one record for each known unit.
+ * Keep whole sessions, not fragments; ambiguous identities are retained. */
+function storageSummaryProtected(source,records){
+ const keep=new Set(),byId=new Map(),groups=new Map();
+ const add=(map,key,record)=>{let a=map.get(key);if(!a)map.set(key,a=[]);a.push(record);};
+ for(const w of records){if(!Array.isArray(w.exercises)||!Number.isFinite(Date.parse(w.finishedAt))){keep.add(w);continue;}
+  for(const e of w.exercises){if(!e.exerciseId){keep.add(w);continue;}add(byId,e.exerciseId,w);}
+ }
+ for(const workouts of [source.workouts,...(source.trainingLibrary?.archived||[]).map(t=>t.snapshot?.workouts)]){
+  for(const list of Object.values(workouts||{}))for(const e of list||[]){if(!e.id)continue;const key=summaryExerciseSignature(e);let ids=groups.get(key);if(!ids)groups.set(key,ids=new Set());ids.add(e.id);}
+ }
+ const protect=(ids,rows)=>{
+  const units=new Map(),valid=new Map();
+  for(const w of rows){const matching=(w.exercises||[]).filter(e=>ids.has(e.exerciseId));for(const e of matching){const unit=historicalUnit123(e,source)==='time'?'time':'load';add(units,unit,w);}
+   const e=matching[0];if(!e)continue;const unit=historicalUnit123(e,source)==='time'?'time':'load';
+   const has=(e.loads||[]).some((value,i)=>{if(Array.isArray(e.completedSets)&&e.completedSets[i]!==true)return false;const v=String(value??'').trim();return !!v&&Number.isFinite(unit==='time'?parseTimeMinutes(v):Number(v.replace(',','.')));});
+   if(has)add(valid,unit,w);
+  }
+  const newest=(rows,n)=>[...new Set(rows)].sort((a,b)=>Date.parse(a.finishedAt)-Date.parse(b.finishedAt)).slice(-n);
+  for(const rows of units.values())for(const w of newest(rows,1))keep.add(w);
+  for(const rows of valid.values())for(const w of newest(rows,3))keep.add(w);
+ };
+ for(const [id,rows] of byId)protect(new Set([id]),rows);
+ for(const ids of groups.values()){const relevant=new Set();for(const id of ids)for(const w of byId.get(id)||[])relevant.add(w);protect(ids,records.filter(w=>relevant.has(w)));}
+ return keep;
+}
+function storageLogicalBreakdown(values,legacy){
+ const enc=new TextEncoder(),size=v=>enc.encode(v).length,rows=new Map(),add=(k,n)=>rows.set(k,(rows.get(k)||0)+n);
+ const types={completedWorkouts:'Histórico de treinos',weeklyChecks:'Marcações semanais',weeklyPlans:'Planejamentos semanais',sessions:'Sessões',loadHistory:'Histórico de cargas',workouts:'Fichas e exercícios',trainingLibrary:'Fichas e exercícios',exerciseCatalog:'Cadastros',catalogs:'Cadastros',equipmentPrepositions:'Cadastros',futureAdjustments:'Ajustes Futuros e rascunhos',futureDraft:'Ajustes Futuros e rascunhos'};
+ const classify=(obj,raw)=>{let assigned=0;for(const [k,v] of Object.entries(obj)){const n=size(JSON.stringify(v));add(types[k]||'Outros dados da base',n);assigned+=n;}add('Outros dados da base',Math.max(0,size(raw)-assigned));};
+ for(const [k,v] of Object.entries(values||{})){if(typeof v!=='string')continue;
+  if(k==='smartWorkoutData'){const x=JSON.parse(v);classify(x,v);}
+  else if(/Recovery|Original|ImportJournal|UndoHistory/i.test(k))add('Cópias e recuperação',size(v));
+  else if(/FutureDraft/i.test(k))add('Ajustes Futuros e rascunhos',size(v));
+  else add('Perfil, configurações e metadados',size(v));
+ }
+ let legacyKnown=true;try{for(const k of MeuTreinoMigration.keys){const v=legacy.getItem(k);if(v!==null)add('Dados da versão anterior',size(v));}}catch(_){legacyKnown=false;}
+ return {rows:[...rows].map(([label,bytes])=>({label,bytes})).sort((a,b)=>b.bytes-a.bytes),total:[...rows.values()].reduce((a,b)=>a+b,0),legacyKnown};
+}
+
+
+function historyCleanupPlan(source,now=new Date(),protectSummary=false){
  const cutoff=new Date(now.getFullYear(),now.getMonth()-6,1),next=structuredClone(source);
  const keepWeek=k=>auditKeepWeek138(k,cutoff);
  const removed={workouts:0,checkWeeks:0,planWeeks:0,sessions:0};
@@ -11704,11 +11775,12 @@ function historyCleanupPlan(source,now=new Date()){
  prune(next);next.skipWeeklyGapRecovery=true;
  for(const t of next.trainingLibrary.archived)prune(t.snapshot);
  const original=next.completedWorkouts||[];
- next.completedWorkouts=original.filter(w=>{const t=new Date(w.finishedAt||w.startedAt);const wk=w.week||(Number.isFinite(+t)?weeklyDateKey(weeklyStart(t)):null);return !wk||keepWeek(wk);});
+ const protectedRecords=protectSummary?storageSummaryProtected(source,original):new Set();
+ next.completedWorkouts=original.filter(w=>{if(protectedRecords.has(w))return true;return (w=>{const t=new Date(w.finishedAt||w.startedAt);const wk=w.week||(Number.isFinite(+t)?weeklyDateKey(weeklyStart(t)):null);return !wk||keepWeek(wk);})(w);});
  removed.workouts=original.length-next.completedWorkouts.length;
  const count=Object.values(removed).reduce((a,b)=>a+b,0);
  const bytes=Math.max(0,new TextEncoder().encode(JSON.stringify(source)).length-new TextEncoder().encode(JSON.stringify(next)).length);
- return {candidate:next,cutoff:localHistoryDate(cutoff),removed,count,estimatedBytes:bytes};
+ return {candidate:next,cutoff:localHistoryDate(cutoff),removed,count,estimatedBytes:bytes,protectedWorkouts:protectedRecords.size};
 }
 function localHistoryDate(d){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');}
 
@@ -11737,6 +11809,47 @@ function localHistoryDate(d){return [d.getFullYear(),String(d.getMonth()+1).padS
  };
  globalThis.auditCheckStorageCapacity=maybeShow;
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)maybeShow()});window.addEventListener('pageshow',maybeShow);setTimeout(maybeShow,600);setInterval(maybeShow,60000);
+})();
+
+
+(function(){
+ const panel=document.getElementById('storageDetails'),body=document.getElementById('storageDetailsContent'),review=document.getElementById('storageReview');
+ let serial=0,restore=()=>{};
+ const fmt=n=>n>=1048576?(n/1048576).toLocaleString('pt-BR',{maximumFractionDigits:2})+' MiB':(n/1024).toLocaleString('pt-BR',{maximumFractionDigits:2})+' KiB';
+ function close(){++serial;panel.hidden=true;body.replaceChildren();restore();restore=()=>{};}
+ function block(title){const el=document.createElement('div');el.className='storage-block';const h=document.createElement('h3');h.textContent=title;el.append(h);body.append(el);return el;}
+ function line(el,label,value){const row=document.createElement('div');row.className='storage-row';const a=document.createElement('span'),b=document.createElement('strong');a.textContent=label;b.textContent=value;row.append(a,b);el.append(row);}
+ function note(el,text){const p=document.createElement('p');p.className='storage-note';p.textContent=text;el.append(p);}
+ async function refresh(){
+  const seq=++serial;review.disabled=true;body.textContent='Calculando armazenamento…';
+  try{
+   const ui=globalThis.MeuTreinoWorkoutUI;if(!ui?.active||ui.busy)throw Error('Sessão indisponível');
+   const data=storageLogicalBreakdown(ui.storageDetails(),localStorage),policy=await ui.storageAlert();
+   if(seq!==serial||panel.hidden)return;
+   body.replaceChildren();const total=block('Espaço utilizado');
+   const t=document.createElement('strong');t.className='storage-total';t.textContent=fmt(data.total);total.append(t);
+   note(total,'Tamanho lógico dos valores identificados, não o tamanho físico do IndexedDB. Não inclui chaves, índices, overhead ou arquivos do aplicativo.');
+   if(!data.legacyKnown)note(total,'Não foi possível medir todos os dados da versão anterior.');
+   if(policy.known){line(total,'Uso estimado da origem',fmt(policy.used));line(total,'Cota estimada da origem',fmt(policy.limit));line(total,'Ocupação',policy.percent.toLocaleString('pt-BR',{maximumFractionDigits:2})+'%');note(total,'O navegador inclui outros dados da mesma origem, inclusive cache. A cota pode variar.');}
+   else note(total,'Estimativa de uso e cota indisponível neste navegador.');
+   const list=block('Detalhamento dos dados');for(const row of data.rows)line(list,row.label,fmt(row.bytes));
+   const clean=block('Limpeza de históricos');note(clean,'Preserva os seis últimos meses completos e o atual, a semana de transição, fichas, cadastros, cargas, ajustes e registros necessários à evolução de carga.');
+   note(clean,'Cópias de recuperação, dados da migração e cache não podem ser apagados nesta tela. Nenhuma exclusão automática.');
+   review.disabled=auditBusy(panel);
+   if(review.disabled)note(clean,'Conclua o treino, edição ou operação pendente antes de revisar a limpeza.');
+  }catch(_){if(seq===serial&&!panel.hidden)body.textContent='Não foi possível consultar os dados confirmados. Tente novamente após concluir operações pendentes.';}
+ }
+ globalThis.openStorageDetails=()=>{if(!panel.hidden)return;const previous=document.getElementById('headerMenuTrigger');panel.hidden=false;restore=auditDialogFocus138(panel,panel.querySelector('.confirm-dialog'),document.getElementById('storageDetailsTitle'),previous);refresh();};
+ document.getElementById('storageClose').onclick=close;
+ document.getElementById('storageRefresh').onclick=refresh;
+ document.getElementById('storageBackup').onclick=()=>{close();exportData();};
+ review.onclick=()=>{
+  if(auditBusy(panel))return;
+  let p;try{p=MeuTreinoWorkoutUI.previewHistoryCleanup(true);}catch(_){showCatalogNotice('Limpeza indisponível','Conclua as operações pendentes e tente novamente.');return;}
+  if(!p.count){showCatalogNotice('Históricos revisados','Não há registros antigos elegíveis para exclusão.');return;}
+  const msg='Semanas inteiramente anteriores a '+p.cutoff.split('-').reverse().join('/')+'. Treinos: '+p.removed.workouts+'; semanas de marcações: '+p.removed.checkWeeks+'; semanas de planejamento: '+p.removed.planWeeks+'; sessões: '+p.removed.sessions+'. Redução lógica estimada da base principal: '+fmt(p.estimatedBytes)+'. Registros necessários à evolução de carga são mantidos, assim como fichas, cadastros, cargas e ajustes. Recomendamos exportar um backup. A exclusão não pode ser desfeita.';
+  auditDialog('storageManualConfirm','Apagar históricos antigos',msg,[['Cancelar',()=>{},''],['Apagar históricos',()=>{if(auditBusy(panel)){showCatalogNotice('Limpeza indisponível','Conclua as operações pendentes e reveja a prévia.');return;}MeuTreinoWorkoutUI.route('cleanupHistory',{expectedRevision:p.revision,expectedCutoff:p.cutoff,confirmed:true,manual:true},()=>{close();showCatalogNotice('Históricos revisados','Registros antigos elegíveis excluídos. Dados essenciais preservados.');});},'danger']]);
+ };
 })();
 </script>
 <!-- Ajuste final de rodapé: declarado por último para prevalecer sobre estilos anteriores. -->
@@ -12762,7 +12875,7 @@ function storageAlertPolicy(estimate,values,now,busy=false){
  return {known:true,percent,level,due:!busy&&level!=='normal'&&now>=Number(values.meuTreinoStorageAlertAt||0),snoozeDays:level==='critical'?1:30,used,limit};
 }
 function auditStorageEstimate(){let used=0;try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);used+=2*(k.length+(localStorage.getItem(k)||'').length);}}catch(_){}const limit=5*1024*1024;return {used,limit,percent:Math.round(100*used/limit)};}
-function auditBusy(except=null){return !!globalThis.MeuTreinoStartupPending||!!globalThis.MeuTreinoWorkoutUI?.busy||workoutStorageReadBlocked||tabConflict||!!unsaved110||hasWorkoutInProgress()||!!protectedWorkoutDay()||state.buildMode||editingWorkout||!!document.querySelector('#modal.open')||[...document.querySelectorAll('.confirm-backdrop:not([hidden]),#myProfilePage:not([hidden]),#infoCatalogModal:not([hidden]),#backupMenuConfirm:not([hidden]),#weeklyEvolutionPage:not([hidden]),#summaryPage:not([hidden]),#futurePage:not([hidden])')].some(el=>el!==except&&getComputedStyle(el).display!=='none');}
+function auditBusy(except=null){return !!globalThis.MeuTreinoStartupPending||!!globalThis.MeuTreinoWorkoutUI?.busy||workoutStorageReadBlocked||tabConflict||!!unsaved110||hasWorkoutInProgress()||!!protectedWorkoutDay()||state.buildMode||editingWorkout||!!document.querySelector('#modal.open')||[...document.querySelectorAll('.confirm-backdrop:not([hidden]),#myProfilePage:not([hidden]),#infoCatalogModal:not([hidden]),#backupMenuConfirm:not([hidden]),#weeklyEvolutionPage:not([hidden]),#summaryPage:not([hidden]),#futurePage:not([hidden]),#storageDetails:not([hidden])')].some(el=>el!==except&&getComputedStyle(el).display!=='none');}
 function auditCheckIndexedDBReminder(){
  const ui=globalThis.MeuTreinoWorkoutUI;if(!ui?.active)return false;
  if(auditBusy())return true;
@@ -13027,7 +13140,7 @@ function refreshFutureImportPreview(){
 document.getElementById('auditRestoreFuture').addEventListener('change',refreshFutureImportPreview);
 // Navegação temporária; não armazena rolagem entre reinicializações.
 (function(){
- const pages=['myProfilePage','backupMenuConfirm','summaryPage','weeklyEvolutionPage','infoCatalogModal','futurePage','dataBackupMenu'];
+ const pages=['myProfilePage','backupMenuConfirm','summaryPage','weeklyEvolutionPage','infoCatalogModal','futurePage','dataBackupMenu','storageDetails'];
  const visible=id=>{const e=document.getElementById(id);return !!e&&!e.hidden&&getComputedStyle(e).display!=='none';};
  let saved=null;
  document.addEventListener('click',e=>{if(e.target.closest('#headerMenu .header-menu-item')&&!pages.some(visible)){saved={y:window.scrollY,day,library:state.trainingLibrary?.current?.id,mode:state.buildMode?'build':editingWorkout?'edit':'normal'};}},true);
@@ -14400,25 +14513,31 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
    await this.storage.begin({meuTreinoStorageAlertAt:String(this.rules.now()+policy.snoozeDays*86400000)},'storage-snooze');
    return true;
   }
-  previewHistoryCleanup(){
+  storageDetails(){
+   this.storage.guard();return this.storage.snapshot().values;
+  }
+  previewHistoryCleanup(protectSummary=false){
    this.storage.guard();
    const x=this.confirmed();
    if(x.buildMode||x.editRollback||Object.values(x.sessions||{}).some(s=>this.rules.isOpen(s?.status)||this.rules.protectedSession(s)))throw Error('Conclua o treino ou a edição antes da limpeza');
-   const {candidate,...preview}=this.rules.historyCleanupPlan(x,new Date(this.rules.now()));
+   const {candidate,...preview}=this.rules.historyCleanupPlan(x,new Date(this.rules.now()),protectSummary);
    return {...preview,revision:this.revision};
   }
-  async cleanupHistory({expectedRevision,expectedCutoff,confirmed=false,estimate=null}){
+  async cleanupHistory({expectedRevision,expectedCutoff,confirmed=false,estimate=null,manual=false,protectSummary=false}){
    if(confirmed!==true||expectedRevision!==this.revision)throw Error('Confirme a limpeza novamente');
-   const alert=await this.storageAlert({estimate});
-   if(!alert.known||alert.level==='normal')throw Error('Limpeza não indicada pela capacidade');
-   const preview=this.previewHistoryCleanup();
-   if(preview.revision!==expectedRevision||preview.cutoff!==expectedCutoff)throw Error('Prévia desatualizada');
-   if(!preview.count)return this.confirmed();
-   const x=this.confirmed(),plan=this.rules.historyCleanupPlan(x,new Date(this.rules.now()));
+   const alert=manual?null:await this.storageAlert({estimate});
+   if(!manual&&(!alert.known||alert.level==='normal'))throw Error('Limpeza não indicada pela capacidade');
+   this.storage.guard();
+   if(expectedRevision!==this.revision)throw Error('Prévia desatualizada');
+   const x=this.confirmed();
+   if(x.buildMode||x.editRollback||Object.values(x.sessions||{}).some(s=>this.rules.isOpen(s?.status)||this.rules.protectedSession(s)))throw Error('Conclua o treino ou a edição antes da limpeza');
    if(this.rules.clockUnsafe())throw Error('Relógio inconsistente');
+   const plan=this.rules.historyCleanupPlan(x,new Date(this.rules.now()),manual||protectSummary);
+   if(plan.cutoff!==expectedCutoff)throw Error('Prévia desatualizada');
+   if(!plan.count)return x;
    // Explicit cleanup atomically updates both valid copies, without erasing
    // independent corruption evidence or the legacy source during audit.
-   await this.storage.commitWorkout(plan.candidate,{clock:this.rules.now(),clearUndo:true,compactRecovery:true,storageAlertAt:this.rules.now()+alert.snoozeDays*86400000});
+   await this.storage.commitWorkout(plan.candidate,{clock:this.rules.now(),clearUndo:true,compactRecovery:true,storageAlertAt:alert?this.rules.now()+alert.snoozeDays*86400000:null});
    return this.confirmed();
   }
   async previewReset(){
@@ -14734,8 +14853,9 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
  function previewBackup(raw){if(!connected||inFlight||connected.busy||connected.blocked||connected.pending())throw Error('Sessão indisponível');return {...connected.previewBackup(raw),raw,expectedRevision:connected.revision};}
  function reminderDue(){return !!connected&&connected.reminderDue({busy:!!inFlight||!!draftQueued});}
  async function storageAlert(){if(!connected)throw Error('Sessão indisponível');return connected.storageAlert({busy:!!inFlight||!!draftQueued});}
- function previewHistoryCleanup(){if(!connected||inFlight||draftQueued)throw Error('Sessão indisponível');return connected.previewHistoryCleanup();}
- root.MeuTreinoWorkoutUI=Object.freeze({attachForAudit,route,protectDraft,saveNavigation,readyForUpdate,readSetting,previewBackup,emergencyPayload,emergencyEvidence,previewReset,resetAll,reminderDue,storageAlert,previewHistoryCleanup,get active(){return !!connected;},get busy(){return resetTerminal||!!inFlight||!!draftQueued||!!navigationQueued;},get draftBusy(){return draftActive||!!draftQueued;}});
+ function previewHistoryCleanup(protectSummary=false){if(!connected||inFlight||draftQueued||navigationQueued)throw Error('Sessão indisponível');return connected.previewHistoryCleanup(protectSummary);}
+ function storageDetails(){if(!connected||inFlight||draftQueued||navigationQueued)throw Error('Sessão indisponível');return connected.storageDetails();}
+ root.MeuTreinoWorkoutUI=Object.freeze({attachForAudit,route,protectDraft,saveNavigation,readyForUpdate,readSetting,previewBackup,emergencyPayload,emergencyEvidence,previewReset,resetAll,reminderDue,storageAlert,previewHistoryCleanup,storageDetails,get active(){return !!connected;},get busy(){return resetTerminal||!!inFlight||!!draftQueued||!!navigationQueued;},get draftBusy(){return draftActive||!!draftQueued;}});
 })(globalThis);
 
 (()=>{

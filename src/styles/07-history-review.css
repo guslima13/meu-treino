@@ -19,3 +19,16 @@
   cursor:not-allowed;
   pointer-events:none;
 }
+
+/* Armazenamento: usa os componentes de diálogo e tokens existentes. */
+#storageDetails[hidden]{display:none!important}
+#storageDetails .storage-block{margin:12px 0;padding:12px;border:1px solid #394b3e;border-radius:10px;background:#202b23;text-align:left}
+#storageDetails .storage-block h3{font-size:14px;margin:0 0 8px}
+#storageDetails .storage-row{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #394b3e;font-size:13px}
+#storageDetails .storage-row:last-child{border-bottom:0}
+#storageDetails .storage-row span{min-width:0;overflow-wrap:anywhere}
+#storageDetails .storage-row strong{flex-shrink:0;white-space:nowrap;font-variant-numeric:tabular-nums}
+#storageDetails .storage-total{font-size:20px;color:var(--accent)}
+#storageDetails .storage-note{font-size:12px;line-height:1.5}
+#storageDetails .confirm-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#storageDetails .confirm-actions .btn{min-width:0!important;max-width:100%!important;white-space:normal!important;overflow-wrap:anywhere}
