@@ -5,8 +5,11 @@
  'use strict';
  let connected=null,inFlight=null,afterCommit=null,draftActive=false,draftQueued=null,draftCallback=null,resetTerminal=false,navigationActive=false,navigationQueued=null,navigationRevision=null,deferredAction=null;
  const allowed=new Set(['start','mark','markExercise','changeLoad','finish','dismissForgottenNotice','reopen','libraryAction','renameFicha','fichaMode','editCard','fichaStructure','undoAction','registerExercise','renameCatalogExercise','deleteCatalogExercise','clearCatalogMarker','catalogAttribute','editCatalogExercise','futureAction','requestBackupExport','restoreBackup','initializeBackupReminder','postponeBackupReminder','postponeStorageAlert','cleanupHistory','saveProfile','savePreference']);
- function publish(session){
-  const next=session.confirmed();
+ function publish(session,confirmedResult=null){
+  // A workout mutation returns a freshly hydrated confirmed state only after
+  // the durable transaction succeeds. Reuse that isolated result instead of
+  // parsing and normalizing the same snapshot again. Other paths are unchanged.
+  const next=confirmedResult??session.confirmed();
   const reopened=Object.entries(next.sessions||{}).some(([d,s])=>s?.status==='active'&&s.actionRecovery&&state.sessions?.[d]?.status==='finished');
   const currentChanged=state.trainingLibrary?.current?.id!==next.trainingLibrary?.current?.id;
   const archivedChanged=JSON.stringify((state.trainingLibrary?.archived||[]).map(t=>t.id))!==JSON.stringify((next.trainingLibrary?.archived||[]).map(t=>t.id));
@@ -40,11 +43,12 @@
    ['Descartar alterações',()=>ruleConfirm('Descartar alterações','Os últimos dados salvos serão mantidos.',()=>settle(session,()=>session.discard(),true),()=>failed(session,error)),'danger']
   ]);
  }
- function settle(session,operation,discard=false){
+ function settle(session,operation,discard=false,reuseConfirmedResult=false){
   if(inFlight)return;
   let success=false;
   const task=(async()=>{
-   try{await operation();}
+   let result;
+   try{result=await operation();}
    catch(error){console.warn('Operação IndexedDB não confirmada:',error?.name||'Error',error?.message||'Falha desconhecida');failed(session,error);return;}
    success=true;
    const done=afterCommit;afterCommit=null;
@@ -54,7 +58,7 @@
     if(!discard)for(const entry of undoHistory)if(entry.revision===navigationRevision)entry.revision=session.revision;
    }else{
     if(!discard&&!draftActive)hideUndo();
-    publish(session);
+    publish(session,reuseConfirmedResult&&!discard?result:null);
    }
    if(!discard&&done)done();
   })();
@@ -109,7 +113,7 @@
   if(!allowed.has(method))throw Error('Operação ainda não integrada');
   if(tabConflict)return true;
   if(!resetTerminal&&navigationActive&&inFlight&&!connected.blocked){if(!deferredAction)deferredAction=[method,args,onCommit,undoMessage];return true;}
-  if(!resetTerminal&&!inFlight&&!connected.busy&&!connected.blocked&&!connected.pending()){const before=undoMessage?undoSnapshot(connected.confirmed()):null;afterCommit=()=>{if(onCommit)onCommit();if(before)showSavedUndo({before,after:undoSnapshot(connected.confirmed()),message:undoMessage,revision:connected.revision});};settle(connected,()=>connected[method](args));}
+  if(!resetTerminal&&!inFlight&&!connected.busy&&!connected.blocked&&!connected.pending()){const before=undoMessage?undoSnapshot(connected.confirmed()):null;afterCommit=()=>{if(onCommit)onCommit();if(before)showSavedUndo({before,after:undoSnapshot(connected.confirmed()),message:undoMessage,revision:connected.revision});};settle(connected,()=>connected[method](args),false,['start','mark','markExercise','changeLoad','finish'].includes(method));}
   return true;
  }
  function emergencyPayload(draft){if(!connected||resetTerminal)throw Error('Sessão indisponível');return connected.emergencyPayload(draft);}

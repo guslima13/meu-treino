@@ -28,7 +28,9 @@
    this.guard();
    const next=clone(candidate);this.checkWorkout(next);
    const previous=value(this.confirmed,DATA);
-   if(previous!==null)this.checkWorkout(JSON.parse(previous));
+   // JSON.parse already creates an isolated copy of the previous committed
+   // state. The validator cannot mutate the immutable serialized recovery.
+   if(previous!==null&&this.validateWorkout(JSON.parse(previous))!==true)throw Error('Dados de treino inconsistentes');
    const generation=this.newGeneration();
    if(typeof generation!=='string'||!generation||generation===next.auditDraftGeneration138)throw Error('Geração de rascunho inválida');
    next.auditDraftGeneration138=generation;

@@ -255,6 +255,13 @@ const writeReport=()=>{fs.mkdirSync(path.dirname(report),{recursive:true});fs.wr
     });
     for(const name of ['normalize','validateShape','validateIntegrity','clone','parse','stringify','checkWorkout','commitWorkout','repositoryCommit','nativePut','renderNavigation'])assert.ok(row.profile.metrics[name]?.calls>0,'Profiling missing '+name);
     assert.equal(row.profile.metrics.repositoryCommit.calls,1);
+    // The confirmed mutation result replaces the redundant UI hydration.
+    // Full candidate/previous/final validation and a native transaction remain.
+    assert.equal(row.profile.metrics.normalize.calls,2);
+    assert.equal(row.profile.metrics.validateShape.calls,3);
+    assert.equal(row.profile.metrics.validateIntegrity.calls,3);
+    assert.equal(row.profile.metrics.nativePut.calls,1);
+    assert.ok(row.profile.metrics.clone.calls<10,'Expected fewer copies than baseline');
     console.log(JSON.stringify({engine,years,scenario:row.scenario,profile:row.profile}));
     if(years===10){
      stage='quotaFinish';await quotaFailure(()=>page.locator('#finishWorkoutBtn').click(),async()=>{assert.equal(await page.evaluate(()=>state.sessions[day].status),'active');assert.equal(await page.evaluate(()=>state.completedWorkouts.length),beforeWorkout.workouts);});
