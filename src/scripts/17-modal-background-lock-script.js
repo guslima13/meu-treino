@@ -65,7 +65,7 @@
   if(!allowed(event.target,modal)&&!['Escape','BrowserBack','GoBack'].includes(event.key)){
    stop(event);
    if(event.key==='Tab'){
-    const items=[...modal.querySelectorAll('button:not([disabled]),input:not([disabled]):not([type="hidden"]),textarea:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])')].filter(visible);
+    const items=[...modal.querySelectorAll('button:not([disabled]),input:not([disabled]):not([type="hidden"]),textarea:not([disabled]),select:not([disabled]),summary,[tabindex]:not([tabindex="-1"])')].filter(visible);
     const next=event.shiftKey?items[items.length-1]:items[0];next?.focus({preventScroll:true});
    }
   }
