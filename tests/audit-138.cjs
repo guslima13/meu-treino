@@ -443,7 +443,7 @@ const server=http.createServer((req,res)=>{
       return {a,b,preserved:before===JSON.stringify([cardio,strength])};
     });
     assert.ok(!result.a.includes('Repetições')&&!result.b.includes('Repetições'));
-    assert.match(result.a,/Duração:<\/b> 60 min/);assert.ok(!result.b.includes('Duração'));assert.equal(result.preserved,true);
+    assert.match(result.a,/<b>Série:<\/b> 1 \(60 min\.\)/);assert.match(result.b,/<b>Série:<\/b> 1<\/div>/);assert.ok(!result.a.includes('Duração')&&!result.b.includes('Duração'));assert.equal(result.preserved,true);
   });
   const upgradeUrl=new URL('/',url).href;
   await check('atualização v47 para v55 preserva dados e recusa outra aba',async()=>{
