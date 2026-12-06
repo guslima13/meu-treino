@@ -1,0 +1,30 @@
+name: Diagnóstico pós-publicação — persistência WebKit (sem publicação)
+on:
+  push:
+    branches: ['audit/pos-publicacao-49']
+    paths:
+      - 'tests/storage-guard-diagnostic.cjs'
+      - '.github/workflows/post-release-storage-diagnostic.yml'
+permissions:
+  contents: read
+jobs:
+  diagnostic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/build.cjs --check
+      - run: node --check tests/storage-guard-diagnostic.cjs
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps webkit
+      - run: node tests/storage-guard-diagnostic.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: storage-guard-diagnostic
+          path: reports/storage-guard-diagnostic/
