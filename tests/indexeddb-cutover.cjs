@@ -108,6 +108,10 @@ const server=http.createServer((req,res)=>{
  if(!Number.isSafeInteger(releaseFicha))throw Error('Ficha histórica inválida para teste de atualização');
  releaseData.futureAdjustments=[{id:'release-note',ficha:releaseFicha,exerciseId:null,day:'Quinta',text:'Preservar atualização oficial',done:false}];
  releaseFixture[K]=JSON.stringify(releaseData);
+ // The previous release had no candidate-only recovery journal or fingerprint.
+ releaseFixture[R]=JSON.stringify(releaseData);
+ delete releaseFixture[O];
+ delete releaseFixture[F];
  const rawRead=page=>page.evaluate(async()=>{const repo=await MeuTreinoIndexedDB.open();try{return await repo.readRaw();}finally{repo.close();}});
  const sourceRead=page=>page.evaluate(()=>Object.fromEntries(Object.keys(localStorage).filter(k=>k!=='meuTreinoMigrationGuardV1').sort().map(k=>[k,localStorage.getItem(k)])));
  const waitGate=page=>page.waitForFunction(()=>document.getElementById('mtSessionGate').hidden||document.getElementById('mtSessionGate').dataset.blocked==='true',{},{timeout:15000});
