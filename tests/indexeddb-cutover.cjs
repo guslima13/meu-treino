@@ -99,6 +99,10 @@ const server=http.createServer((req,res)=>{
  const releaseFixture={...fixture};
  delete releaseFixture.smartWorkoutFutureDraftV1;
  const releaseData=JSON.parse(releaseFixture[K]);
+ // The historical app in this scenario is v51/schema 112, not candidate schema 113.
+ releaseData.appSchema=112;
+ delete releaseData.auditDraftGeneration138;
+ delete releaseData.skipWeeklyGapRecovery;
  delete releaseData.futureDraft;
  const releaseFicha=releaseData.trainingLibrary?.current?.id;
  if(!Number.isSafeInteger(releaseFicha))throw Error('Ficha histórica inválida para teste de atualização');
@@ -416,8 +420,6 @@ const server=http.createServer((req,res)=>{
   await page.evaluate(async()=>{const r=await navigator.serviceWorker.ready;await r.update();});
   await page.waitForFunction(async()=>!!(await navigator.serviceWorker.getRegistration())?.waiting,null,{timeout:20000});
   assert.match(await page.locator('.menu-version').textContent(),/1\.1\.41/);
-  const updateReadiness=await page.evaluate(()=>{let protectedDraft=!state.futureDraft;try{const raw=localStorage.getItem('smartWorkoutData');if(state.futureDraft)protectedDraft=raw===observedWorkoutRaw&&!!raw&&localStorage.getItem(draftStorageKey138)===observedDraftRaw138&&eq(auditApplyDraft138(JSON.parse(raw),draftOverlay138).futureDraft,state.futureDraft)&&futureTargetValid(state,state.futureDraft);}catch(_){protectedDraft=false;}const raw=localStorage.getItem('smartWorkoutData');let parsed=null;try{parsed=raw?JSON.parse(raw):null;}catch(_){}return {auditBusy:auditBusy(document.getElementById('safeUpdateDialog')),startup:!!globalThis.MeuTreinoStartupPending,storageReadBlocked:!!workoutStorageReadBlocked,tabConflict:!!tabConflict,unsaved:!!unsaved110,rollback:!!storageRollbackPending,pendingImport:!!pendingImportedBackup,readingBackup:!!window.meuTreinoReadingBackup,futureEditor:!!futureEditor,futureDraft:state.futureDraft??null,protectedDraft,headerMenu:!!document.querySelector('#headerMenu:not([hidden])'),replaceModal:!!document.querySelector('.replace-modal-backdrop'),activeWorkout:hasWorkoutInProgress(),protectedWorkout:!!protectedWorkoutDay(),buildMode:!!state.buildMode,editingWorkout:!!editingWorkout,modal:!!document.querySelector('#modal.open'),catalogNotice:document.getElementById('catalogNotice')?.textContent,storageDialog:document.getElementById('storageReadErrorDialog')?.textContent,dataSchema:parsed?.appSchema,dataValid:parsed?isValidWorkoutData(parsed):null,integrity:parsed?auditIntegrity138(parsed):null,storedFuture:parsed?.futureAdjustments,currentPlanId:parsed?.trainingLibrary?.current?.id,dialogs:[...document.querySelectorAll('.confirm-backdrop:not([hidden])')].map(el=>el.id)};});
-  console.log(JSON.stringify({engine,legacyUpdateReadiness:updateReadiness}));
   await page.waitForFunction(()=>!auditBusy(document.getElementById('safeUpdateDialog'))&&!pendingImportedBackup&&!window.meuTreinoReadingBackup&&!storageRollbackPending&&!futureEditor&&!state.futureDraft&&!document.querySelector('#headerMenu:not([hidden]),.replace-modal-backdrop'),null,{timeout:20000});
   await page.locator('#safeUpdateDialog').waitFor({state:'visible',timeout:20000});
   await page.locator('#safeUpdateDialog').getByRole('button',{name:'Atualizar',exact:true}).click();
