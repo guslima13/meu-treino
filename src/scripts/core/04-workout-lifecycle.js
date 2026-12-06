@@ -12,7 +12,7 @@ let session=state.sessions[day];
 // Cada sessão pertence a um ciclo semanal.
 // Quando a semana muda (domingo), o status volta automaticamente
 // para "idle", mesmo que o treino tenha sido finalizado ou ficado pendente.
-if(!session || (session.week!==currentWeek && !isWorkoutOpenStatus(session.status))){
+if(!session || (session.week!==currentWeek && !isWorkoutOpenStatus(session.status) && actionDeadline(session)<=Date.now())){
 
 session={
 
@@ -53,8 +53,9 @@ function getNextOpenWorkoutMidnight(fromDate=new Date(),source=state){
     const candidateWeekStart=new Date(candidate.getFullYear(),candidate.getMonth(),candidate.getDate());
     candidateWeekStart.setDate(candidateWeekStart.getDate()-candidateWeekStart.getDay());
     const candidateWeekKey=candidateWeekStart.getFullYear()+'-'+String(candidateWeekStart.getMonth()+1).padStart(2,'0')+'-'+String(candidateWeekStart.getDate()).padStart(2,'0');
-    const status=candidateWeekKey===weekKey()?getWorkoutStatusForDay(workoutDay,source):'idle';
-    if(status==='idle' && !isDayWorkoutCompleted(workoutDay,source)) return candidate.getTime();
+    const session=source.sessions?.[workoutDay];
+    const status=session?.week===candidateWeekKey?session.status:'idle';
+    if(status==='idle' && !isDayWorkoutCompleted(workoutDay,source,candidateWeekKey)) return candidate.getTime();
   }
   // Fallback seguro: próxima meia-noite, caso não haja treino aberto na janela.
   return new Date(fromDate.getFullYear(),fromDate.getMonth(),fromDate.getDate()+1,0,0,0,0).getTime();
@@ -64,10 +65,20 @@ function localDateKey(date=new Date()){
   return date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0')+'-'+String(date.getDate()).padStart(2,'0');
 }
 
+function captureWorkoutCalendar(start=new Date()){
+ const dayStart=new Date(start),notice=new Date(start),cutoff=new Date(start);dayStart.setHours(0,0,0,0);notice.setHours(23,30,0,0);cutoff.setHours(23,59,0,0);
+ return {date:localDateKey(start),week:weeklyDateKey(weeklyStart(start)),zone:Intl.DateTimeFormat().resolvedOptions().timeZone,dayStartAt:+dayStart,noticeAt:+notice,cutoffAt:+cutoff};
+}
+function workoutDeadline(session,hour=23,minute=59){
+ const stored=minute===30?session?.calendar?.noticeAt:session?.calendar?.cutoffAt;
+ if(Number.isFinite(stored))return new Date(stored);
+ // Legacy open sessions have no recorded timezone; use the available local reference.
+ const d=new Date(session?.startedAt);d.setHours(hour,minute,0,0);return d;
+}
 function actionDeadline(session){
- if(session?.status!=='finished'||session.week!==weekKey())return 0;
+ if(session?.status!=='finished'||(!session.calendar&&session.week!==weekKey()))return 0;
  const t=Date.parse(session.finishedAt||'');if(!Number.isFinite(t))return 0;
- const d=new Date(t);d.setHours(23,59,0,0);
+ const d=session.calendar?workoutDeadline(session):new Date(t);if(!session.calendar)d.setHours(23,59,0,0);
  return Math.min(Number(session.returnExpiresAt??session.resetExpiresAt)||0,t+600000,d.getTime());
 }
 function protectedWorkoutDay(){return days.find(d=>actionDeadline(state.sessions?.[d])>Date.now())||null;}
@@ -114,11 +125,11 @@ if(state.buildMode||editingWorkout)return;
 // Shared domain mutation: start without publishing a state or writing storage.
 function prepareStartedWorkout(state,day){
   if(!days.includes(day)||state.buildMode||state.editRollback||days.some(d=>actionDeadline(state.sessions?.[d])>Date.now()))throw Error('Treino indisponível');
-  const cutoff=new Date();cutoff.setHours(23,59,0,0);
-  if(Date.now()>=+cutoff||clockUnsafe110()||!(state.workouts[day]||[]).length||duplicateLinks(state.workouts).length||(state.workouts[day]||[]).some(e=>libraryMissing(e,state).length))throw Error('Treino indisponível');
+  const started=new Date(),calendar=captureWorkoutCalendar(started);
+  if(+started>=calendar.cutoffAt||clockUnsafe110()||!(state.workouts[day]||[]).length||duplicateLinks(state.workouts).length||(state.workouts[day]||[]).some(e=>libraryMissing(e,state).length))throw Error('Treino indisponível');
   if(getWorkoutStatusForDay(day,state)!=='idle'||days.some(d=>d!==day&&isWorkoutOpenStatus(getWorkoutStatusForDay(d,state))))throw Error('Já existe treino em andamento ou concluído');
   const session=state.sessions[day];
-  const weeklyProgress=(state.weeklyChecks||={})[weekKey()]||={};
+  const weeklyProgress=(state.weeklyChecks||={})[calendar.week]||={};
   const dayProgressSnapshot={};
   Object.keys(weeklyProgress).filter(key=>key.startsWith(day+'_')).forEach(key=>{
     dayProgressSnapshot[key]=structuredClone(weeklyProgress[key]);
@@ -133,7 +144,9 @@ function prepareStartedWorkout(state,day){
   session.cancelAvailableUntil=null;
   session.status='active';
   session.performedLoads={};
-  session.startedAt=new Date().toISOString();
+  session.startedAt=started.toISOString();
+  session.calendar=calendar;
+  session.week=session.calendar.week;
   session.finishedAt=null;
   session.resetExpiresAt=null;
   const todayName={1:'Segunda',2:'Terça',3:'Quarta',4:'Quinta',5:'Sexta',6:'Sábado'}[new Date().getDay()];
@@ -153,7 +166,7 @@ if(state.buildMode)return;
   const session=options.targetDay ? state.sessions?.[targetDay] : getWorkoutStatus();
   if(!session) return;
   if(!isWorkoutOpenStatus(session.status)) return;
-  const cutoff=new Date(session.startedAt);cutoff.setHours(23,59,0,0);if(!options.automatic&&Number.isFinite(cutoff.getTime())&&Date.now()>=cutoff.getTime()){options={...options,automatic:true};forcedFinishedAt=cutoff.toISOString();}
+  const cutoff=workoutDeadline(session);if(!options.automatic&&Number.isFinite(cutoff.getTime())&&Date.now()>=cutoff.getTime()){options={...options,automatic:true};forcedFinishedAt=cutoff.toISOString();}
   const wk=session.week||weekKey();
   const marks=(state.weeklyChecks[wk]||={});
   if(!(state.workouts[targetDay]||[]).some((e,i)=>(marks[targetDay+'_'+i]||[]).slice(0,Number(e.sets)||1).some(v=>v===true))){
@@ -207,10 +220,13 @@ function prepareFinishedWorkout(state,targetDay,options={},forcedFinishedAt=null
   if(!session||!isWorkoutOpenStatus(session.status))throw Error('Não há treino em andamento');
   const marks=state.weeklyChecks?.[session.week||weekKey()]||{};
   if(!(state.workouts[targetDay]||[]).some((e,i)=>(marks[targetDay+'_'+i]||[]).slice(0,Number(e.sets)||1).some(v=>v===true)))throw Error('Nenhuma série realizada');
+  const end=forcedFinishedAt?Date.parse(forcedFinishedAt):Date.now(),limit=+workoutDeadline(session);
+  if(!Number.isFinite(end)||end<Date.parse(session.startedAt)||!Number.isFinite(limit))throw Error('Data de finalização inválida');
+  if(end>=limit){forcedFinishedAt=new Date(limit).toISOString();options={...options,automatic:true};}
   session.status='finished';
   session.cancelAvailableUntil=null;
   session.preStartSnapshot=null;
-  session.finishedAt=forcedFinishedAt||new Date().toISOString();
+  session.finishedAt=forcedFinishedAt||new Date(end).toISOString();
   // Guarda um retrato de todos os exercícios previstos nesta sessão finalizada.
   // Preserva também as séries não realizadas, sem incluí-las nas médias de carga.
   state.completedWorkouts=Array.isArray(state.completedWorkouts)?state.completedWorkouts:[];
@@ -223,6 +239,7 @@ function prepareFinishedWorkout(state,targetDay,options={},forcedFinishedAt=null
     // Registra cada série confirmada individualmente; séries não realizadas ficam vazias.
     const loads=Array.from({length:count},(_,setIndex)=>completed[setIndex]?String(session.performedLoads?.[exercise.id]?.[setIndex]??(exercise.loads||[])[setIndex]??'').trim():'');
     const measureUnit123=exerciseUnit123(exercise,state);
+    if(completed.some((done,j)=>done&&!validUnitValue123(loads[j],measureUnit123)))throw Error('Série realizada sem carga ou tempo válido');
     const numericLoads=loads.filter(value=>value!=='').map(value=>measureUnit123==='time'?parseTimeMinutes(value):weeklyNumber(value)).filter(Number.isFinite);
     return [{
       exerciseId:exercise.id||(exercise.id='exercise_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,9)),
@@ -248,6 +265,7 @@ function prepareFinishedWorkout(state,targetDay,options={},forcedFinishedAt=null
     planningCycle:planningCycle122(state.trainingLibrary.current),
     trainingName:state.trainingLibrary.current.name,
     week:session.week||weekKey(),
+    ...(session.calendar?{calendar:structuredClone(session.calendar)}:{}),
     startedAt:session.startedAt,
     finishedAt:session.finishedAt,
     durationMs:Math.max(0,Date.parse(session.finishedAt)-Date.parse(session.startedAt)-(Number(session.excludedMs)||0)),
@@ -266,11 +284,11 @@ function prepareFinishedWorkout(state,targetDay,options={},forcedFinishedAt=null
   return state;
 }
 
-function isDayWorkoutCompleted(targetDay, source=state){
+function isDayWorkoutCompleted(targetDay, source=state, targetWeek=weekKey()){
   const exercises=source.workouts[targetDay]||[];
-  if(source.sessions?.[targetDay]?.week===weekKey()&&source.sessions[targetDay].status==='finished')return true;
+  if(source.sessions?.[targetDay]?.week===targetWeek&&source.sessions[targetDay].status==='finished')return true;
   if(!exercises.length) return false;
-  const checks=source===state?weekData():(source.weeklyChecks?.[weekKey()]||{});
+  const checks=source.weeklyChecks?.[targetWeek]||{};
   return exercises.every((exercise,index)=>{
     const setCount=+exercise.sets||1;
     const completed=checks[targetDay+'_'+index];
@@ -285,7 +303,7 @@ function getWorkoutStatusForDay(targetDay,source=state){
 source.sessions=source.sessions||{};
 const currentWeek=weekKey();
 let session=source.sessions[targetDay];
-if(!session || (session.week!==currentWeek && !isWorkoutOpenStatus(session.status))){
+if(!session || (session.week!==currentWeek && !isWorkoutOpenStatus(session.status) && actionDeadline(session)<=Date.now())){
 session={status:'idle',startedAt:null,finishedAt:null,resetExpiresAt:null,restartCount:0,week:currentWeek,cancelOpportunityConsumed:false,cancelAvailableUntil:null,preStartSnapshot:null};
 source.sessions[targetDay]=session;
 }

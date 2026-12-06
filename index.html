@@ -325,6 +325,7 @@ opacity:1;
 transform:translate(-50%,0);
 pointer-events:auto
 }
+#pendingActionNotice.show{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 58px);pointer-events:none}
 .undo-toast button{
 border:0;
 background:transparent;
@@ -5416,6 +5417,7 @@ Salvar
 </div>
 </div>
 
+<div id="pendingActionNotice" class="undo-toast" role="status" aria-live="polite"></div>
 <div id="undoToast" class="undo-toast" role="status" aria-live="polite">
   <span id="undoMessage">Ação realizada</span>
   <button type="button" id="undoBtn">Desfazer</button>
@@ -5889,7 +5891,7 @@ x.checks=x.checks||{};
 x.notes=x.notes||{};
 x.weeklyChecks=x.weeklyChecks||{};
 x.sessions=x.sessions||{};
-for(const v of Object.values(x.sessions)){if(v.status==='paused'){v.status='active';const t=Date.parse(v.pausedAt||'');if(Number.isFinite(t)){v.excludedMs=(Number(v.excludedMs)||0)+Math.max(0,Math.min(Date.now(),new Date(new Date(v.startedAt).setHours(23,59,0,0)).getTime())-t);delete v.pausedAt;}}}
+for(const v of Object.values(x.sessions)){if(v.status==='paused'){v.status='active';const t=Date.parse(v.pausedAt||'');if(Number.isFinite(t)){v.excludedMs=(Number(v.excludedMs)||0)+Math.max(0,Math.min(Date.now(),+workoutDeadline(v))-t);delete v.pausedAt;}}}
 x.catalogs=x.catalogs||{muscle:[],equipment:[],execution:[],grip:[]};
 x.equipmentPrepositions=x.equipmentPrepositions||{};
 ['muscle','equipment','execution','grip'].forEach(key=>{if(!Array.isArray(x.catalogs[key])) x.catalogs[key]=[];});
@@ -5925,7 +5927,7 @@ for(const t of [lib.current,...lib.archived]) libraryEnsurePeriods(t,t===lib.cur
 reconcileIdentities(x,legacyCatalogMigration);
 if(x.buildMode&&x.buildRollback&&x.buildRollback.cardCatalogDrafts===undefined)x.buildRollback.cardCatalogDrafts=[];
 ensureUnits123(x);
-x.appSchema=112;
+x.appSchema=113;
 recordEvolutionVersions(x);
  const r=x.sameDayReturn;
  if(r&&(!Number.isSafeInteger(r.previousId)||!Number.isSafeInteger(r.newId)||r.previousId===r.newId||typeof r.date!=='string'||typeof r.week!=='string'||!Number.isFinite(r.createdAt)||!Number.isFinite(r.expiresAt)||r.expiresAt<=r.createdAt||!lib.archived.some(t=>t.id===r.previousId)))delete x.sameDayReturn;
@@ -5962,8 +5964,42 @@ function auditDeduplicate138(x){
  }
  if(Array.isArray(x.completedWorkouts))x.completedWorkouts=unique;
 }
+function historicalCalendarIssues(x){
+ const issues=[];
+ const weeks=(snap,label)=>{for(const k of ['weeklyPlans','weeklyChecks'])for(const w of Object.keys(snap?.[k]||{}))if(!auditWeekKey138(w))issues.push(label+': '+w);for(const v of Object.values(snap?.sessions||{}))if(v.week!==undefined&&!auditWeekKey138(v.week))issues.push(label+' sessão: '+v.week);};
+ const checkRecord=w=>{
+  const start=Date.parse(w.startedAt),end=Date.parse(w.finishedAt);
+  if(w.startedAt!=null&&!Number.isFinite(start)||w.finishedAt!=null&&!Number.isFinite(end)||Number.isFinite(start)&&Number.isFinite(end)&&end<start)issues.push('Datas da sessão: '+(w.id||w.day));
+  if(w.durationMs!==undefined&&(!Number.isFinite(w.durationMs)||w.durationMs<0||Number.isFinite(start)&&Number.isFinite(end)&&w.durationMs>end-start))issues.push('Duração da sessão: '+(w.id||w.day));
+  if(w.calendar){const c=w.calendar;if(!validWorkoutCalendar(c,w.week)||!Number.isFinite(start)||!Number.isFinite(end)||!workoutCalendarContains(c,start)||!workoutCalendarContains(c,end)||end>c.cutoffAt)issues.push('Calendário da sessão: '+(w.id||w.day));}
+  else if(w.week&&auditWeekKey138(w.week)){// Legacy UTC timestamps do not prove the original timezone. Check the possible civil-week range.
+   const weekStart=Date.parse(w.week+'T00:00:00Z'),t=Number.isFinite(start)?start:end;
+   if(Number.isFinite(t)&&(t<weekStart-14*3600000||t>=weekStart+7*86400000+14*3600000))issues.push('Semana incompatível: '+(w.id||w.day));
+  }
+ };
+ weeks(x,'Ficha atual');for(const t of x.trainingLibrary?.archived||[])weeks(t.snapshot,'Ficha arquivada '+t.id);
+ for(const b of [x.editRollback,x.buildRollback])if(b?.snapshot)weeks(b.snapshot,'Cópia da ficha');
+ for(const w of x.completedWorkouts||[])checkRecord(w);
+ for(const snap of [x,...(x.trainingLibrary?.archived||[]).map(t=>t.snapshot),x.editRollback?.snapshot,x.buildRollback?.snapshot].filter(Boolean))for(const s of Object.values(snap.sessions||{})){if(s.calendar&&(!validWorkoutCalendar(s.calendar,s.week)||!workoutCalendarContains(s.calendar,Date.parse(s.startedAt))||Date.parse(s.startedAt)<s.calendar.dayStartAt||Date.parse(s.startedAt)>s.calendar.cutoffAt))issues.push('Calendário de sessão inválido');if(s.actionRecovery?.record)checkRecord(s.actionRecovery.record);}
+ return [...new Set(issues)];
+}
+function workoutCalendarContains(c,t){
+ try{const parts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:c.zone,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(t).map(p=>[p.type,p.value]));return parts.year+'-'+parts.month+'-'+parts.day===c.date;}catch(_){return false;}
+}
+function validStoredWorkoutCalendar(c,week){
+ if(!c||typeof c.date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(c.date)||!auditWeekKey138(c.week)||c.week!==week||typeof c.zone!=='string'||!c.zone||c.zone.length>100||![c.dayStartAt,c.noticeAt,c.cutoffAt].every(Number.isFinite))return false;
+ const n=Date.parse(c.date+'T00:00:00Z'),w=Date.parse(week+'T00:00:00Z');
+ return Number.isFinite(n)&&new Date(n).toISOString().slice(0,10)===c.date&&n>=w&&n<w+7*86400000&&Math.abs(c.dayStartAt-n)<=15*3600000&&c.noticeAt>c.dayStartAt&&c.cutoffAt>c.noticeAt&&c.cutoffAt-c.dayStartAt<=27*3600000&&c.cutoffAt-c.dayStartAt>=21*3600000;
+}
+function validWorkoutCalendar(c,week){
+ if(!validStoredWorkoutCalendar(c,week))return false;
+ try{const fmt=new Intl.DateTimeFormat('en-CA',{timeZone:c.zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});const parts=t=>Object.fromEntries(fmt.formatToParts(t).map(p=>[p.type,p.value]));const a=parts(c.noticeAt),b=parts(c.cutoffAt),date=p=>p.year+'-'+p.month+'-'+p.day;const n=Date.parse(c.date+'T00:00:00Z'),w=Date.parse(week+'T00:00:00Z');return workoutCalendarContains(c,c.dayStartAt)&&date(a)===c.date&&date(b)===c.date&&a.hour==='23'&&a.minute==='30'&&b.hour==='23'&&b.minute==='59'&&c.noticeAt%60000===0&&c.cutoffAt%60000===0&&n>=w&&n<w+7*86400000;}catch(_){return false;}
+}
+function missingHistoricalLoads(x){return (x.completedWorkouts||[]).flatMap(w=>(w.exercises||[]).flatMap(e=>(e.completedSets||[]).flatMap((done,j)=>done===true&&!String(e.loads?.[j]??'').trim()?[{workout:w,exercise:e,index:j}]:[])));}
 function auditIntegrity138(x){
  const problems=[];
+ for(const w of x.completedWorkouts||[])if(w.calendar){const c=w.calendar,a=Date.parse(w.startedAt),b=Date.parse(w.finishedAt);if(!validStoredWorkoutCalendar(c,w.week)||!Number.isFinite(a)||!Number.isFinite(b)||a<c.dayStartAt||b<a||b>c.cutoffAt||!Number.isFinite(w.durationMs)||w.durationMs<0||w.durationMs>b-a)problems.push('Calendário de sessão inválido');if(missingHistoricalLoads({completedWorkouts:[w]}).length)problems.push('Série realizada sem carga ou tempo');}
+ for(const s of Object.values(x.sessions||{}))if(s.calendar&&(!validStoredWorkoutCalendar(s.calendar,s.week)||!Number.isFinite(Date.parse(s.startedAt))||Date.parse(s.startedAt)<s.calendar.dayStartAt||Date.parse(s.startedAt)>s.calendar.cutoffAt))problems.push('Calendário de sessão inválido');
  for(const [k,items] of Object.entries(x.weeklyPlans||{}))if(!auditWeekKey138(k))problems.push('Planejamento: '+k);
  for(const k of Object.keys(x.weeklyChecks||{}))if(!auditWeekKey138(k))problems.push('Marcações: '+k);
  const seen=new Set();
@@ -6062,12 +6098,12 @@ function loadState(){
  try{
   const stored=localStorage.getItem('smartWorkoutData');primaryRead=true;observedWorkoutRaw=stored;
   if(stored===null){const fresh=auditReadDraft138(freshWorkoutState());durableState=JSON.stringify(fresh);return fresh;}
-  const parsed=JSON.parse(stored);if(Number(parsed?.appSchema||0)>112){workoutStorageReadBlocked=true;setTimeout(()=>showCatalogNotice('Versão incompatível','Os dados foram gravados em uma versão mais recente. Atualize o aplicativo. Nenhum dado foi alterado.'),0);return freshWorkoutState();}if(!isValidWorkoutData(parsed))throw Error('Dados inválidos');
+  const parsed=JSON.parse(stored);if(Number(parsed?.appSchema||0)>113){workoutStorageReadBlocked=true;setTimeout(()=>showCatalogNotice('Versão incompatível','Os dados foram gravados em uma versão mais recente. Atualize o aplicativo. Nenhum dado foi alterado.'),0);return freshWorkoutState();}if(!isValidWorkoutData(parsed))throw Error('Dados inválidos');
   auditDeduplicate138(parsed);const normalized=normalizeState(parsed);if(!isValidWorkoutData(normalized))throw Error("Migração inválida");const issues=auditIntegrity138(normalized);if(issues.length){workoutStorageReadBlocked=true;setTimeout(()=>showCatalogNotice('Dados inconsistentes','Foram encontrados registros que precisam de revisão. Nenhum dado foi alterado. '+issues.slice(0,4).join('; ')),0);}auditReadDraft138(normalized);durableState=JSON.stringify(normalized);return normalized;
  }catch(error){
   if(String(error?.message||'').startsWith('Histórico inconsistente:')){workoutStorageReadBlocked=true;setTimeout(()=>showCatalogNotice('Histórico inconsistente','Há sessões conflitantes. Nenhum dado foi alterado.'),0);return freshWorkoutState();}
   if(!primaryRead){workoutStorageReadBlocked=true;return freshWorkoutState();}
-  try{const raw=localStorage.getItem('smartWorkoutRecoveryV2');const parsed=JSON.parse(raw);if(Number(parsed?.appSchema||0)>112||!isValidWorkoutData(parsed))throw Error('Sem recuperação');auditDeduplicate138(parsed);const recovered=normalizeState(parsed);if(!isValidWorkoutData(recovered)||auditIntegrity138(recovered).length)throw Error('Recuperação inválida');recovered.auditDraftGeneration138=newExerciseId('draft-base');const candidate=JSON.stringify(recovered);if(observedWorkoutRaw!==null){localStorage.setItem('meuTreinoRecoveryOriginal',observedWorkoutRaw);if(localStorage.getItem('meuTreinoRecoveryOriginal')!==observedWorkoutRaw)throw Error('Original não preservado');}localStorage.setItem('smartWorkoutData',candidate);if(localStorage.getItem('smartWorkoutData')!==candidate)throw Error('Recuperação não confirmada');durableState=JSON.stringify(recovered);observedWorkoutRaw=durableState;auditDraftAfterCommit138();storageRecoveryMessage='Foi recuperada a última cópia válida. Alterações mais recentes podem não ter sido preservadas.';setTimeout(()=>showCatalogNotice('Dados recuperados',storageRecoveryMessage),0);return recovered;}catch(_){workoutStorageReadBlocked=true;return freshWorkoutState();}
+  try{const raw=localStorage.getItem('smartWorkoutRecoveryV2');const parsed=JSON.parse(raw);if(Number(parsed?.appSchema||0)>113||!isValidWorkoutData(parsed))throw Error('Sem recuperação');auditDeduplicate138(parsed);const recovered=normalizeState(parsed);if(!isValidWorkoutData(recovered)||auditIntegrity138(recovered).length)throw Error('Recuperação inválida');recovered.auditDraftGeneration138=newExerciseId('draft-base');const candidate=JSON.stringify(recovered);if(observedWorkoutRaw!==null){localStorage.setItem('meuTreinoRecoveryOriginal',observedWorkoutRaw);if(localStorage.getItem('meuTreinoRecoveryOriginal')!==observedWorkoutRaw)throw Error('Original não preservado');}localStorage.setItem('smartWorkoutData',candidate);if(localStorage.getItem('smartWorkoutData')!==candidate)throw Error('Recuperação não confirmada');durableState=JSON.stringify(recovered);observedWorkoutRaw=durableState;auditDraftAfterCommit138();storageRecoveryMessage='Foi recuperada a última cópia válida. Alterações mais recentes podem não ter sido preservadas.';setTimeout(()=>showCatalogNotice('Dados recuperados',storageRecoveryMessage),0);return recovered;}catch(_){workoutStorageReadBlocked=true;return freshWorkoutState();}
  }
 }
 function showWorkoutStorageReadWarning(){
@@ -6079,7 +6115,7 @@ if(workoutStorageReadBlocked) setTimeout(showWorkoutStorageReadWarning,0);
 function prepareWorkoutForSave(state,selectedDay){
  if(state.emptyNewLibrary&&Object.values(state.workouts).some(a=>a.length))delete state.emptyNewLibrary;
  ensureUnits123(state);
- state.selectedDay=selectedDay;state.progressVersion=2;state.appSchema=112;
+ state.selectedDay=selectedDay;state.progressVersion=2;state.appSchema=113;
  if(state.sameDayReturn&&!clockUnsafe110()&&(state.sameDayReturn.date!==localDateKey()||Date.now()>=state.sameDayReturn.expiresAt))delete state.sameDayReturn;
  for(const d of days){const session=state.sessions?.[d];if(!isWorkoutOpenStatus(session?.status))continue;const marks=state.weeklyChecks?.[session.week||weekKey()]||{};session.performedLoads||={};(state.workouts[d]||[]).forEach((e,i)=>{const loads=session.performedLoads[e.id]||={};(marks[d+'_'+i]||[]).forEach((done,j)=>{if(done===true){if(loads[j]===undefined&&validLoad110(e,j,state))loads[j]=String(e.loads?.[j]??'');}else delete loads[j];});});}
  recordWeeklyPlan(state);
@@ -6210,7 +6246,7 @@ let session=state.sessions[day];
 // Cada sessão pertence a um ciclo semanal.
 // Quando a semana muda (domingo), o status volta automaticamente
 // para "idle", mesmo que o treino tenha sido finalizado ou ficado pendente.
-if(!session || (session.week!==currentWeek && !isWorkoutOpenStatus(session.status))){
+if(!session || (session.week!==currentWeek && !isWorkoutOpenStatus(session.status) && actionDeadline(session)<=Date.now())){
 
 session={
 
@@ -6251,8 +6287,9 @@ function getNextOpenWorkoutMidnight(fromDate=new Date(),source=state){
     const candidateWeekStart=new Date(candidate.getFullYear(),candidate.getMonth(),candidate.getDate());
     candidateWeekStart.setDate(candidateWeekStart.getDate()-candidateWeekStart.getDay());
     const candidateWeekKey=candidateWeekStart.getFullYear()+'-'+String(candidateWeekStart.getMonth()+1).padStart(2,'0')+'-'+String(candidateWeekStart.getDate()).padStart(2,'0');
-    const status=candidateWeekKey===weekKey()?getWorkoutStatusForDay(workoutDay,source):'idle';
-    if(status==='idle' && !isDayWorkoutCompleted(workoutDay,source)) return candidate.getTime();
+    const session=source.sessions?.[workoutDay];
+    const status=session?.week===candidateWeekKey?session.status:'idle';
+    if(status==='idle' && !isDayWorkoutCompleted(workoutDay,source,candidateWeekKey)) return candidate.getTime();
   }
   // Fallback seguro: próxima meia-noite, caso não haja treino aberto na janela.
   return new Date(fromDate.getFullYear(),fromDate.getMonth(),fromDate.getDate()+1,0,0,0,0).getTime();
@@ -6262,10 +6299,20 @@ function localDateKey(date=new Date()){
   return date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0')+'-'+String(date.getDate()).padStart(2,'0');
 }
 
+function captureWorkoutCalendar(start=new Date()){
+ const dayStart=new Date(start),notice=new Date(start),cutoff=new Date(start);dayStart.setHours(0,0,0,0);notice.setHours(23,30,0,0);cutoff.setHours(23,59,0,0);
+ return {date:localDateKey(start),week:weeklyDateKey(weeklyStart(start)),zone:Intl.DateTimeFormat().resolvedOptions().timeZone,dayStartAt:+dayStart,noticeAt:+notice,cutoffAt:+cutoff};
+}
+function workoutDeadline(session,hour=23,minute=59){
+ const stored=minute===30?session?.calendar?.noticeAt:session?.calendar?.cutoffAt;
+ if(Number.isFinite(stored))return new Date(stored);
+ // Legacy open sessions have no recorded timezone; use the available local reference.
+ const d=new Date(session?.startedAt);d.setHours(hour,minute,0,0);return d;
+}
 function actionDeadline(session){
- if(session?.status!=='finished'||session.week!==weekKey())return 0;
+ if(session?.status!=='finished'||(!session.calendar&&session.week!==weekKey()))return 0;
  const t=Date.parse(session.finishedAt||'');if(!Number.isFinite(t))return 0;
- const d=new Date(t);d.setHours(23,59,0,0);
+ const d=session.calendar?workoutDeadline(session):new Date(t);if(!session.calendar)d.setHours(23,59,0,0);
  return Math.min(Number(session.returnExpiresAt??session.resetExpiresAt)||0,t+600000,d.getTime());
 }
 function protectedWorkoutDay(){return days.find(d=>actionDeadline(state.sessions?.[d])>Date.now())||null;}
@@ -6312,11 +6359,11 @@ if(state.buildMode||editingWorkout)return;
 // Shared domain mutation: start without publishing a state or writing storage.
 function prepareStartedWorkout(state,day){
   if(!days.includes(day)||state.buildMode||state.editRollback||days.some(d=>actionDeadline(state.sessions?.[d])>Date.now()))throw Error('Treino indisponível');
-  const cutoff=new Date();cutoff.setHours(23,59,0,0);
-  if(Date.now()>=+cutoff||clockUnsafe110()||!(state.workouts[day]||[]).length||duplicateLinks(state.workouts).length||(state.workouts[day]||[]).some(e=>libraryMissing(e,state).length))throw Error('Treino indisponível');
+  const started=new Date(),calendar=captureWorkoutCalendar(started);
+  if(+started>=calendar.cutoffAt||clockUnsafe110()||!(state.workouts[day]||[]).length||duplicateLinks(state.workouts).length||(state.workouts[day]||[]).some(e=>libraryMissing(e,state).length))throw Error('Treino indisponível');
   if(getWorkoutStatusForDay(day,state)!=='idle'||days.some(d=>d!==day&&isWorkoutOpenStatus(getWorkoutStatusForDay(d,state))))throw Error('Já existe treino em andamento ou concluído');
   const session=state.sessions[day];
-  const weeklyProgress=(state.weeklyChecks||={})[weekKey()]||={};
+  const weeklyProgress=(state.weeklyChecks||={})[calendar.week]||={};
   const dayProgressSnapshot={};
   Object.keys(weeklyProgress).filter(key=>key.startsWith(day+'_')).forEach(key=>{
     dayProgressSnapshot[key]=structuredClone(weeklyProgress[key]);
@@ -6331,7 +6378,9 @@ function prepareStartedWorkout(state,day){
   session.cancelAvailableUntil=null;
   session.status='active';
   session.performedLoads={};
-  session.startedAt=new Date().toISOString();
+  session.startedAt=started.toISOString();
+  session.calendar=calendar;
+  session.week=session.calendar.week;
   session.finishedAt=null;
   session.resetExpiresAt=null;
   const todayName={1:'Segunda',2:'Terça',3:'Quarta',4:'Quinta',5:'Sexta',6:'Sábado'}[new Date().getDay()];
@@ -6351,7 +6400,7 @@ if(state.buildMode)return;
   const session=options.targetDay ? state.sessions?.[targetDay] : getWorkoutStatus();
   if(!session) return;
   if(!isWorkoutOpenStatus(session.status)) return;
-  const cutoff=new Date(session.startedAt);cutoff.setHours(23,59,0,0);if(!options.automatic&&Number.isFinite(cutoff.getTime())&&Date.now()>=cutoff.getTime()){options={...options,automatic:true};forcedFinishedAt=cutoff.toISOString();}
+  const cutoff=workoutDeadline(session);if(!options.automatic&&Number.isFinite(cutoff.getTime())&&Date.now()>=cutoff.getTime()){options={...options,automatic:true};forcedFinishedAt=cutoff.toISOString();}
   const wk=session.week||weekKey();
   const marks=(state.weeklyChecks[wk]||={});
   if(!(state.workouts[targetDay]||[]).some((e,i)=>(marks[targetDay+'_'+i]||[]).slice(0,Number(e.sets)||1).some(v=>v===true))){
@@ -6405,10 +6454,13 @@ function prepareFinishedWorkout(state,targetDay,options={},forcedFinishedAt=null
   if(!session||!isWorkoutOpenStatus(session.status))throw Error('Não há treino em andamento');
   const marks=state.weeklyChecks?.[session.week||weekKey()]||{};
   if(!(state.workouts[targetDay]||[]).some((e,i)=>(marks[targetDay+'_'+i]||[]).slice(0,Number(e.sets)||1).some(v=>v===true)))throw Error('Nenhuma série realizada');
+  const end=forcedFinishedAt?Date.parse(forcedFinishedAt):Date.now(),limit=+workoutDeadline(session);
+  if(!Number.isFinite(end)||end<Date.parse(session.startedAt)||!Number.isFinite(limit))throw Error('Data de finalização inválida');
+  if(end>=limit){forcedFinishedAt=new Date(limit).toISOString();options={...options,automatic:true};}
   session.status='finished';
   session.cancelAvailableUntil=null;
   session.preStartSnapshot=null;
-  session.finishedAt=forcedFinishedAt||new Date().toISOString();
+  session.finishedAt=forcedFinishedAt||new Date(end).toISOString();
   // Guarda um retrato de todos os exercícios previstos nesta sessão finalizada.
   // Preserva também as séries não realizadas, sem incluí-las nas médias de carga.
   state.completedWorkouts=Array.isArray(state.completedWorkouts)?state.completedWorkouts:[];
@@ -6421,6 +6473,7 @@ function prepareFinishedWorkout(state,targetDay,options={},forcedFinishedAt=null
     // Registra cada série confirmada individualmente; séries não realizadas ficam vazias.
     const loads=Array.from({length:count},(_,setIndex)=>completed[setIndex]?String(session.performedLoads?.[exercise.id]?.[setIndex]??(exercise.loads||[])[setIndex]??'').trim():'');
     const measureUnit123=exerciseUnit123(exercise,state);
+    if(completed.some((done,j)=>done&&!validUnitValue123(loads[j],measureUnit123)))throw Error('Série realizada sem carga ou tempo válido');
     const numericLoads=loads.filter(value=>value!=='').map(value=>measureUnit123==='time'?parseTimeMinutes(value):weeklyNumber(value)).filter(Number.isFinite);
     return [{
       exerciseId:exercise.id||(exercise.id='exercise_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,9)),
@@ -6446,6 +6499,7 @@ function prepareFinishedWorkout(state,targetDay,options={},forcedFinishedAt=null
     planningCycle:planningCycle122(state.trainingLibrary.current),
     trainingName:state.trainingLibrary.current.name,
     week:session.week||weekKey(),
+    ...(session.calendar?{calendar:structuredClone(session.calendar)}:{}),
     startedAt:session.startedAt,
     finishedAt:session.finishedAt,
     durationMs:Math.max(0,Date.parse(session.finishedAt)-Date.parse(session.startedAt)-(Number(session.excludedMs)||0)),
@@ -6464,11 +6518,11 @@ function prepareFinishedWorkout(state,targetDay,options={},forcedFinishedAt=null
   return state;
 }
 
-function isDayWorkoutCompleted(targetDay, source=state){
+function isDayWorkoutCompleted(targetDay, source=state, targetWeek=weekKey()){
   const exercises=source.workouts[targetDay]||[];
-  if(source.sessions?.[targetDay]?.week===weekKey()&&source.sessions[targetDay].status==='finished')return true;
+  if(source.sessions?.[targetDay]?.week===targetWeek&&source.sessions[targetDay].status==='finished')return true;
   if(!exercises.length) return false;
-  const checks=source===state?weekData():(source.weeklyChecks?.[weekKey()]||{});
+  const checks=source.weeklyChecks?.[targetWeek]||{};
   return exercises.every((exercise,index)=>{
     const setCount=+exercise.sets||1;
     const completed=checks[targetDay+'_'+index];
@@ -6483,7 +6537,7 @@ function getWorkoutStatusForDay(targetDay,source=state){
 source.sessions=source.sessions||{};
 const currentWeek=weekKey();
 let session=source.sessions[targetDay];
-if(!session || (session.week!==currentWeek && !isWorkoutOpenStatus(session.status))){
+if(!session || (session.week!==currentWeek && !isWorkoutOpenStatus(session.status) && actionDeadline(session)<=Date.now())){
 session={status:'idle',startedAt:null,finishedAt:null,resetExpiresAt:null,restartCount:0,week:currentWeek,cancelOpportunityConsumed:false,cancelAvailableUntil:null,preStartSnapshot:null};
 source.sessions[targetDay]=session;
 }
@@ -7108,9 +7162,8 @@ function validLoad110(e,j,x=state){return !!e&&validUnitValue123(e.loads?.[j],ex
 function allowWorkoutMarks122(){
  const session=getWorkoutStatus();
  if(!isWorkoutOpenStatus(session.status))return false;
- const cutoff=new Date(session.startedAt);
+ const cutoff=workoutDeadline(session);
  if(Number.isFinite(cutoff.getTime())){
-  cutoff.setHours(23,59,0,0);
   if(Date.now()>=cutoff.getTime()){
    finishWorkout({targetDay:day,finishedAt:cutoff.toISOString(),automatic:true});
    return false;
@@ -7122,7 +7175,7 @@ function allowWorkoutMarks122(){
 function prepareSetMark(source,targetDay,i,j,v){
  const e=source.workouts[targetDay]?.[i],session=source.sessions?.[targetDay];
  if(!e||!Number.isInteger(i)||!Number.isInteger(j)||j<0||j>=Number(e.sets||1)||typeof v!=='boolean'||!isWorkoutOpenStatus(session?.status)||source.buildMode||source.editRollback)throw Error('Série indisponível');
- const cutoff=new Date(session.startedAt);cutoff.setHours(23,59,0,0);
+ const cutoff=workoutDeadline(session);
  if(!Number.isFinite(+cutoff)||Date.now()>=+cutoff||clockUnsafe110()||(v&&!validLoad110(e,j,source)))throw Error('Série indisponível');
  const weeks=source.weeklyChecks||={},current=weekKey(),data=weeks[current]||={};
  const target=session.week!==current?(weeks[session.week]||={}):data;
@@ -7144,7 +7197,10 @@ function prepareExerciseMarks(source,targetDay,i){
  if(!exercise||!Number.isInteger(i)||!isWorkoutOpenStatus(session?.status)||source.buildMode||source.editRollback)throw Error('Exercício indisponível');
  const checks=checksFor(targetDay,i,source),count=+exercise.sets||1;
  const alreadyDone=Array.from({length:count},(_,j)=>checks[j]===true).every(Boolean);
- for(let j=0;j<count;j++)prepareSetMark(source,targetDay,i,j,!alreadyDone&&validLoad110(exercise,j,source));
+ for(let j=0;j<count;j++){
+  if(alreadyDone)prepareSetMark(source,targetDay,i,j,false);
+  else if(checks[j]!==true&&validLoad110(exercise,j,source))prepareSetMark(source,targetDay,i,j,true);
+ }
  return alreadyDone;
 }
 function toggleSet(i,j,v){
@@ -9642,7 +9698,8 @@ function prepareBackupPayload(source,profile,settings,now=new Date()){
  const x=structuredClone(source),p=structuredClone(profile);
  validateBackupProfile(p);validateBackupSettings(settings);
  if(!isValidWorkoutData(x)||auditIntegrity138(x).length)throw Error('Dados inconsistentes');
- return {...x,futureAdjustments:x.futureAdjustments||[],futureDraft:undefined,auditDraftGeneration138:undefined,backupProfile:p,backupSettings:structuredClone(settings),backupExportedAt:now.toISOString()};
+ for(const {exercise,index} of missingHistoricalLoads(x)){exercise.legacyMissingLoads||=[];if(!exercise.legacyMissingLoads.includes(index))exercise.legacyMissingLoads.push(index);}
+ return {...x,appSchema:113,backupFormat:2,futureAdjustments:x.futureAdjustments||[],futureDraft:undefined,auditDraftGeneration138:undefined,backupProfile:p,backupSettings:structuredClone(settings),backupExportedAt:now.toISOString()};
 }
 function requestIndexedDBBackupDownload(raw){
  let url=null;
@@ -9695,15 +9752,15 @@ setTimeout(
 
 function backupDateLabel(v){const d=new Date(v);return Number.isFinite(d.getTime())?d.toLocaleDateString('pt-BR')+' às '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):null;}
 function updateLastBackupExport(){const el=document.getElementById('lastBackupExport');let v=null;try{const raw=globalThis.MeuTreinoWorkoutUI?.active?MeuTreinoWorkoutUI.readSetting('meuTreinoLastExport'):localStorage.getItem('meuTreinoLastExport');if(raw)v=backupDateLabel(raw);}catch(_){}if(el)el.textContent=v?'Última exportação solicitada: '+v+' · confira se o arquivo foi salvo.':'Nenhuma exportação solicitada';}
-function showImportOverview(raw){const rows=[];if(raw.editRollback||raw.buildMode)rows.push(['Modo em andamento',raw.editRollback?'Edição':'Construção']);if(raw.backupExportedAt&&backupDateLabel(raw.backupExportedAt))rows.push(['Data do backup',backupDateLabel(raw.backupExportedAt)]);if(Object.hasOwn(raw,'backupProfile'))rows.push(['Perfil pessoal',raw.backupProfile?'Cadastrado':'Não cadastrado']);if(raw.trainingLibrary?.current)rows.push(['Ficha atual',raw.trainingLibrary.current.name]);if(Array.isArray(raw.trainingLibrary?.archived))rows.push(['Fichas arquivadas',raw.trainingLibrary.archived.length]);if(Array.isArray(raw.exerciseCatalog))rows.push(['Exercícios cadastrados',raw.exerciseCatalog.length]);if(Array.isArray(raw.completedWorkouts))rows.push(['Treinos realizados',raw.completedWorkouts.length]);document.getElementById('importBackupOverview').innerHTML=rows.map(([k,v])=>`<div><span>${esc(k)}</span><strong>${esc(String(v))}</strong></div>`).join('');}
+function showImportOverview(raw,preview={}){const rows=[];if(preview.missingLegacyCount)rows.push(['Atenção: séries legadas sem carga ou tempo',preview.missingLegacyCount+' (marcações preservadas; valores ausentes não entram nas médias)']);if(preview.ignoredSettings?.length)rows.push(['Configurações antigas não reconhecidas',preview.ignoredSettings.join(', ')]);if(raw.editRollback||raw.buildMode)rows.push(['Modo em andamento',raw.editRollback?'Edição':'Construção']);if(raw.backupExportedAt&&backupDateLabel(raw.backupExportedAt))rows.push(['Data do backup',backupDateLabel(raw.backupExportedAt)]);if(Object.hasOwn(raw,'backupProfile'))rows.push(['Perfil pessoal',raw.backupProfile?'Cadastrado':'Não cadastrado']);if(raw.trainingLibrary?.current)rows.push(['Ficha atual',raw.trainingLibrary.current.name]);if(Array.isArray(raw.trainingLibrary?.archived))rows.push(['Fichas arquivadas',raw.trainingLibrary.archived.length]);if(Array.isArray(raw.exerciseCatalog))rows.push(['Exercícios cadastrados',raw.exerciseCatalog.length]);if(Array.isArray(raw.completedWorkouts))rows.push(['Treinos realizados',raw.completedWorkouts.length]);document.getElementById('importBackupOverview').innerHTML=rows.map(([k,v])=>`<div><span>${esc(k)}</span><strong>${esc(String(v))}</strong></div>`).join('');}
 let pendingImportedBackup=null;
 function closeImportBackupDialog(){
   pendingImportedBackup=null;
   document.getElementById('importBackupConfirm').hidden=true;
 }
 function prepareBackupImport(raw,fallbackMarkers=[]){
- const parsed=JSON.parse(raw);if(Number(parsed?.appSchema||0)>112)throw Error('Versão incompatível');if(!parsed||typeof parsed!=='object'||!parsed.workouts)throw Error('Arquivo incompatível');if(!isValidWorkoutData(parsed))throw Error('Dados inconsistentes');const dupNames=(parsed.exerciseCatalog||[]).filter((e,i,a)=>a.findIndex(v=>exerciseVariationSignature(v)===exerciseVariationSignature(e))<i).map(e=>e.name);const dupLinks=duplicateLinks(parsed.workouts);if(dupNames.length||dupLinks.length)throw Error('Duplicidades: '+[...new Set([...dupNames,...dupLinks.map(v=>typeof v==='string'?v:v.exercise?.name||'vínculo repetido')])].join(', '));const hasProfile=Object.prototype.hasOwnProperty.call(parsed,'backupProfile');const profile=parsed.backupProfile;if(hasProfile)validateBackupProfile(profile);const settings=validateBackupSettings(parsed.backupSettings);delete parsed.backupProfile;delete parsed.backupSettings;const overview=structuredClone({...parsed,...(hasProfile?{backupProfile:profile}:{})});delete parsed.backupExportedAt;if(Number(parsed.appSchema||0)>112)throw Error('Versão incompatível');ensureUnits123(parsed);const invalidFields=auditInvalidBackupLoads(parsed);if(invalidFields.length)throw Error('Cargas inválidas: '+invalidFields.join('; '));auditDeduplicate138(parsed);const imported=normalizeState(parsed);imported.appSchema=112;const integrity138=auditIntegrity138(imported);if(integrity138.length)throw Error('Histórico inconsistente: '+integrity138.slice(0,8).join('; '));const markerSource=Array.isArray(imported.newExercisePickerSignatures)?imported.newExercisePickerSignatures:Object.hasOwn(settings,'smartWorkoutNewExercisePickerSignatures')?JSON.parse(settings.smartWorkoutNewExercisePickerSignatures||'[]'):fallbackMarkers;imported.newExercisePickerSignatures=[...normalizedNewMarkers(markerSource,imported.exerciseCatalog)];if(!isValidWorkoutData(imported)||duplicateLinks(imported.workouts).length||new Set(imported.exerciseCatalog.map(exerciseVariationSignature)).size!==imported.exerciseCatalog.length||Object.values(imported.sessions).filter(v=>isWorkoutOpenStatus(v.status)).length>1)throw Error('Backup incompatível');
- return {imported,hasProfile,profile,settings,overview,hasFuture:Array.isArray(parsed.futureAdjustments)};
+ const parsed=JSON.parse(raw);const format=parsed?.backupFormat;const currentFormat=format===2||Number(parsed?.appSchema||0)>=113;if(format!==undefined&&format!==2)throw Error('Versão incompatível');if(Number(parsed?.appSchema||0)>113)throw Error('Versão incompatível');if(!parsed||typeof parsed!=='object'||!parsed.workouts)throw Error('Arquivo incompatível');if(!isValidWorkoutData(parsed))throw Error('Dados inconsistentes');const dupNames=(parsed.exerciseCatalog||[]).filter((e,i,a)=>a.findIndex(v=>exerciseVariationSignature(v)===exerciseVariationSignature(e))<i).map(e=>e.name);const dupLinks=duplicateLinks(parsed.workouts);if(dupNames.length||dupLinks.length)throw Error('Duplicidades: '+[...new Set([...dupNames,...dupLinks.map(v=>typeof v==='string'?v:v.exercise?.name||'vínculo repetido')])].join(', '));const hasProfile=Object.prototype.hasOwnProperty.call(parsed,'backupProfile');const profile=parsed.backupProfile;if(hasProfile)validateBackupProfile(profile);const settings=validateBackupSettings(parsed.backupSettings);const ignoredSettings=Object.keys(parsed.backupSettings||{}).filter(k=>!backupSettingKeys().includes(k));if(currentFormat&&ignoredSettings.length)throw Error('Versão incompatível');delete parsed.backupFormat;delete parsed.backupProfile;delete parsed.backupSettings;const overview=structuredClone({...parsed,...(hasProfile?{backupProfile:profile}:{})});delete parsed.backupExportedAt;if(Number(parsed.appSchema||0)>113)throw Error('Versão incompatível');ensureUnits123(parsed);const invalidFields=auditInvalidBackupLoads(parsed);if(invalidFields.length)throw Error('Cargas inválidas: '+invalidFields.join('; '));auditDeduplicate138(parsed);const calendarIssues=historicalCalendarIssues(parsed);if(calendarIssues.length)throw Error('Histórico inconsistente: '+calendarIssues.slice(0,8).join('; '));const missing=missingHistoricalLoads(parsed);for(const {workout,exercise,index} of missing){if(workout.calendar||currentFormat&&!(Array.isArray(exercise.legacyMissingLoads)&&exercise.legacyMissingLoads.includes(index)))throw Error('Histórico inconsistente: série realizada sem carga ou tempo');exercise.legacyMissingLoads||=[];if(!exercise.legacyMissingLoads.includes(index))exercise.legacyMissingLoads.push(index);}const imported=normalizeState(parsed);imported.appSchema=113;const integrity138=auditIntegrity138(imported);if(integrity138.length)throw Error('Histórico inconsistente: '+integrity138.slice(0,8).join('; '));const markerSource=Array.isArray(imported.newExercisePickerSignatures)?imported.newExercisePickerSignatures:Object.hasOwn(settings,'smartWorkoutNewExercisePickerSignatures')?JSON.parse(settings.smartWorkoutNewExercisePickerSignatures||'[]'):fallbackMarkers;imported.newExercisePickerSignatures=[...normalizedNewMarkers(markerSource,imported.exerciseCatalog)];if(!isValidWorkoutData(imported)||duplicateLinks(imported.workouts).length||new Set(imported.exerciseCatalog.map(exerciseVariationSignature)).size!==imported.exerciseCatalog.length||Object.values(imported.sessions).filter(v=>isWorkoutOpenStatus(v.status)).length>1)throw Error('Backup incompatível');
+ return {imported,hasProfile,profile,settings,overview,missingLegacyCount:missing.length,ignoredSettings,hasFuture:Array.isArray(parsed.futureAdjustments)};
 }
 function prepareBackupRestore(preview,local,choices){
  const imported=structuredClone(preview.imported);
@@ -9720,7 +9777,7 @@ function prepareBackupRestore(preview,local,choices){
 function importData(file){
  if(hasWorkoutInProgress()){ruleBusy();return;}if(state.buildMode||editingWorkout)return;
  const r=new FileReader();window.meuTreinoReadingBackup=true;r.addEventListener("loadend",()=>{window.meuTreinoReadingBackup=false;});const invalid=()=>showCatalogNotice('Backup inválido','O arquivo selecionado está corrompido ou é incompatível com o aplicativo. Nenhum dado foi alterado.');
- r.onload=()=>{try{const preview=globalThis.MeuTreinoWorkoutUI?.active?MeuTreinoWorkoutUI.previewBackup(r.result):prepareBackupImport(r.result,[...newExercisePickerSignatures]);const {imported,hasProfile,profile,settings,overview,hasFuture}=preview;showImportOverview(overview);if(protectedWorkoutDay()||hasWorkoutInProgress()){return;}if(state.buildMode||editingWorkout)return;pendingImportedBackup={imported,hasProfile,profile,settings,raw:preview.raw,expectedRevision:preview.expectedRevision};const pr=document.getElementById('auditRestoreProfile'),lay=document.getElementById('auditRestoreLayout');pr.checked=false;pr.disabled=!hasProfile;lay.disabled=!Object.hasOwn(settings,'smartWorkoutUiState_v1')&&!Object.hasOwn(settings,'meuTreinoMenuDescriptionsExpanded');lay.checked=!lay.disabled;const fa=document.getElementById('auditRestoreFuture');fa.disabled=!hasFuture;fa.checked=!fa.disabled;refreshFutureImportPreview();document.getElementById('importBackupConfirm').hidden=false;}catch(e){console.warn(e);const msg=e.message||'';if(msg==='Versão incompatível')showCatalogNotice('Backup de versão mais recente','Atualize o aplicativo antes de importar. Nenhum dado foi alterado.');else if(e instanceof SyntaxError)showCatalogNotice('Arquivo danificado','Não foi possível ler o JSON do backup. Nenhum dado foi alterado.');else if(msg.startsWith('Duplicidades:'))showCatalogNotice('Cadastros duplicados',msg+'. Corrija os registros na versão de origem. Nenhum dado foi alterado.');else if(msg.startsWith('Histórico inconsistente:'))showCatalogNotice('Dados históricos inconsistentes',msg+'. Nenhum dado foi alterado.');else if(msg.startsWith('Cargas inválidas:'))showCatalogNotice('Cargas ou tempos inválidos',msg+'. Corrija no arquivo de origem antes de importar. Nenhum dado foi alterado.');else if(msg==='Arquivo incompatível')showCatalogNotice('Arquivo incompatível','O arquivo não foi reconhecido como backup do Meu Treino. Nenhum dado foi alterado.');else showCatalogNotice('Dados inconsistentes','Não foi possível validar os dados do backup. Nenhum dado foi alterado.');}};r.onerror=invalid;r.readAsText(file);
+ r.onload=()=>{try{const preview=globalThis.MeuTreinoWorkoutUI?.active?MeuTreinoWorkoutUI.previewBackup(r.result):prepareBackupImport(r.result,[...newExercisePickerSignatures]);const {imported,hasProfile,profile,settings,overview,hasFuture}=preview;showImportOverview(overview,preview);if(protectedWorkoutDay()||hasWorkoutInProgress()){return;}if(state.buildMode||editingWorkout)return;pendingImportedBackup={imported,hasProfile,profile,settings,raw:preview.raw,expectedRevision:preview.expectedRevision};const pr=document.getElementById('auditRestoreProfile'),lay=document.getElementById('auditRestoreLayout');pr.checked=false;pr.disabled=!hasProfile;lay.disabled=!Object.hasOwn(settings,'smartWorkoutUiState_v1')&&!Object.hasOwn(settings,'meuTreinoMenuDescriptionsExpanded');lay.checked=!lay.disabled;const fa=document.getElementById('auditRestoreFuture');fa.disabled=!hasFuture;fa.checked=!fa.disabled;refreshFutureImportPreview();document.getElementById('importBackupConfirm').hidden=false;}catch(e){console.warn(e);const msg=e.message||'';if(msg==='Versão incompatível')showCatalogNotice('Backup de versão mais recente','Atualize o aplicativo antes de importar. Nenhum dado foi alterado.');else if(e instanceof SyntaxError)showCatalogNotice('Arquivo danificado','Não foi possível ler o JSON do backup. Nenhum dado foi alterado.');else if(msg.startsWith('Duplicidades:'))showCatalogNotice('Cadastros duplicados',msg+'. Corrija os registros na versão de origem. Nenhum dado foi alterado.');else if(msg.startsWith('Histórico inconsistente:'))showCatalogNotice('Dados históricos inconsistentes',msg+'. Nenhum dado foi alterado.');else if(msg.startsWith('Cargas inválidas:'))showCatalogNotice('Cargas ou tempos inválidos',msg+'. Corrija no arquivo de origem antes de importar. Nenhum dado foi alterado.');else if(msg==='Arquivo incompatível')showCatalogNotice('Arquivo incompatível','O arquivo não foi reconhecido como backup do Meu Treino. Nenhum dado foi alterado.');else showCatalogNotice('Dados inconsistentes','Não foi possível validar os dados do backup. Nenhum dado foi alterado.');}};r.onerror=invalid;r.readAsText(file);
 }
 function confirmImportBackup(){if(protectedWorkoutDay())return;
  if(!pendingImportedBackup||unsaved110||protectedWorkoutDay())return;
@@ -9794,8 +9851,6 @@ document.getElementById('summaryFilterSelect').addEventListener('change',event=>
   persistUiState();
 });
 document.getElementById('summaryContent').addEventListener('change',event=>{
-  if(event.target.id==='summaryLoadExercise') summaryLoadGroupIndex=event.target.value;
-  if(event.target.id==='summaryLoadExercise') renderSummaryPage();
 });
 document.getElementById('closeInfoCatalogBtn').onclick=()=>{const fields=[...document.querySelectorAll('#infoCatalogModal .catalog-entry input')].filter(e=>e.value.trim());if(fields.length)ruleConfirm('Alterações não salvas','Existem informações digitadas que ainda não foram cadastradas. Ao sair, elas serão descartadas.',()=>{fields.forEach(e=>e.value='');closeInfoCatalog();},()=>{},['Continuar','Descartar']);else closeInfoCatalog();};
 document.querySelectorAll('[data-catalog-add]').forEach(button=>button.addEventListener('click',()=>addCatalogValue(button.dataset.catalogAdd)));
@@ -10712,7 +10767,6 @@ function closeWeeklyEvolution(){
 // RESUMO GERAL DOS TREINOS ATIVOS
 // ========================================
 let activeSummaryFilter='days';
-let summaryLoadGroupIndex='0';
 // Persistência da navegação: independe do ciclo de vida da página.
 const UI_STATE_KEY='smartWorkoutUiState_v1';
 function readUiState(){
@@ -10765,25 +10819,6 @@ function restoreUiState(){
 }
 
 
-function summaryExerciseSignature(ex){
-  return [ex?.name,ex?.muscle,ex?.equipment,ex?.execution,ex?.grip]
-    .map(value=>comparisonKey(value)).join('|');
-}
-
-function getActiveSummaryExercises(){
-  const groups=new Map();
-  days.forEach(dayName=>{
-    (consultationWorkouts120()[dayName]||[]).forEach(ex=>{
-      const signature=summaryExerciseSignature(ex);
-      if(!groups.has(signature)) groups.set(signature,{signature,name:ex.name||'Exercício',muscle:ex.muscle||'-',equipment:ex.equipment||'-',execution:ex.execution||'-',grip:ex.grip||'-',ids:[],entries:[]});
-      const group=groups.get(signature);
-      if(ex.id && !group.ids.includes(ex.id)) group.ids.push(ex.id);
-      group.entries.push({day:dayName,exercise:ex});
-    });
-  });
-  return [...groups.values()].sort((a,b)=>String(a.name).localeCompare(String(b.name),'pt-BR'));
-}
-
 function summaryMetricCards(activeEntries){
   const total=activeEntries.length;
   const activeDays=days.filter(dayName=>(consultationWorkouts120()[dayName]||[]).length>0).length;
@@ -10832,68 +10867,6 @@ function summaryMuscleSetsMarkup(){
   return `<div class="summary-distribution-list">${rows.map(([label,value])=>`<div class="summary-distribution-row"><div class="summary-distribution-label"><strong>${esc(label)} <small style="color:var(--muted);font-size:10px;font-weight:500">· ${value.exercises} ${value.exercises===1?'exercício':'exercícios'}</small></strong><b>${value.sets} ${value.sets===1?'série':'séries'}</b></div><div class="summary-bar-track"><i style="width:${(value.sets/max*100).toFixed(1)}%"></i></div></div>`).join('')}</div>`;
 }
 
-function summaryLoadValue(value,aerobic=false){
-  const text=String(value??'').trim();
-  if(!text) return 'Não informada';
-  if(aerobic)return formatTimeValue(text);
-  return /^[-+]?\d+(?:[,.]\d+)?$/.test(text)?text+' kg':text;
-}
-
-function summaryChartMarkup(workouts,aerobic=false){
-  const points=workouts.map((item,index)=>({
-    label:item.day+' '+new Date(item.finishedAt).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'}),
-    value:item.average
-  })).filter(point=>Number.isFinite(point.value));
-  if(!points.length) return '';
-  const width=700,height=220,left=58,right=24,top=22,bottom=48;
-  const min=Math.min(...points.map(point=>point.value)),max=Math.max(...points.map(point=>point.value));
-  const range=max-min||Math.max(Math.abs(max)*.08,1);
-  const x=index=>points.length===1?(left+width-right)/2:left+index*(width-left-right)/Math.max(points.length-1,1);
-  const y=value=>top+(max-value)/range*(height-top-bottom);
-  const coords=points.map((point,index)=>`${x(index).toFixed(1)},${y(point.value).toFixed(1)}`);
-  const yLabels=[0,.5,1].map(r=>{
-    const value=max-r*range,yy=top+r*(height-top-bottom);
-    return `<text x="${left-9}" y="${yy+4}" text-anchor="end">${esc(aerobic?formatDurationLabel(value):Number(value.toFixed(2)).toLocaleString('pt-BR')+' kg')}</text><line x1="${left}" y1="${yy}" x2="${width-right}" y2="${yy}" />`;
-  }).join('');
-  const xLabels=points.map((point,index)=>`<text x="${x(index)}" y="${height-10}" text-anchor="middle">${esc(point.label)}</text>`).join('');
-  const dots=points.map((point,index)=>`<circle cx="${x(index)}" cy="${y(point.value)}" r="5"><title>${esc(point.label)} · média ${(aerobic?formatDurationLabel(point.value):summaryLoadValue(point.value))}</title></circle>`).join('');
-  return `<div class="summary-chart-wrap"><h3>Comparações</h3><svg class="summary-load-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="Comparação da média ${aerobic?'dos tempos':'das cargas'} nos últimos três treinos concluídos"><g class="summary-chart-grid">${yLabels}</g>${points.length>1?`<polyline points="${coords.join(' ')}" />`:''}${dots}<g class="summary-chart-labels">${xLabels}</g></svg></div>`;
-}
-
-function summaryLoadsMarkup(){
-  const groups=getActiveSummaryExercises();
-  if(!groups.length) return `<div class="summary-section-heading"><div><h2>Evolução de carga</h2></div></div><div class="summary-empty-state">Adicione exercícios aos treinos para consultar a evolução das cargas.</div>`;
-  const selectedIndex=Math.min(Math.max(Number(summaryLoadGroupIndex)||0,0),groups.length-1);
-  summaryLoadGroupIndex=String(selectedIndex);
-  const options=groups.map((group,index)=>`<option value="${index}" ${index===selectedIndex?'selected':''}>${esc(group.name)} · ${esc(group.muscle)} · ${esc(group.equipment)}</option>`).join('');
-  const group=groups[selectedIndex];
-  const ids=new Set(group.ids);
-  const units=new Set([isAerobicExercise(group)]);
-  for(const w of state.completedWorkouts||[])for(const e of w.exercises||[])if(ids.has(e.exerciseId))units.add(historicalUnit123(e,state)==='time');
-  const renderUnit=aerobic=>{
-  const recentWorkouts=(state.completedWorkouts||[])
-    .map(workout=>{
-      const exercise=(workout.exercises||[]).find(item=>ids.has(item.exerciseId));
-      if(!exercise||(historicalUnit123(exercise,state)==='time')!==aerobic) return null;
-      const numericLoads=(exercise.loads||[]).filter((value,setIndex)=>Array.isArray(exercise.completedSets)?exercise.completedSets[setIndex]===true:true).map(value=>String(value??'').trim()).filter(value=>value!=='').map(value=>aerobic?parseTimeMinutes(value):Number(value.replace(',','.'))).filter(Number.isFinite);
-      if(!numericLoads.length) return null;
-      return {...workout,exercise,average:numericLoads.reduce((sum,value)=>sum+value,0)/numericLoads.length};
-    })
-    .filter(Boolean)
-    .sort((a,b)=>new Date(a.finishedAt).getTime()-new Date(b.finishedAt).getTime())
-    .slice(-3);
-  const historyMarkup=recentWorkouts.length?`<section class="summary-history-table-wrap"><h3>${recentWorkouts.length===1?'Último treino finalizado':`Últimos ${recentWorkouts.length} treinos finalizados`}</h3><div class="summary-history-list">${[...recentWorkouts].reverse().map((workout,index)=>{
-    const date=new Date(workout.finishedAt).toLocaleDateString('pt-BR',{day:'2-digit',month:'long',year:'numeric'});
-    const chips=(workout.exercise.loads||[]).map((load,setIndex)=>({load,setIndex})).filter(item=>Array.isArray(workout.exercise.completedSets)?workout.exercise.completedSets[item.setIndex]===true:true).map(({load,setIndex})=>`<span>${setIndex+1}: ${esc(summaryLoadValue(load,aerobic))}</span>`).join('');
-    return `<article class="summary-history-session"><div class="summary-history-session-heading"><strong>${esc(workout.day)} · ${esc(date)}</strong><b>Média: ${esc(aerobic?formatDurationLabel(workout.average):summaryLoadValue(workout.average))}</b></div><div class="summary-load-chips">${chips}</div></article>`;
-  }).join('')}</div></section>`:`<div class="summary-empty-state">Ainda não há treinos finalizados com todas as séries deste exercício confirmadas. Finalize um treino após marcar as séries como feitas para registrar as cargas aqui.</div>`;
-  return `${units.size>1?'<h3>'+(aerobic?'Tempo':'Carga (kg)')+'</h3>':''}${recentWorkouts.length?summaryChartMarkup(recentWorkouts,aerobic):''}${historyMarkup}`;
-  };
-  return `<div class="summary-section-heading"><div><h2>Evolução de carga</h2></div></div>
-    <div class="summary-load-filters"><label>Exercício<select id="summaryLoadExercise">${options}</select></label></div>
-    ${[...units].map(renderUnit).join('')}`;
-}
-
 function updateSummaryScrollIndicator(){
   const nav=document.getElementById('summaryTabs');
   const track=document.getElementById('summaryScrollIndicator');
@@ -10928,7 +10901,7 @@ function renderSummaryPage(){
   else if(activeSummaryFilter==='equipment') content.innerHTML=summaryDistributionMarkup('equipment','Uso de equipamentos','Quantidade de exercícios ativos por equipamento.');
   else if(activeSummaryFilter==='execution') content.innerHTML=summaryDistributionMarkup('execution','Estilos de execução','Quantidade de exercícios ativos por tipo de execução.');
   else if(activeSummaryFilter==='grip') content.innerHTML=summaryDistributionMarkup('grip','Distribuição de pegadas','Quantidade de exercícios ativos por estilo de pegada.');
-  else content.innerHTML=summaryLoadsMarkup();
+  else {activeSummaryFilter='days';filterSelect.value='days';content.innerHTML=summaryDayMarkup();}
   setupStyledSelects();
   requestAnimationFrame(updateSummaryScrollIndicator);
 }
@@ -10938,7 +10911,7 @@ function openSummaryPage(restoring=false){
   const page=document.getElementById('summaryPage');
   if(!page) return;
   page.hidden=false;
-  if(!restoring){activeSummaryFilter='days';summaryLoadGroupIndex='0';}
+  if(!restoring){activeSummaryFilter='days';}
   renderSummaryPage();
   if(!restoring) page.scrollTop=0;
   document.body.classList.add('summary-page-open');
@@ -11104,14 +11077,10 @@ document.addEventListener('visibilitychange',()=>{
   const modal=document.getElementById('forgottenWorkoutConfirm');
   const keep=document.getElementById('keepForgottenWorkout');
   const finish=document.getElementById('finishForgottenWorkout');
-  const dayMillis=24*60*60*1000;
   let pendingDay=null;
   function startDate(session){
     const d=new Date(session?.startedAt);
     return Number.isFinite(d.getTime())?d:null;
-  }
-  function cutoff(start,hour,minute){
-    return new Date(start.getFullYear(),start.getMonth(),start.getDate(),hour,minute,0,0);
   }
   function pendingSessions(){
     return days.map(name=>({name,session:state.sessions?.[name]}))
@@ -11122,16 +11091,14 @@ document.addEventListener('visibilitychange',()=>{
     if(globalThis.MeuTreinoStartupPending||typeof state==='undefined'||typeof finishWorkout!=='function'||clockUnsafe110())return;
     const now=new Date();
     for(const item of pendingSessions()){
-      const started=startDate(item.session);
-      const deadline=cutoff(started,23,59);
+      const deadline=workoutDeadline(item.session);
       if(now>=deadline){
         // O encerramento pertence à data original, mesmo se o app reabrir dias depois.
         finishWorkout({targetDay:item.name,finishedAt:deadline.toISOString(),automatic:true});
       }
     }
     const candidate=pendingSessions().find(item=>{
-      const started=startDate(item.session);
-      return now>=cutoff(started,23,30) && now<cutoff(started,23,59)
+      return now>=workoutDeadline(item.session,23,30) && now<workoutDeadline(item.session)
         && item.session.forgottenNoticeDismissedFor!==item.session.startedAt;
     });
     if(candidate){
@@ -11765,7 +11732,7 @@ body.storage-page-open{overflow:hidden}
    <p><strong>Serão mantidos:</strong> <span id="historyReviewKeepMonths"></span>.</p>
    <p><strong>Serão apagados:</strong> <span id="historyReviewDeleteMonths"></span>, além dos registros ainda mais antigos.</p>
   </div>
-  <p>Seus treinos ativos, exercícios cadastrados, cargas atuais, edições, substituições, movimentações, regras e configurações não serão alterados. O histórico de alterações de cargas também será preservado.</p>
+  <p>Seus treinos ativos, exercícios cadastrados, cargas atuais, edições, substituições, movimentações, regras e configurações não serão alterados. As cargas e séries dos registros históricos elegíveis serão excluídas junto com esses registros.</p>
   <p>Nenhum registro será apagado sem sua confirmação.</p>
   <div class="confirm-actions">
    <button type="button" class="btn" onclick="exportData()">Exportar backup</button><button type="button" class="btn" id="historyReviewLater">Agora não</button>
@@ -11774,36 +11741,7 @@ body.storage-page-open{overflow:hidden}
   </div>
  </section>
 </div>
-<script type="text/x-meu-treino">
-/* Protect the last three comparable sessions per exercise/unit, plus the exact
- * current/archived Summary groups and at least one record for each known unit.
- * Keep whole sessions, not fragments; ambiguous identities are retained. */
-function storageSummaryProtected(source,records){
- const keep=new Set(),byId=new Map(),groups=[],positions=new Map(records.map((r,i)=>[r,i]));
- const add=(map,key,record)=>{let a=map.get(key);if(!a)map.set(key,a=[]);a.push(record);};
- for(const w of records){if(!Array.isArray(w.exercises)||!Number.isFinite(Date.parse(w.finishedAt))){keep.add(w);continue;}
-  for(const e of w.exercises){if(!e.exerciseId){keep.add(w);continue;}add(byId,e.exerciseId,w);}
- }
- for(const workouts of [source.workouts,...(source.trainingLibrary?.archived||[]).map(t=>t.snapshot?.workouts)]){
-  const perFicha=new Map();for(const list of Object.values(workouts||{}))for(const e of list||[]){if(!e.id)continue;const key=summaryExerciseSignature(e);let ids=perFicha.get(key);if(!ids)perFicha.set(key,ids=new Set());ids.add(e.id);}
-  groups.push(...perFicha.values());
- }
- const protect=(ids,rows)=>{
-  const units=new Map(),valid=new Map();
-  for(const w of rows){const matching=(w.exercises||[]).filter(e=>ids.has(e.exerciseId));for(const e of matching){const unit=historicalUnit123(e,source)==='time'?'time':'load';add(units,unit,w);}
-   const e=matching[0];if(!e)continue;const unit=historicalUnit123(e,source)==='time'?'time':'load';
-   const has=(e.loads||[]).some((value,i)=>{if(Array.isArray(e.completedSets)&&e.completedSets[i]!==true)return false;const v=String(value??'').trim();return !!v&&Number.isFinite(unit==='time'?parseTimeMinutes(v):Number(v.replace(',','.')));});
-   if(has)add(valid,unit,w);
-  }
-  const newest=(rows,n)=>[...new Set(rows)].sort((a,b)=>Date.parse(a.finishedAt)-Date.parse(b.finishedAt)).slice(-n);
-  for(const rows of units.values())for(const w of newest(rows,1))keep.add(w);
-  for(const rows of valid.values())for(const w of newest(rows,3))keep.add(w);
- };
- for(const [id,rows] of byId)protect(new Set([id]),rows);
- for(const ids of groups){if(ids.size<2)continue;const relevant=new Set();for(const id of ids)for(const w of byId.get(id)||[])relevant.add(w);protect(ids,[...relevant].sort((a,b)=>positions.get(a)-positions.get(b)));}
- return keep;
-}
-function storageLogicalBreakdown(values,legacy){
+<script type="text/x-meu-treino">function storageLogicalBreakdown(values,legacy){
  const enc=new TextEncoder(),size=v=>enc.encode(v).length,rows=new Map(),add=(k,n)=>rows.set(k,(rows.get(k)||0)+n);
  const types={completedWorkouts:'Histórico de treinos',weeklyChecks:'Marcações semanais',weeklyPlans:'Planejamentos semanais',sessions:'Sessões',loadHistory:'Histórico de cargas',workouts:'Fichas e exercícios',trainingLibrary:'Fichas e exercícios',exerciseCatalog:'Cadastros',catalogs:'Cadastros',equipmentPrepositions:'Cadastros',futureAdjustments:'Ajustes Futuros e rascunhos',futureDraft:'Ajustes Futuros e rascunhos'};
  const classify=(obj,raw)=>{let assigned=0;for(const [k,v] of Object.entries(obj)){const n=size(JSON.stringify(v));let nested=0;if(k==='trainingLibrary')for(const t of v?.archived||[])for(const f of ['weeklyChecks','weeklyPlans','sessions'])if(t.snapshot?.[f]!=null){const b=size(JSON.stringify(t.snapshot[f]));add(types[f],b);nested+=b;}add(types[k]||'Outros dados da base',n-nested);assigned+=n;}add('Outros dados da base',Math.max(0,size(raw)-assigned));};
@@ -11818,10 +11756,10 @@ function storageLogicalBreakdown(values,legacy){
 }
 
 
-function historyCleanupPlan(source,now=new Date(),protectSummary=true){
+function historyCleanupPlan(source,now=new Date()){
  const cutoff=new Date(now.getFullYear(),now.getMonth()-6,1),next=structuredClone(source);
  const keepWeek=k=>auditKeepWeek138(k,cutoff);
- const removed={workouts:0,checkWeeks:0,planWeeks:0,sessions:0};
+ const removed={workouts:0,checkWeeks:0,planWeeks:0,sessions:0,legacyLoads:0};
  const prune=x=>{
   for(const [key,count] of [['weeklyChecks','checkWeeks'],['weeklyPlans','planWeeks']])if(x[key]){
    const entries=Object.entries(x[key]),kept=entries.filter(([k])=>keepWeek(k));
@@ -11832,13 +11770,23 @@ function historyCleanupPlan(source,now=new Date(),protectSummary=true){
  prune(next);next.skipWeeklyGapRecovery=true;
  for(const t of next.trainingLibrary.archived)prune(t.snapshot);
  const original=next.completedWorkouts||[];
- const protectedRecords=protectSummary?storageSummaryProtected(source,original):new Set();
- const keepRecord=w=>{const t=new Date(w.finishedAt||w.startedAt);const wk=w.week||(Number.isFinite(+t)?weeklyDateKey(weeklyStart(t)):null);return !wk||keepWeek(wk);};
- next.completedWorkouts=original.filter(w=>protectedRecords.has(w)||keepRecord(w));
+ const keepRecord=w=>{
+  if(!w||typeof w!=='object')return true;
+  if(w.week!==undefined)return !auditWeekKey138(w.week)||keepWeek(w.week);
+  const raw=w.finishedAt||w.startedAt||w.date;if(typeof raw!=='string'||!/^\d{4}-\d{2}-\d{2}(?:T|$)/.test(raw))return true;
+  const civil=raw.slice(0,10),d=new Date(civil+'T12:00:00');if(!Number.isFinite(+d)||weeklyDateKey(d)!==civil)return true;
+  // An ISO instant without a stored civil week can straddle a boundary in another timezone.
+  // Delete only if even the latest plausible civil date is outside the retained period.
+  if(raw.length>10&&/(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw)){const instant=Date.parse(raw);if(!Number.isFinite(instant))return true;const latest=new Date(instant+14*3600000);latest.setUTCDate(latest.getUTCDate()-latest.getUTCDay());return keepWeek(latest.toISOString().slice(0,10));}
+  return keepWeek(weeklyDateKey(weeklyStart(d)));
+ };
+ next.completedWorkouts=original.filter(keepRecord);
+ const oldLoads=next.loadHistory||[];next.loadHistory=oldLoads.filter(keepRecord);
+ removed.legacyLoads=oldLoads.length-next.loadHistory.length;
  removed.workouts=original.length-next.completedWorkouts.length;
  const count=Object.values(removed).reduce((a,b)=>a+b,0);
  const bytes=Math.max(0,new TextEncoder().encode(JSON.stringify(source)).length-new TextEncoder().encode(JSON.stringify(next)).length);
- return {candidate:next,cutoff:localHistoryDate(cutoff),removed,count,estimatedBytes:bytes,protectedWorkouts:[...protectedRecords].filter(w=>!keepRecord(w)).length};
+ return {candidate:next,cutoff:localHistoryDate(cutoff),removed,count,estimatedBytes:bytes};
 }
 function localHistoryDate(d){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');}
 
@@ -11855,13 +11803,13 @@ function localHistoryDate(d){return [d.getFullYear(),String(d.getMonth()+1).padS
   if(auditBusy(prompt))return;
   const ui=globalThis.MeuTreinoWorkoutUI;let preview;try{preview=ui?.active?ui.previewHistoryCleanup():historyCleanupPlan(state);}catch(_){showCatalogNotice('Limpeza indisponível','Conclua as operações em andamento antes de continuar.');return;}
   if(!preview.count){showCatalogNotice('Históricos revisados','Não há registros antigos elegíveis para exclusão.');return;}
-  const msg='Serão removidos registros de semanas inteiramente anteriores a '+preview.cutoff.split('-').reverse().join('/')+': '+preview.removed.workouts+' treino(s), '+preview.removed.checkWeeks+' semana(s) de marcações, '+preview.removed.planWeeks+' semana(s) de planejamento e '+preview.removed.sessions+' sessão(ões), incluindo fichas arquivadas. Treinos antigos necessários ao resumo preservados: '+preview.protectedWorkouts+'. Redução estimada dos dados: '+(preview.estimatedBytes/1024).toLocaleString('pt-BR',{maximumFractionDigits:1})+' KiB (não é garantia de espaço liberado). Recomendamos exportar um backup antes de continuar. Fichas, exercícios, atributos e histórico de cargas serão preservados.';
+  const msg='Serão removidos registros de semanas inteiramente anteriores a '+preview.cutoff.split('-').reverse().join('/')+': '+preview.removed.workouts+' treino(s), '+preview.removed.checkWeeks+' semana(s) de marcações, '+preview.removed.planWeeks+' semana(s) de planejamento e '+preview.removed.sessions+' sessão(ões), incluindo fichas arquivadas. Registros legados de carga elegíveis: '+preview.removed.legacyLoads+'. Redução estimada dos dados: '+(preview.estimatedBytes/1024).toLocaleString('pt-BR',{maximumFractionDigits:1})+' KiB (não é garantia de espaço liberado). Recomendamos exportar um backup antes de continuar. Fichas, exercícios e atributos serão preservados. As cargas dos registros elegíveis serão excluídas junto com eles.';
   const expected=auditCanonical138(state);
   ruleConfirm('Apagar históricos antigos',msg,()=>{
-   if(ui?.active){if(auditBusy(prompt)){showCatalogNotice('Limpeza indisponível','Conclua as operações em andamento e abra novamente a prévia.');return;}ui.route('cleanupHistory',{expectedRevision:preview.revision,expectedCutoff:preview.cutoff,confirmed:true},()=>{prompt.hidden=true;showCatalogNotice('Históricos revisados','Registros antigos excluídos. Fichas, cadastro e histórico de cargas preservados.');});return;}
+   if(ui?.active){if(auditBusy(prompt)){showCatalogNotice('Limpeza indisponível','Conclua as operações em andamento e abra novamente a prévia.');return;}ui.route('cleanupHistory',{expectedRevision:preview.revision,expectedCutoff:preview.cutoff,confirmed:true},()=>{prompt.hidden=true;showCatalogNotice('Históricos revisados','Registros antigos excluídos. Fichas e cadastro preservados.');});return;}
    if(auditBusy(prompt)||auditCanonical138(state)!==expected)return;
    const next=historyCleanupPlan(state).candidate;state=next;if(!save())return;
-   try{localStorage.setItem('smartWorkoutRecoveryV2',durableState);if(localStorage.getItem('smartWorkoutRecoveryV2')!==durableState)throw Error('Cópia não confirmada');undoHistory.length=0;pendingUndoEntry=null;persistUndoHistory();hideUndo();close(365);render();showCatalogNotice('Históricos revisados','Registros antigos excluídos. Fichas, cadastro e histórico de cargas preservados.');}
+   try{localStorage.setItem('smartWorkoutRecoveryV2',durableState);if(localStorage.getItem('smartWorkoutRecoveryV2')!==durableState)throw Error('Cópia não confirmada');undoHistory.length=0;pendingUndoEntry=null;persistUndoHistory();hideUndo();close(365);render();showCatalogNotice('Históricos revisados','Registros antigos excluídos. Fichas e cadastro preservados.');}
    catch(e){close(30);showCatalogNotice('Limpeza parcial','Os dados principais foram salvos, mas não foi possível confirmar a atualização das cópias internas. Exporte um backup.');}
   });
  };
@@ -11894,7 +11842,7 @@ function localHistoryDate(d){return [d.getFullYear(),String(d.getMonth()+1).padS
    const measurement=disclosure(body,'Como os valores são calculados','measurement');note(measurement,'O tamanho lógico não inclui chaves, índices, overhead ou arquivos do aplicativo. A estimativa do navegador pode incluir outros dados da origem, inclusive cache. A cota pode variar.');
    const list=disclosure(body,'Detalhamento dos dados','categories');for(const row of data.rows)line(list,row.label,fmt(row.bytes));
    const clean=block('Limpeza de históricos');note(clean,'Mantém os seis últimos meses completos, o mês atual e a semana de transição. Nenhuma exclusão automática.');
-   const rules=block('O que será preservado');note(rules,'Fichas, cadastros, cargas, ajustes e registros necessários à evolução de carga. Cópias de recuperação, dados da migração e cache não podem ser apagados nesta tela.');
+   const rules=block('O que será preservado');note(rules,'Fichas, cadastros, cargas cadastradas, ajustes e históricos dentro do período de retenção. Registros legados sem data verificável são mantidos. Cópias de recuperação, dados da migração e cache não podem ser apagados nesta tela.');
    review.disabled=auditBusy(panel);
    if(review.disabled)note(clean,'Conclua o treino, edição ou operação pendente antes de revisar a limpeza.');
   }catch(_){if(seq===serial&&!panel.hidden)body.textContent='Não foi possível consultar os dados confirmados. Tente novamente após concluir operações pendentes.';}
@@ -11907,7 +11855,7 @@ function localHistoryDate(d){return [d.getFullYear(),String(d.getMonth()+1).padS
   if(auditBusy(panel))return;
   let p;try{p=MeuTreinoWorkoutUI.previewHistoryCleanup(true);}catch(_){showCatalogNotice('Limpeza indisponível','Conclua as operações pendentes e tente novamente.');return;}
   if(!p.count){showCatalogNotice('Históricos revisados','Não há registros antigos elegíveis para exclusão.');return;}
-  const msg='Semanas inteiramente anteriores a '+p.cutoff.split('-').reverse().join('/')+'. Treinos: '+p.removed.workouts+'; semanas de marcações: '+p.removed.checkWeeks+'; semanas de planejamento: '+p.removed.planWeeks+'; sessões: '+p.removed.sessions+'. Treinos antigos necessários ao resumo preservados: '+p.protectedWorkouts+'. Redução lógica estimada da base principal: '+fmt(p.estimatedBytes)+'. Registros necessários à evolução de carga são mantidos, assim como fichas, cadastros, cargas e ajustes. Recomendamos exportar um backup. A exclusão não pode ser desfeita.';
+  const msg='Semanas inteiramente anteriores a '+p.cutoff.split('-').reverse().join('/')+'. Treinos: '+p.removed.workouts+'; semanas de marcações: '+p.removed.checkWeeks+'; semanas de planejamento: '+p.removed.planWeeks+'; sessões: '+p.removed.sessions+'. Registros legados de carga elegíveis: '+p.removed.legacyLoads+'. Redução lógica estimada da base principal: '+fmt(p.estimatedBytes)+'. Cargas dos históricos elegíveis serão excluídas. Fichas, cadastros, cargas cadastradas e ajustes são mantidos. Recomendamos exportar um backup. A exclusão não pode ser desfeita.';
   auditDialog('storageManualConfirm','Apagar históricos antigos',msg,[['Cancelar',()=>{},''],['Apagar históricos',()=>{if(auditBusy(panel)){showCatalogNotice('Limpeza indisponível','Conclua as operações pendentes e reveja a prévia.');return;}MeuTreinoWorkoutUI.route('cleanupHistory',{expectedRevision:p.revision,expectedCutoff:p.cutoff,confirmed:true,manual:true},()=>{close();showCatalogNotice('Históricos revisados','Registros antigos elegíveis excluídos. Dados essenciais preservados.');});},'danger']]);
  };
 })();
@@ -12588,7 +12536,7 @@ function auditDialogFocus138(overlay,panel,heading,previous){
 function ruleConfirm(title,message,action,back=()=>{},labels=['Voltar','Confirmar']){const previous=document.activeElement;let restore=()=>{};document.getElementById('ruleConfirmation')?.remove();const overlay=document.createElement('div');overlay.id='ruleConfirmation';overlay.className='confirm-backdrop';if(['Descartar alterações','Excluir ajuste','Excluir ajustes realizados','Apagar históricos antigos','Cancelar treino','Cancelar edição','Cancelar construção','Alterações não salvas'].includes(title))overlay.classList.add('dialog-destructive');if(['Cancelar treino','Cancelar edição','Cancelar construção','Alterações não salvas','Descartar alterações','Conferir dados do perfil','Alterar tipo de registro'].includes(title))overlay.classList.add('dialog-warning');overlay.style.zIndex='99999';const panel=document.createElement('section');panel.className='confirm-dialog';panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');const h=document.createElement('h2');h.textContent=title;const p=document.createElement('p');p.textContent=message;const row=document.createElement('div');row.className='confirm-actions';for(const [label,fn] of [[labels[0],back],[labels[1],action]]){const b=document.createElement('button');b.type='button';b.textContent=label;b.className='btn'+(label===labels[1]?' primary':'');b.onclick=()=>{overlay.remove();restore();fn();};row.append(b);}panel.append(h,p,row);overlay.append(panel);document.body.append(overlay);restore=auditDialogFocus138(overlay,panel,h,previous);}
 </script>
 <script type="text/x-meu-treino">
-(function(){let last=weekKey();const check=()=>{const current=weekKey();if(current!==last){last=current;if(recordWeeklyPlan(state))save();render();}};setInterval(check,10000);window.addEventListener("pageshow",check);document.addEventListener("visibilitychange",()=>{if(!document.hidden)check();});})();
+(function(){let last=weekKey();const check=()=>{if(globalThis.MeuTreinoStartupPending||clockUnsafe110())return;const current=weekKey();if(current!==last){const ui=globalThis.MeuTreinoWorkoutUI;if(ui?.active){if(ui.busy)return;ui.route('refreshWeeklyPlan',null,()=>{last=current;});return;}last=current;if(recordWeeklyPlan(state))save();render();}};setInterval(check,10000);window.addEventListener("pageshow",check);document.addEventListener("visibilitychange",()=>{if(!document.hidden)check();});})();
 </script>
 <style>#loadsBySet.legacy-load-fields{display:grid!important;grid-template-columns:none!important;grid-auto-flow:column;grid-auto-columns:minmax(74px,calc((100% - 24px)/5));overflow-x:auto;scrollbar-width:none}#loadsBySet.legacy-load-fields::-webkit-scrollbar{display:none}
 #exerciseList .exercise .saved-load-value.duration-value{overflow-wrap:normal!important;padding-left:3px!important;padding-right:3px!important;}#loadsBySet input[data-time-field]{font-size:12px;}
@@ -14122,7 +14070,7 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
  }
  function classify(raw,validateWorkout){
   if(raw===null||raw===undefined)return 'missing';
-  try{const parsed=JSON.parse(raw);if(Number(parsed?.appSchema||0)>112)return 'newer';return validateWorkout(parsed);}catch(e){return 'invalid';}
+  try{const parsed=JSON.parse(raw);if(Number(parsed?.appSchema||0)>113)return 'newer';return validateWorkout(parsed);}catch(e){return 'invalid';}
  }
  function plan(source,{validateWorkout,validateMetadata}){
   if(typeof validateWorkout!=='function'||typeof validateMetadata!=='function')throw TypeError('Validadores obrigatórios');
@@ -14475,6 +14423,11 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
    await this.storage.commitWorkout(candidate,{clock:now});
    return this.confirmed();
   }
+  async refreshWeeklyPlan(){
+   this.storage.guard();if(this.rules.clockUnsafe()||!this.rules.recordWeeklyPlan)return this.confirmed();
+   const x=this.confirmed();if(!this.rules.recordWeeklyPlan(x))return x;
+   await this.storage.commitWorkout(x,{clock:this.rules.now()});return this.confirmed();
+  }
   async start({targetDay,selectedDay=targetDay}){
    return this.mutate(selectedDay,x=>this.rules.start(x,targetDay));
   }
@@ -14488,7 +14441,7 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
    return this.mutate(selectedDay,x=>{
     const s=x.sessions?.[targetDay];
     if(!s||!this.rules.isOpen(s.status)||x.buildMode||x.editRollback)throw Error('Treino indisponível');
-    const cutoff=new Date(s.startedAt);cutoff.setHours(23,59,0,0);
+    const cutoff=this.rules.workoutDeadline?this.rules.workoutDeadline(s):new Date(new Date(s.startedAt).setHours(23,59,0,0));
     if(!Number.isFinite(+cutoff)||this.rules.now()>=+cutoff)throw Error('Treino indisponível');
     return this.rules.changeLoad(x,targetDay,index,set,value);
    });
@@ -14640,11 +14593,11 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
   storageDetails(){
    this.storage.guard();return this.storage.snapshot().values;
   }
-  previewHistoryCleanup(protectSummary=true){
+  previewHistoryCleanup(){
    this.storage.guard();
    const x=this.confirmed();
    if(x.buildMode||x.editRollback||Object.values(x.sessions||{}).some(s=>this.rules.isOpen(s?.status)||this.rules.protectedSession(s)))throw Error('Conclua o treino ou a edição antes da limpeza');
-   const {candidate,...preview}=this.rules.historyCleanupPlan(x,new Date(this.rules.now()),protectSummary);
+   const {candidate,...preview}=this.rules.historyCleanupPlan(x,new Date(this.rules.now()));
    return {...preview,revision:this.revision};
   }
   async cleanupHistory({expectedRevision,expectedCutoff,confirmed=false,estimate=null,manual=false}){
@@ -14656,7 +14609,7 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
    const x=this.confirmed();
    if(x.buildMode||x.editRollback||Object.values(x.sessions||{}).some(s=>this.rules.isOpen(s?.status)||this.rules.protectedSession(s)))throw Error('Conclua o treino ou a edição antes da limpeza');
    if(this.rules.clockUnsafe())throw Error('Relógio inconsistente');
-   const plan=this.rules.historyCleanupPlan(x,new Date(this.rules.now()),true);
+   const plan=this.rules.historyCleanupPlan(x,new Date(this.rules.now()));
    if(plan.cutoff!==expectedCutoff)throw Error('Prévia desatualizada');
    if(!plan.count)return x;
    // Explicit cleanup atomically updates both valid copies, without erasing
@@ -14748,7 +14701,7 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
   async dismissForgottenNotice({targetDay,expectedStartedAt,selectedDay=targetDay}){
    return this.mutate(selectedDay,x=>{
     const s=x.sessions?.[targetDay];if(!s||!this.rules.isOpen(s.status)||s.startedAt!==expectedStartedAt)throw Error('Treino indisponível');
-    const start=new Date(s.startedAt),notice=new Date(start),cutoff=new Date(start);notice.setHours(23,30,0,0);cutoff.setHours(23,59,0,0);
+    const start=new Date(s.startedAt),notice=this.rules.workoutDeadline?this.rules.workoutDeadline(s,23,30):new Date(new Date(start).setHours(23,30,0,0)),cutoff=this.rules.workoutDeadline?this.rules.workoutDeadline(s):new Date(new Date(start).setHours(23,59,0,0));
     const now=this.rules.now();if(!Number.isFinite(+start)||now<+notice||now>=+cutoff)throw Error('Aviso fora do período');
     if(s.forgottenNoticeDismissedFor===s.startedAt)return false;
     s.forgottenNoticeDismissedFor=s.startedAt;
@@ -14760,7 +14713,7 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
    const session=candidate.sessions?.[targetDay];
    if(!session||!this.rules.isOpen(session.status)||candidate.buildMode||candidate.editRollback)throw Error('Treino não está disponível para finalização');
    if(this.rules.clockUnsafe())throw Error('Relógio inconsistente');
-   const cutoff=new Date(session.startedAt);cutoff.setHours(23,59,0,0);
+   const cutoff=this.rules.workoutDeadline?this.rules.workoutDeadline(session):new Date(new Date(session.startedAt).setHours(23,59,0,0));
    if(!Number.isFinite(+cutoff))throw Error('Data de início inválida');
    const now=this.rules.now();
    if(now>=+cutoff){automatic=true;finishedAt=cutoff.toISOString();}
@@ -14832,7 +14785,7 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
    futureAction:prepareFutureAction,currentFutureTarget:(x,t)=>futureCurrent(x)?.meta.id===t.ficha&&futureTargetValid(x,t),
    backupPayload:prepareBackupPayload,backupImport:prepareBackupImport,backupRestore:prepareBackupRestore,
    backupReminderDue,storageAlertPolicy,historyCleanupPlan,
-   protectedSession:s=>actionDeadline(s)>Date.now(),prepare:prepareWorkoutForSave,clockUnsafe:clockUnsafe110,now:()=>Date.now()
+   workoutDeadline,recordWeeklyPlan,protectedSession:s=>actionDeadline(s)>Date.now(),prepare:prepareWorkoutForSave,clockUnsafe:clockUnsafe110,now:()=>Date.now()
   };
  }
  root.MeuTreinoAppRules=Object.freeze({create});
@@ -14842,8 +14795,9 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
  */
 (function(root){
  'use strict';
+ let pendingActionTimer=null;
  let connected=null,inFlight=null,afterCommit=null,draftActive=false,draftQueued=null,draftCallback=null,resetTerminal=false,navigationActive=false,navigationQueued=null,navigationRevision=null,deferredAction=null;
- const allowed=new Set(['start','mark','markExercise','changeLoad','finish','dismissForgottenNotice','reopen','libraryAction','renameFicha','fichaMode','editCard','fichaStructure','undoAction','registerExercise','renameCatalogExercise','deleteCatalogExercise','clearCatalogMarker','catalogAttribute','editCatalogExercise','futureAction','requestBackupExport','restoreBackup','initializeBackupReminder','postponeBackupReminder','postponeStorageAlert','cleanupHistory','saveProfile','savePreference']);
+ const allowed=new Set(['refreshWeeklyPlan','start','mark','markExercise','changeLoad','finish','dismissForgottenNotice','reopen','libraryAction','renameFicha','fichaMode','editCard','fichaStructure','undoAction','registerExercise','renameCatalogExercise','deleteCatalogExercise','clearCatalogMarker','catalogAttribute','editCatalogExercise','futureAction','requestBackupExport','restoreBackup','initializeBackupReminder','postponeBackupReminder','postponeStorageAlert','cleanupHistory','saveProfile','savePreference']);
  function publish(session,confirmedResult=null){
   // A workout mutation returns a freshly hydrated confirmed state only after
   // the durable transaction succeeds. Reuse that isolated result instead of
@@ -14947,12 +14901,20 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
   if(connected||!session||session.busy||session.blocked||session.pending())throw Error('Sessão indisponível');
   connected=session;publish(session);updateImportedGreeting();auditApplyMenuPreference();auditInstallResetOption();
  }
+ function notifyPendingAction(){
+  // No stale command is replayed against a changed card. Explain that the click did not apply.
+  if(!root.document)return;
+  const toast=document.getElementById('pendingActionNotice');if(!toast)return;
+  toast.textContent='Aguarde a gravação anterior e repita a ação.';toast.classList.add('show');
+  clearTimeout(pendingActionTimer);pendingActionTimer=setTimeout(()=>{toast.classList.remove('show');toast.textContent='';},4000);
+ }
  function route(method,args,onCommit=null,undoMessage=null){
   if(!connected)return false;
   if(!allowed.has(method))throw Error('Operação ainda não integrada');
   if(tabConflict)return true;
-  if(!resetTerminal&&navigationActive&&inFlight&&!connected.blocked){if(!deferredAction)deferredAction=[method,args,onCommit,undoMessage];return true;}
-  if(!resetTerminal&&!inFlight&&!connected.busy&&!connected.blocked&&!connected.pending()){const before=undoMessage?undoSnapshot(connected.confirmed()):null;afterCommit=()=>{if(onCommit)onCommit();if(before)showSavedUndo({before,after:undoSnapshot(connected.confirmed()),message:undoMessage,revision:connected.revision});};settle(connected,()=>connected[method](args),false,['start','mark','markExercise','changeLoad','finish'].includes(method));}
+  if(!resetTerminal&&navigationActive&&inFlight&&!connected.blocked){if(!deferredAction)deferredAction=[method,args,onCommit,undoMessage];else notifyPendingAction();return true;}
+  if(!resetTerminal&&!inFlight&&!connected.busy&&!connected.blocked&&!connected.pending()){const before=undoMessage?undoSnapshot(connected.confirmed()):null;afterCommit=()=>{if(onCommit)onCommit();if(before)showSavedUndo({before,after:undoSnapshot(connected.confirmed()),message:undoMessage,revision:connected.revision});};settle(connected,()=>connected[method](args),false,['start','mark','markExercise','changeLoad','finish','refreshWeeklyPlan'].includes(method));}
+  else if(method!=='refreshWeeklyPlan'&&!(method==='finish'&&args?.automatic))notifyPendingAction();
   return true;
  }
  function emergencyPayload(draft){if(!connected||resetTerminal)throw Error('Sessão indisponível');return connected.emergencyPayload(draft);}
@@ -14977,7 +14939,7 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
  function previewBackup(raw){if(!connected||inFlight||connected.busy||connected.blocked||connected.pending())throw Error('Sessão indisponível');return {...connected.previewBackup(raw),raw,expectedRevision:connected.revision};}
  function reminderDue(){return !!connected&&connected.reminderDue({busy:!!inFlight||!!draftQueued});}
  async function storageAlert(){if(!connected)throw Error('Sessão indisponível');return connected.storageAlert({busy:!!inFlight||!!draftQueued});}
- function previewHistoryCleanup(protectSummary=true){if(!connected||inFlight||draftQueued||navigationQueued)throw Error('Sessão indisponível');return connected.previewHistoryCleanup(protectSummary);}
+ function previewHistoryCleanup(){if(!connected||inFlight||draftQueued||navigationQueued)throw Error('Sessão indisponível');return connected.previewHistoryCleanup();}
  function storageDetails(){if(!connected||inFlight||draftQueued||navigationQueued)throw Error('Sessão indisponível');return connected.storageDetails();}
  root.MeuTreinoWorkoutUI=Object.freeze({attachForAudit,route,protectDraft,saveNavigation,readyForUpdate,readSetting,previewBackup,emergencyPayload,emergencyEvidence,previewReset,resetAll,reminderDue,storageAlert,previewHistoryCleanup,storageDetails,get active(){return !!connected;},get busy(){return resetTerminal||!!inFlight||!!draftQueued||!!navigationQueued;},get draftBusy(){return draftActive||!!draftQueued;}});
 })(globalThis);
@@ -15017,6 +14979,8 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
     options.future.disabled=!preview.hasFuture;options.future.checked=!options.future.disabled;
     const parsed=JSON.parse(candidate),date=Date.parse(parsed.backupExportedAt);
     info.textContent='Backup válido · '+(Number.isFinite(date)?'Exportado em '+new Date(date).toLocaleString('pt-BR')+' · ':'')+(preview.imported.completedWorkouts||[]).length+' treinos registrados. Alterações posteriores ao backup podem não ser recuperadas. Os dados antigos locais serão preservados.';
+    if(preview.missingLegacyCount)info.textContent+=' Atenção: '+preview.missingLegacyCount+' série(s) legada(s) sem carga ou tempo. Marcações preservadas; valores ausentes não entram nas médias.';
+    if(preview.ignoredSettings?.length)info.textContent+=' Configurações antigas não reconhecidas: '+preview.ignoredSettings.join(', ')+'.';
     choices.hidden=false;raw=candidate;confirm.disabled=false;
    }catch(_){if(id===selection)info.textContent='Backup inválido ou incompatível. Nenhum dado foi alterado.';}
   };
@@ -15128,7 +15092,7 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
        let recovered=session.confirmed();
        for(const [targetDay,s] of Object.entries(recovered.sessions||{})){
         if(!isWorkoutOpenStatus(s?.status))continue;
-        const cutoff=new Date(s.startedAt);cutoff.setHours(23,59,0,0);
+        const cutoff=workoutDeadline(s);
         if(Number.isFinite(+cutoff)&&Date.now()>=+cutoff)await session.finish({targetDay,automatic:true,finishedAt:cutoff.toISOString(),selectedDay:recovered.selectedDay});
        }
        recovered=session.confirmed();
@@ -15137,6 +15101,8 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
        if(recovered.buildMode&&!fichaHasExercises(recovered))await session.fichaMode({action:'cancel-build',confirmed:true,selectedDay:recovered.selectedDay});
        else if(recovered.editRollback&&!fichaEditingChanged(recovered))await session.fichaMode({action:'exit-edit',confirmed:true,selectedDay:recovered.selectedDay});
       }
+      await session.refreshWeeklyPlan();
+      if(!clockUnsafe110())await session.refreshWeeklyPlan();
       await session.initializeBackupReminder();
       clockLastWrite110=Number(session.storage.readValue('meuTreinoLastWriteAt'))||0;
       MeuTreinoWorkoutUI.attachForAudit(session);

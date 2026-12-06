@@ -12,11 +12,11 @@ const server=http.createServer((req,res)=>{const pathname=new URL(req.url,'http:
  await p.evaluate(()=>{
   day='Segunda';if(!futureCommit(x=>{const e={id:'storage-test-a',name:'Supino armazenamento',muscle:'Peitoral',equipment:'Barra',execution:'Bilateral',grip:'Pronada',sets:2,loads:['20','25'],note:'Preservar anotação'};x.exerciseCatalog=[e,{...structuredClone(e),id:'storage-test-variation',equipment:'Halteres'}];x.workouts=Object.fromEntries(days.map(d=>[d,[]]));x.workouts.Segunda=[structuredClone(e)];x.selectedDay=day;delete x.emptyNewLibrary;x.futureAdjustments=[];}))throw Error('Ficha');
   startWorkout();toggleSet(0,0,true);finishWorkout();state.sessions.Segunda.returnExpiresAt=null;state.sessions.Segunda.resetExpiresAt=null;if(!save())throw Error('Expirar janela');
-  if(!futureCommit(x=>{const sample=x.completedWorkouts[0];for(const [id,week,date] of [['discard','2026-03-01','2026-03-02'],['protected-old','2026-05-24','2026-05-25'],['cross','2026-05-31','2026-06-01']]){x.completedWorkouts.push({...structuredClone(sample),id,week,startedAt:date+'T10:00:00.000Z',finishedAt:date+'T10:30:00.000Z',durationMs:1800000});x.weeklyChecks[week]={'Segunda_0':[true,false]};}}))throw Error('Histórico');
+  if(!futureCommit(x=>{const sample=x.completedWorkouts[0];for(const [id,week,date] of [['discard','2026-03-01','2026-03-02'],['protected-old','2026-05-24','2026-05-25'],['cross','2026-05-31','2026-06-01']]){x.completedWorkouts.push({...structuredClone(sample),calendar:undefined,id,week,startedAt:date+'T10:00:00.000Z',finishedAt:date+'T10:30:00.000Z',durationMs:1800000});x.weeklyChecks[week]={'Segunda_0':[true,false]};}}))throw Error('Histórico');
   localStorage.setItem('other-app','preserve');
  });
  await p.goto(url);await p.waitForFunction(()=>document.getElementById('mtSessionGate').hidden&&MeuTreinoWorkoutUI.active&&!MeuTreinoWorkoutUI.busy,null,{timeout:30000});
- const snapshot=()=>p.evaluate(async()=>{const repo=await MeuTreinoIndexedDB.open();let snap;try{snap=await repo.read();}finally{repo.close();}return {snap,other:localStorage.getItem('other-app'),legacy:localStorage.getItem('smartWorkoutData'),summary:summaryLoadsMarkup(),weekly:weeklyGroups().map(g=>weeklyPeriods().map(d=>weeklyRecords(g.group,d))),fixed:{workouts:state.workouts,catalog:state.exerciseCatalog,loadHistory:state.loadHistory,library:state.trainingLibrary.current,future:state.futureAdjustments}};});
+ const snapshot=()=>p.evaluate(async()=>{const repo=await MeuTreinoIndexedDB.open();let snap;try{snap=await repo.read();}finally{repo.close();}return {snap,other:localStorage.getItem('other-app'),legacy:localStorage.getItem('smartWorkoutData'),summary:summaryDayMarkup(),weekly:weeklyGroups().map(g=>weeklyPeriods().map(d=>weeklyRecords(g.group,d))),fixed:{workouts:state.workouts,catalog:state.exerciseCatalog,loadHistory:state.loadHistory,library:state.trainingLibrary.current,future:state.futureAdjustments}};});
  // Startup selects today's weekday; explicitly select the fixture's Monday through the real UI.
  await p.locator('.daybtn[data-day="Segunda"]').click();
  await p.waitForFunction(()=>day==='Segunda'&&state.workouts[day]?.[0]?.id==='storage-test-a'&&!MeuTreinoWorkoutUI.busy);
@@ -34,7 +34,7 @@ const server=http.createServer((req,res)=>{const pathname=new URL(req.url,'http:
  await p.locator('#otherVariationsBtn').click();await p.locator('#otherVariationsTitle').waitFor({state:'visible'});
  const titleColor=await p.locator('#otherVariationsTitle').evaluate(el=>getComputedStyle(el).color);assert.equal(titleColor,'rgb(244, 245, 242)');
  await p.locator('#otherVariationsDialog').getByRole('button',{name:'Fechar'}).click();await p.evaluate(()=>closeModal());assert.deepEqual((await snapshot()).snap,before.snap);
- const preview=await p.evaluate(()=>MeuTreinoWorkoutUI.previewHistoryCleanup(true));assert.equal(preview.removed.workouts,1);assert.equal(preview.protectedWorkouts,1);
+ const preview=await p.evaluate(()=>MeuTreinoWorkoutUI.previewHistoryCleanup());assert.equal(preview.removed.workouts,2);
  const open=async()=>{await p.locator('#headerMenuTrigger').click();await p.getByRole('button',{name:/ARMAZENAMENTO/}).click();await p.locator('#storageDetails .storage-total').waitFor({state:'visible'});};
  await p.evaluate(()=>openInfoCatalog());
  const muscle=p.locator('#newMuscle'),addMuscle=p.locator('[data-catalog-add="muscle"]');
@@ -57,7 +57,7 @@ const server=http.createServer((req,res)=>{const pathname=new URL(req.url,'http:
  const storageSubtitle=await p.locator('#storageDetails .summary-page-topline .eyebrow').evaluate(el=>({text:el.textContent.trim().toLocaleLowerCase('pt-BR'),menu:document.getElementById('menuDescriptionStorage').textContent.trim().toLocaleLowerCase('pt-BR'),color:getComputedStyle(el).color}));assert.equal(storageSubtitle.text,storageSubtitle.menu);assert.equal(storageSubtitle.color,'rgb(215, 255, 0)');
  assert.equal(await p.locator('#storageDetails details').count(),2);
  const preserved=p.locator('#storageDetails .storage-block').filter({has:p.getByRole('heading',{name:'O que será preservado',exact:true})});
- assert.equal(await preserved.count(),1);assert.equal(await preserved.locator('.storage-note').isVisible(),true);assert.match(await preserved.textContent(),/Fichas, cadastros, cargas, ajustes/);assert.equal(await preserved.locator('details,summary').count(),0);
+ assert.equal(await preserved.count(),1);assert.equal(await preserved.locator('.storage-note').isVisible(),true);assert.match(await preserved.textContent(),/Fichas, cadastros, cargas cadastradas, ajustes/);assert.equal(await preserved.locator('details,summary').count(),0);
  const headingGap=await p.evaluate(()=>{const h=document.getElementById('storageDetailsTitle'),first=document.querySelector('#storageDetailsContent .storage-block'),ref=document.querySelector('#summaryPage h1');return {gap:first.getBoundingClientRect().top-h.getBoundingClientRect().bottom,expected:parseFloat(getComputedStyle(ref).marginBottom),margin:parseFloat(getComputedStyle(h).marginBottom)};});
  assert.equal(headingGap.margin,headingGap.expected,JSON.stringify(headingGap));assert.ok(Math.abs(headingGap.gap-headingGap.expected)<=1,JSON.stringify(headingGap));
  const bars=await p.locator('#storageDetails details summary').evaluateAll(els=>els.map(el=>{const c=getComputedStyle(el),r=el.getBoundingClientRect(),a=getComputedStyle(el,'::after');return {left:r.left,right:r.right,height:r.height,gap:c.gap,display:c.display,justify:c.justifyContent,marker:a.content,flex:a.flexShrink};}));assert.ok(bars.every(v=>v.left===bars[0].left&&v.right===bars[0].right&&v.height===bars[0].height&&v.height>=44&&v.gap==='12px'&&v.display==='flex'&&v.justify==='space-between'&&v.marker!=='none'&&v.flex==='0'),JSON.stringify(bars));
@@ -128,7 +128,7 @@ const server=http.createServer((req,res)=>{const pathname=new URL(req.url,'http:
  await p.waitForFunction(()=>!MeuTreinoWorkoutUI.busy&&!document.getElementById('catalogNotice').hidden,null,{timeout:30000});
  assert.match(await p.locator('#catalogNotice').textContent(),/Registros antigos elegíveis excluídos/);
  const after=await snapshot(),data=JSON.parse(after.snap.values.smartWorkoutData);
- assert.ok(!data.completedWorkouts.some(w=>w.id==='discard'));assert.ok(data.completedWorkouts.some(w=>w.id==='protected-old'));assert.ok(data.completedWorkouts.some(w=>w.id==='cross'));
+ assert.ok(!data.completedWorkouts.some(w=>w.id==='discard'));assert.ok(!data.completedWorkouts.some(w=>w.id==='protected-old'));assert.ok(data.completedWorkouts.some(w=>w.id==='cross'));
  assert.equal(after.summary,before.summary);assert.deepEqual(after.weekly,before.weekly);assert.deepEqual(after.fixed,before.fixed);assert.equal(after.legacy,before.legacy);assert.equal(after.other,'preserve');
  assert.equal(after.snap.values.smartWorkoutData,after.snap.values.smartWorkoutRecoveryV2);
  await p.reload();await p.waitForFunction(()=>document.getElementById('mtSessionGate').hidden&&MeuTreinoWorkoutUI.active&&!MeuTreinoWorkoutUI.busy,null,{timeout:30000});

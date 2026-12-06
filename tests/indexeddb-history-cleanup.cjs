@@ -28,7 +28,7 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+(new
   check(futureCommit(x=>{
    const sample=x.completedWorkouts[0];
    for(const [id,week,date] of [['old-record','2026-05-24','2026-05-25'],['cross-record','2026-05-31','2026-06-01'],['recent-record','2026-07-05','2026-07-06']]){
-    x.completedWorkouts.push({...structuredClone(sample),id,week,startedAt:date+'T10:00:00.000Z',finishedAt:date+'T10:30:00.000Z',durationMs:1800000});
+    x.completedWorkouts.push({...structuredClone(sample),calendar:undefined,id,week,startedAt:date+'T10:00:00.000Z',finishedAt:date+'T10:30:00.000Z',durationMs:1800000});
     x.weeklyChecks[week]={'Segunda_0':[true,false]};
    }
   }),'Preparação de histórico antigo');

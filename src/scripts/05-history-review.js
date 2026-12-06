@@ -1,32 +1,3 @@
-
-/* Protect the last three comparable sessions per exercise/unit, plus the exact
- * current/archived Summary groups and at least one record for each known unit.
- * Keep whole sessions, not fragments; ambiguous identities are retained. */
-function storageSummaryProtected(source,records){
- const keep=new Set(),byId=new Map(),groups=[],positions=new Map(records.map((r,i)=>[r,i]));
- const add=(map,key,record)=>{let a=map.get(key);if(!a)map.set(key,a=[]);a.push(record);};
- for(const w of records){if(!Array.isArray(w.exercises)||!Number.isFinite(Date.parse(w.finishedAt))){keep.add(w);continue;}
-  for(const e of w.exercises){if(!e.exerciseId){keep.add(w);continue;}add(byId,e.exerciseId,w);}
- }
- for(const workouts of [source.workouts,...(source.trainingLibrary?.archived||[]).map(t=>t.snapshot?.workouts)]){
-  const perFicha=new Map();for(const list of Object.values(workouts||{}))for(const e of list||[]){if(!e.id)continue;const key=summaryExerciseSignature(e);let ids=perFicha.get(key);if(!ids)perFicha.set(key,ids=new Set());ids.add(e.id);}
-  groups.push(...perFicha.values());
- }
- const protect=(ids,rows)=>{
-  const units=new Map(),valid=new Map();
-  for(const w of rows){const matching=(w.exercises||[]).filter(e=>ids.has(e.exerciseId));for(const e of matching){const unit=historicalUnit123(e,source)==='time'?'time':'load';add(units,unit,w);}
-   const e=matching[0];if(!e)continue;const unit=historicalUnit123(e,source)==='time'?'time':'load';
-   const has=(e.loads||[]).some((value,i)=>{if(Array.isArray(e.completedSets)&&e.completedSets[i]!==true)return false;const v=String(value??'').trim();return !!v&&Number.isFinite(unit==='time'?parseTimeMinutes(v):Number(v.replace(',','.')));});
-   if(has)add(valid,unit,w);
-  }
-  const newest=(rows,n)=>[...new Set(rows)].sort((a,b)=>Date.parse(a.finishedAt)-Date.parse(b.finishedAt)).slice(-n);
-  for(const rows of units.values())for(const w of newest(rows,1))keep.add(w);
-  for(const rows of valid.values())for(const w of newest(rows,3))keep.add(w);
- };
- for(const [id,rows] of byId)protect(new Set([id]),rows);
- for(const ids of groups){if(ids.size<2)continue;const relevant=new Set();for(const id of ids)for(const w of byId.get(id)||[])relevant.add(w);protect(ids,[...relevant].sort((a,b)=>positions.get(a)-positions.get(b)));}
- return keep;
-}
 function storageLogicalBreakdown(values,legacy){
  const enc=new TextEncoder(),size=v=>enc.encode(v).length,rows=new Map(),add=(k,n)=>rows.set(k,(rows.get(k)||0)+n);
  const types={completedWorkouts:'Histórico de treinos',weeklyChecks:'Marcações semanais',weeklyPlans:'Planejamentos semanais',sessions:'Sessões',loadHistory:'Histórico de cargas',workouts:'Fichas e exercícios',trainingLibrary:'Fichas e exercícios',exerciseCatalog:'Cadastros',catalogs:'Cadastros',equipmentPrepositions:'Cadastros',futureAdjustments:'Ajustes Futuros e rascunhos',futureDraft:'Ajustes Futuros e rascunhos'};
@@ -42,10 +13,10 @@ function storageLogicalBreakdown(values,legacy){
 }
 
 
-function historyCleanupPlan(source,now=new Date(),protectSummary=true){
+function historyCleanupPlan(source,now=new Date()){
  const cutoff=new Date(now.getFullYear(),now.getMonth()-6,1),next=structuredClone(source);
  const keepWeek=k=>auditKeepWeek138(k,cutoff);
- const removed={workouts:0,checkWeeks:0,planWeeks:0,sessions:0};
+ const removed={workouts:0,checkWeeks:0,planWeeks:0,sessions:0,legacyLoads:0};
  const prune=x=>{
   for(const [key,count] of [['weeklyChecks','checkWeeks'],['weeklyPlans','planWeeks']])if(x[key]){
    const entries=Object.entries(x[key]),kept=entries.filter(([k])=>keepWeek(k));
@@ -56,13 +27,23 @@ function historyCleanupPlan(source,now=new Date(),protectSummary=true){
  prune(next);next.skipWeeklyGapRecovery=true;
  for(const t of next.trainingLibrary.archived)prune(t.snapshot);
  const original=next.completedWorkouts||[];
- const protectedRecords=protectSummary?storageSummaryProtected(source,original):new Set();
- const keepRecord=w=>{const t=new Date(w.finishedAt||w.startedAt);const wk=w.week||(Number.isFinite(+t)?weeklyDateKey(weeklyStart(t)):null);return !wk||keepWeek(wk);};
- next.completedWorkouts=original.filter(w=>protectedRecords.has(w)||keepRecord(w));
+ const keepRecord=w=>{
+  if(!w||typeof w!=='object')return true;
+  if(w.week!==undefined)return !auditWeekKey138(w.week)||keepWeek(w.week);
+  const raw=w.finishedAt||w.startedAt||w.date;if(typeof raw!=='string'||!/^\d{4}-\d{2}-\d{2}(?:T|$)/.test(raw))return true;
+  const civil=raw.slice(0,10),d=new Date(civil+'T12:00:00');if(!Number.isFinite(+d)||weeklyDateKey(d)!==civil)return true;
+  // An ISO instant without a stored civil week can straddle a boundary in another timezone.
+  // Delete only if even the latest plausible civil date is outside the retained period.
+  if(raw.length>10&&/(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw)){const instant=Date.parse(raw);if(!Number.isFinite(instant))return true;const latest=new Date(instant+14*3600000);latest.setUTCDate(latest.getUTCDate()-latest.getUTCDay());return keepWeek(latest.toISOString().slice(0,10));}
+  return keepWeek(weeklyDateKey(weeklyStart(d)));
+ };
+ next.completedWorkouts=original.filter(keepRecord);
+ const oldLoads=next.loadHistory||[];next.loadHistory=oldLoads.filter(keepRecord);
+ removed.legacyLoads=oldLoads.length-next.loadHistory.length;
  removed.workouts=original.length-next.completedWorkouts.length;
  const count=Object.values(removed).reduce((a,b)=>a+b,0);
  const bytes=Math.max(0,new TextEncoder().encode(JSON.stringify(source)).length-new TextEncoder().encode(JSON.stringify(next)).length);
- return {candidate:next,cutoff:localHistoryDate(cutoff),removed,count,estimatedBytes:bytes,protectedWorkouts:[...protectedRecords].filter(w=>!keepRecord(w)).length};
+ return {candidate:next,cutoff:localHistoryDate(cutoff),removed,count,estimatedBytes:bytes};
 }
 function localHistoryDate(d){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');}
 
@@ -79,13 +60,13 @@ function localHistoryDate(d){return [d.getFullYear(),String(d.getMonth()+1).padS
   if(auditBusy(prompt))return;
   const ui=globalThis.MeuTreinoWorkoutUI;let preview;try{preview=ui?.active?ui.previewHistoryCleanup():historyCleanupPlan(state);}catch(_){showCatalogNotice('Limpeza indisponível','Conclua as operações em andamento antes de continuar.');return;}
   if(!preview.count){showCatalogNotice('Históricos revisados','Não há registros antigos elegíveis para exclusão.');return;}
-  const msg='Serão removidos registros de semanas inteiramente anteriores a '+preview.cutoff.split('-').reverse().join('/')+': '+preview.removed.workouts+' treino(s), '+preview.removed.checkWeeks+' semana(s) de marcações, '+preview.removed.planWeeks+' semana(s) de planejamento e '+preview.removed.sessions+' sessão(ões), incluindo fichas arquivadas. Treinos antigos necessários ao resumo preservados: '+preview.protectedWorkouts+'. Redução estimada dos dados: '+(preview.estimatedBytes/1024).toLocaleString('pt-BR',{maximumFractionDigits:1})+' KiB (não é garantia de espaço liberado). Recomendamos exportar um backup antes de continuar. Fichas, exercícios, atributos e histórico de cargas serão preservados.';
+  const msg='Serão removidos registros de semanas inteiramente anteriores a '+preview.cutoff.split('-').reverse().join('/')+': '+preview.removed.workouts+' treino(s), '+preview.removed.checkWeeks+' semana(s) de marcações, '+preview.removed.planWeeks+' semana(s) de planejamento e '+preview.removed.sessions+' sessão(ões), incluindo fichas arquivadas. Registros legados de carga elegíveis: '+preview.removed.legacyLoads+'. Redução estimada dos dados: '+(preview.estimatedBytes/1024).toLocaleString('pt-BR',{maximumFractionDigits:1})+' KiB (não é garantia de espaço liberado). Recomendamos exportar um backup antes de continuar. Fichas, exercícios e atributos serão preservados. As cargas dos registros elegíveis serão excluídas junto com eles.';
   const expected=auditCanonical138(state);
   ruleConfirm('Apagar históricos antigos',msg,()=>{
-   if(ui?.active){if(auditBusy(prompt)){showCatalogNotice('Limpeza indisponível','Conclua as operações em andamento e abra novamente a prévia.');return;}ui.route('cleanupHistory',{expectedRevision:preview.revision,expectedCutoff:preview.cutoff,confirmed:true},()=>{prompt.hidden=true;showCatalogNotice('Históricos revisados','Registros antigos excluídos. Fichas, cadastro e histórico de cargas preservados.');});return;}
+   if(ui?.active){if(auditBusy(prompt)){showCatalogNotice('Limpeza indisponível','Conclua as operações em andamento e abra novamente a prévia.');return;}ui.route('cleanupHistory',{expectedRevision:preview.revision,expectedCutoff:preview.cutoff,confirmed:true},()=>{prompt.hidden=true;showCatalogNotice('Históricos revisados','Registros antigos excluídos. Fichas e cadastro preservados.');});return;}
    if(auditBusy(prompt)||auditCanonical138(state)!==expected)return;
    const next=historyCleanupPlan(state).candidate;state=next;if(!save())return;
-   try{localStorage.setItem('smartWorkoutRecoveryV2',durableState);if(localStorage.getItem('smartWorkoutRecoveryV2')!==durableState)throw Error('Cópia não confirmada');undoHistory.length=0;pendingUndoEntry=null;persistUndoHistory();hideUndo();close(365);render();showCatalogNotice('Históricos revisados','Registros antigos excluídos. Fichas, cadastro e histórico de cargas preservados.');}
+   try{localStorage.setItem('smartWorkoutRecoveryV2',durableState);if(localStorage.getItem('smartWorkoutRecoveryV2')!==durableState)throw Error('Cópia não confirmada');undoHistory.length=0;pendingUndoEntry=null;persistUndoHistory();hideUndo();close(365);render();showCatalogNotice('Históricos revisados','Registros antigos excluídos. Fichas e cadastro preservados.');}
    catch(e){close(30);showCatalogNotice('Limpeza parcial','Os dados principais foram salvos, mas não foi possível confirmar a atualização das cópias internas. Exporte um backup.');}
   });
  };
@@ -118,7 +99,7 @@ function localHistoryDate(d){return [d.getFullYear(),String(d.getMonth()+1).padS
    const measurement=disclosure(body,'Como os valores são calculados','measurement');note(measurement,'O tamanho lógico não inclui chaves, índices, overhead ou arquivos do aplicativo. A estimativa do navegador pode incluir outros dados da origem, inclusive cache. A cota pode variar.');
    const list=disclosure(body,'Detalhamento dos dados','categories');for(const row of data.rows)line(list,row.label,fmt(row.bytes));
    const clean=block('Limpeza de históricos');note(clean,'Mantém os seis últimos meses completos, o mês atual e a semana de transição. Nenhuma exclusão automática.');
-   const rules=block('O que será preservado');note(rules,'Fichas, cadastros, cargas, ajustes e registros necessários à evolução de carga. Cópias de recuperação, dados da migração e cache não podem ser apagados nesta tela.');
+   const rules=block('O que será preservado');note(rules,'Fichas, cadastros, cargas cadastradas, ajustes e históricos dentro do período de retenção. Registros legados sem data verificável são mantidos. Cópias de recuperação, dados da migração e cache não podem ser apagados nesta tela.');
    review.disabled=auditBusy(panel);
    if(review.disabled)note(clean,'Conclua o treino, edição ou operação pendente antes de revisar a limpeza.');
   }catch(_){if(seq===serial&&!panel.hidden)body.textContent='Não foi possível consultar os dados confirmados. Tente novamente após concluir operações pendentes.';}
@@ -131,7 +112,7 @@ function localHistoryDate(d){return [d.getFullYear(),String(d.getMonth()+1).padS
   if(auditBusy(panel))return;
   let p;try{p=MeuTreinoWorkoutUI.previewHistoryCleanup(true);}catch(_){showCatalogNotice('Limpeza indisponível','Conclua as operações pendentes e tente novamente.');return;}
   if(!p.count){showCatalogNotice('Históricos revisados','Não há registros antigos elegíveis para exclusão.');return;}
-  const msg='Semanas inteiramente anteriores a '+p.cutoff.split('-').reverse().join('/')+'. Treinos: '+p.removed.workouts+'; semanas de marcações: '+p.removed.checkWeeks+'; semanas de planejamento: '+p.removed.planWeeks+'; sessões: '+p.removed.sessions+'. Treinos antigos necessários ao resumo preservados: '+p.protectedWorkouts+'. Redução lógica estimada da base principal: '+fmt(p.estimatedBytes)+'. Registros necessários à evolução de carga são mantidos, assim como fichas, cadastros, cargas e ajustes. Recomendamos exportar um backup. A exclusão não pode ser desfeita.';
+  const msg='Semanas inteiramente anteriores a '+p.cutoff.split('-').reverse().join('/')+'. Treinos: '+p.removed.workouts+'; semanas de marcações: '+p.removed.checkWeeks+'; semanas de planejamento: '+p.removed.planWeeks+'; sessões: '+p.removed.sessions+'. Registros legados de carga elegíveis: '+p.removed.legacyLoads+'. Redução lógica estimada da base principal: '+fmt(p.estimatedBytes)+'. Cargas dos históricos elegíveis serão excluídas. Fichas, cadastros, cargas cadastradas e ajustes são mantidos. Recomendamos exportar um backup. A exclusão não pode ser desfeita.';
   auditDialog('storageManualConfirm','Apagar históricos antigos',msg,[['Cancelar',()=>{},''],['Apagar históricos',()=>{if(auditBusy(panel)){showCatalogNotice('Limpeza indisponível','Conclua as operações pendentes e reveja a prévia.');return;}MeuTreinoWorkoutUI.route('cleanupHistory',{expectedRevision:p.revision,expectedCutoff:p.cutoff,confirmed:true,manual:true},()=>{close();showCatalogNotice('Históricos revisados','Registros antigos elegíveis excluídos. Dados essenciais preservados.');});},'danger']]);
  };
 })();

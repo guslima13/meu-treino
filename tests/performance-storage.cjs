@@ -115,7 +115,7 @@ async function trial(browser,variant,years,pair,fixture){
   const query=await page.evaluate(async referenceSource=>{
    const measure=(fn,n)=>{let value;const t=performance.now();for(let i=0;i<n;i++)value=fn();return {ms:(performance.now()-t)/n,value};};
    const meta=measure(()=>MeuTreinoWorkoutUI.readSetting('meuTreinoMenuDescriptionsExpanded'),20);
-   const summary=measure(()=>summaryLoadsMarkup(),5);
+   const summary=measure(()=>summaryDayMarkup(),5);
    const evolution=measure(()=>{const periods=weeklyPeriods(),buckets=typeof weeklyQueryWorkouts==='function'?weeklyQueryWorkouts(periods):null;return weeklyGroups().map(g=>periods.map(d=>weeklyRecords(g.group,d,buckets?.get(weeklyDateKey(d)))));},3);
    // Check exact parity with original full-history traversal in this same
    // fixture, including records without week and boundary dates.
@@ -123,7 +123,7 @@ async function trial(browser,variant,years,pair,fixture){
     const periods=weeklyPeriods(),original=state.completedWorkouts;
     try{
      const sample=original[0],d=periods[0],end=new Date(d);end.setDate(end.getDate()+7);
-     if(sample){state.completedWorkouts=[...original,...[d,new Date(+end-1),end].map((date,i)=>({...sample,id:'query-legacy-'+i,week:undefined,finishedAt:date.toISOString()}))];}
+     if(sample){state.completedWorkouts=[...original,...[d,new Date(+end-1),end].map((date,i)=>({...sample,id:'query-legacy-'+i,week:undefined,calendar:undefined,finishedAt:date.toISOString()}))];}
      const groups=weeklyGroups(),buckets=weeklyQueryWorkouts(periods);
      const direct=groups.map(g=>periods.map(d=>weeklyRecords(g.group,d)));
      const scoped=groups.map(g=>periods.map(d=>weeklyRecords(g.group,d,buckets.get(weeklyDateKey(d)))));

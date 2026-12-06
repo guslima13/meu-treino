@@ -34,6 +34,8 @@
     options.future.disabled=!preview.hasFuture;options.future.checked=!options.future.disabled;
     const parsed=JSON.parse(candidate),date=Date.parse(parsed.backupExportedAt);
     info.textContent='Backup válido · '+(Number.isFinite(date)?'Exportado em '+new Date(date).toLocaleString('pt-BR')+' · ':'')+(preview.imported.completedWorkouts||[]).length+' treinos registrados. Alterações posteriores ao backup podem não ser recuperadas. Os dados antigos locais serão preservados.';
+    if(preview.missingLegacyCount)info.textContent+=' Atenção: '+preview.missingLegacyCount+' série(s) legada(s) sem carga ou tempo. Marcações preservadas; valores ausentes não entram nas médias.';
+    if(preview.ignoredSettings?.length)info.textContent+=' Configurações antigas não reconhecidas: '+preview.ignoredSettings.join(', ')+'.';
     choices.hidden=false;raw=candidate;confirm.disabled=false;
    }catch(_){if(id===selection)info.textContent='Backup inválido ou incompatível. Nenhum dado foi alterado.';}
   };
@@ -145,7 +147,7 @@
        let recovered=session.confirmed();
        for(const [targetDay,s] of Object.entries(recovered.sessions||{})){
         if(!isWorkoutOpenStatus(s?.status))continue;
-        const cutoff=new Date(s.startedAt);cutoff.setHours(23,59,0,0);
+        const cutoff=workoutDeadline(s);
         if(Number.isFinite(+cutoff)&&Date.now()>=+cutoff)await session.finish({targetDay,automatic:true,finishedAt:cutoff.toISOString(),selectedDay:recovered.selectedDay});
        }
        recovered=session.confirmed();
@@ -154,6 +156,8 @@
        if(recovered.buildMode&&!fichaHasExercises(recovered))await session.fichaMode({action:'cancel-build',confirmed:true,selectedDay:recovered.selectedDay});
        else if(recovered.editRollback&&!fichaEditingChanged(recovered))await session.fichaMode({action:'exit-edit',confirmed:true,selectedDay:recovered.selectedDay});
       }
+      await session.refreshWeeklyPlan();
+      if(!clockUnsafe110())await session.refreshWeeklyPlan();
       await session.initializeBackupReminder();
       clockLastWrite110=Number(session.storage.readValue('meuTreinoLastWriteAt'))||0;
       MeuTreinoWorkoutUI.attachForAudit(session);

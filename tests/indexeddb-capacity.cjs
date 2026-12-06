@@ -73,7 +73,7 @@ const writeReport=()=>{fs.mkdirSync(path.dirname(report),{recursive:true});fs.wr
      if(w%4===0)x.futureAdjustments.push({id:'note-'+w,ficha:trainingId,exerciseId:null,day:days[0],text:'Anotação simulada de acompanhamento e revisão da ficha.',done:true});
     }
 
-    // The app preserves but does not interpret the legacy loadHistory array.
+    // The app retains legacy loadHistory records only until eligible for explicit cleanup.
     // One opaque synthetic entry per performed exercise models retained bytes.
     x.loadHistory=x.completedWorkouts.flatMap(w=>w.exercises.map(e=>({exerciseId:e.exerciseId,date:w.finishedAt,trainingId:w.trainingId,loads:[...e.loads],unit:e.measureUnit123})));
     const issues=auditIntegrity138(x);if(!isValidWorkoutData(x)||issues.length)throw Error('Fixture inválida: '+issues.slice(0,5).join('; '));
@@ -107,7 +107,7 @@ const writeReport=()=>{fs.mkdirSync(path.dirname(report),{recursive:true});fs.wr
     stage='storageDetailsAndProtectedPreview';row.storageDetails=await page.evaluate(()=>{
      const data=MeuTreinoWorkoutUI.storageDetails(),start=performance.now(),details=storageLogicalBreakdown(data,localStorage),reportMs=performance.now()-start;
      const t=performance.now(),plan=historyCleanupPlan(state,new Date(),true),previewMs=performance.now()-t;
-     const fixed=x=>({workouts:x.workouts,exerciseCatalog:x.exerciseCatalog,loadHistory:x.loadHistory,futureAdjustments:x.futureAdjustments,library:x.trainingLibrary.current,archived:x.trainingLibrary.archived.map(a=>({id:a.id,workouts:a.snapshot.workouts,notes:a.snapshot.notes}))});
+     const fixed=x=>({workouts:x.workouts,exerciseCatalog:x.exerciseCatalog,futureAdjustments:x.futureAdjustments,library:x.trainingLibrary.current,archived:x.trainingLibrary.archived.map(a=>({id:a.id,workouts:a.snapshot.workouts,notes:a.snapshot.notes}))});
      if(!eq(fixed(state),fixed(plan.candidate)))throw Error('Limpeza alterou dados essenciais');
      if(!isValidWorkoutData(plan.candidate)||auditIntegrity138(plan.candidate).length)throw Error('Plano inválido');
      return {reportMs,previewMs,logicalBytes:details.total,categorySum:details.rows.reduce((n,x)=>n+x.bytes,0),reductionBytes:plan.estimatedBytes,removed:plan.removed};
@@ -121,10 +121,10 @@ const writeReport=()=>{fs.mkdirSync(path.dirname(report),{recursive:true});fs.wr
       const x=JSON.parse(snap.values.smartWorkoutData);
       const hash=async v=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(v)))),b=>b.toString(16).padStart(2,'0')).join('');
       const projection=w=>[w.id,w.week,w.trainingId,w.startedAt,w.finishedAt,w.exercises.map(e=>[e.exerciseId,e.loads,e.completedSets])];
-      const protectedRecords=storageSummaryProtected(x,x.completedWorkouts);
-      const expected=x.completedWorkouts.filter(w=>w.week>='2026-05-31'||protectedRecords.has(w));
-      const fixed={workouts:x.workouts,catalog:x.exerciseCatalog,notes:x.futureAdjustments,loadHistory:x.loadHistory,library:x.trainingLibrary.current,archived:x.trainingLibrary.archived.map(t=>({id:t.id,name:t.name,periods:t.periods,workouts:t.snapshot.workouts}))};
-      return {count:expected.length,historyHash:await hash(expected.map(projection)),fixedHash:await hash(fixed),lastExport:snap.values.meuTreinoLastExport,crossing:expected.filter(w=>w.week==='2026-05-31').length};
+      const expected=x.completedWorkouts.filter(w=>w.week>='2026-05-31');
+      const expectedLoads=x.loadHistory.filter(w=>{const t=new Date(Date.parse(w.date)+14*3600000);t.setDate(t.getDate()-t.getDay());return t.toISOString().slice(0,10)>='2026-05-31';});
+      const fixed={workouts:x.workouts,catalog:x.exerciseCatalog,notes:x.futureAdjustments,library:x.trainingLibrary.current,archived:x.trainingLibrary.archived.map(t=>({id:t.id,name:t.name,periods:t.periods,workouts:t.snapshot.workouts}))};
+      return {count:expected.length,loadsHash:await hash(expectedLoads),historyHash:await hash(expected.map(projection)),fixedHash:await hash(fixed),lastExport:snap.values.meuTreinoLastExport,crossing:expected.filter(w=>w.week==='2026-05-31').length};
      });
      assert.ok(retained.crossing>0);
      // WebKit may recreate the StorageManager wrapper. Keep it alive and mock
@@ -173,11 +173,11 @@ const writeReport=()=>{fs.mkdirSync(path.dirname(report),{recursive:true});fs.wr
        await page.waitForFunction(()=>!MeuTreinoWorkoutUI.busy&&!document.getElementById('catalogNotice').hidden,null,{timeout});
        assert.match(await page.locator('#catalogNotice').textContent(),/Registros antigos excluídos/);await page.evaluate(()=>closeCatalogNotice());
       });
-      const cleaned=await snapshot();assert.equal(cleaned.workouts,retained.count);assert.equal(cleaned.historyHash,retained.historyHash);assert.equal(cleaned.loadsHash,row.final.loadsHash);assert.equal(cleaned.notesHash,row.final.notesHash);assert.equal(cleaned.archived,row.final.archived);assert.equal(cleaned.primaryHash,cleaned.recoveryHash);assert.equal(cleaned.valid,true);assert.deepEqual(cleaned.legacy,initial.legacy);
+      const cleaned=await snapshot();assert.equal(cleaned.workouts,retained.count);assert.equal(cleaned.historyHash,retained.historyHash);assert.equal(cleaned.loadsHash,retained.loadsHash);assert.equal(cleaned.notesHash,row.final.notesHash);assert.equal(cleaned.archived,row.final.archived);assert.equal(cleaned.primaryHash,cleaned.recoveryHash);assert.equal(cleaned.valid,true);assert.deepEqual(cleaned.legacy,initial.legacy);
       const protectedData=await page.evaluate(async()=>{
        const repo=await MeuTreinoIndexedDB.open();let snap;try{snap=await repo.read();}finally{repo.close();}
        const x=JSON.parse(snap.values.smartWorkoutData);
-       const fixed={workouts:x.workouts,catalog:x.exerciseCatalog,notes:x.futureAdjustments,loadHistory:x.loadHistory,library:x.trainingLibrary.current,archived:x.trainingLibrary.archived.map(t=>({id:t.id,name:t.name,periods:t.periods,workouts:t.snapshot.workouts}))};
+       const fixed={workouts:x.workouts,catalog:x.exerciseCatalog,notes:x.futureAdjustments,library:x.trainingLibrary.current,archived:x.trainingLibrary.archived.map(t=>({id:t.id,name:t.name,periods:t.periods,workouts:t.snapshot.workouts}))};
        return {fixedHash:Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(fixed)))),b=>b.toString(16).padStart(2,'0')).join(''),lastExport:snap.values.meuTreinoLastExport,snooze:Number(snap.values.meuTreinoStorageAlertAt)-Date.now()};
       });
       assert.equal(protectedData.fixedHash,retained.fixedHash);assert.equal(protectedData.lastExport,retained.lastExport);assert.equal(protectedData.snooze,86400000);

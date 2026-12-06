@@ -2,7 +2,6 @@
 // RESUMO GERAL DOS TREINOS ATIVOS
 // ========================================
 let activeSummaryFilter='days';
-let summaryLoadGroupIndex='0';
 // Persistência da navegação: independe do ciclo de vida da página.
 const UI_STATE_KEY='smartWorkoutUiState_v1';
 function readUiState(){
@@ -55,25 +54,6 @@ function restoreUiState(){
 }
 
 
-function summaryExerciseSignature(ex){
-  return [ex?.name,ex?.muscle,ex?.equipment,ex?.execution,ex?.grip]
-    .map(value=>comparisonKey(value)).join('|');
-}
-
-function getActiveSummaryExercises(){
-  const groups=new Map();
-  days.forEach(dayName=>{
-    (consultationWorkouts120()[dayName]||[]).forEach(ex=>{
-      const signature=summaryExerciseSignature(ex);
-      if(!groups.has(signature)) groups.set(signature,{signature,name:ex.name||'Exercício',muscle:ex.muscle||'-',equipment:ex.equipment||'-',execution:ex.execution||'-',grip:ex.grip||'-',ids:[],entries:[]});
-      const group=groups.get(signature);
-      if(ex.id && !group.ids.includes(ex.id)) group.ids.push(ex.id);
-      group.entries.push({day:dayName,exercise:ex});
-    });
-  });
-  return [...groups.values()].sort((a,b)=>String(a.name).localeCompare(String(b.name),'pt-BR'));
-}
-
 function summaryMetricCards(activeEntries){
   const total=activeEntries.length;
   const activeDays=days.filter(dayName=>(consultationWorkouts120()[dayName]||[]).length>0).length;
@@ -122,68 +102,6 @@ function summaryMuscleSetsMarkup(){
   return `<div class="summary-distribution-list">${rows.map(([label,value])=>`<div class="summary-distribution-row"><div class="summary-distribution-label"><strong>${esc(label)} <small style="color:var(--muted);font-size:10px;font-weight:500">· ${value.exercises} ${value.exercises===1?'exercício':'exercícios'}</small></strong><b>${value.sets} ${value.sets===1?'série':'séries'}</b></div><div class="summary-bar-track"><i style="width:${(value.sets/max*100).toFixed(1)}%"></i></div></div>`).join('')}</div>`;
 }
 
-function summaryLoadValue(value,aerobic=false){
-  const text=String(value??'').trim();
-  if(!text) return 'Não informada';
-  if(aerobic)return formatTimeValue(text);
-  return /^[-+]?\d+(?:[,.]\d+)?$/.test(text)?text+' kg':text;
-}
-
-function summaryChartMarkup(workouts,aerobic=false){
-  const points=workouts.map((item,index)=>({
-    label:item.day+' '+new Date(item.finishedAt).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'}),
-    value:item.average
-  })).filter(point=>Number.isFinite(point.value));
-  if(!points.length) return '';
-  const width=700,height=220,left=58,right=24,top=22,bottom=48;
-  const min=Math.min(...points.map(point=>point.value)),max=Math.max(...points.map(point=>point.value));
-  const range=max-min||Math.max(Math.abs(max)*.08,1);
-  const x=index=>points.length===1?(left+width-right)/2:left+index*(width-left-right)/Math.max(points.length-1,1);
-  const y=value=>top+(max-value)/range*(height-top-bottom);
-  const coords=points.map((point,index)=>`${x(index).toFixed(1)},${y(point.value).toFixed(1)}`);
-  const yLabels=[0,.5,1].map(r=>{
-    const value=max-r*range,yy=top+r*(height-top-bottom);
-    return `<text x="${left-9}" y="${yy+4}" text-anchor="end">${esc(aerobic?formatDurationLabel(value):Number(value.toFixed(2)).toLocaleString('pt-BR')+' kg')}</text><line x1="${left}" y1="${yy}" x2="${width-right}" y2="${yy}" />`;
-  }).join('');
-  const xLabels=points.map((point,index)=>`<text x="${x(index)}" y="${height-10}" text-anchor="middle">${esc(point.label)}</text>`).join('');
-  const dots=points.map((point,index)=>`<circle cx="${x(index)}" cy="${y(point.value)}" r="5"><title>${esc(point.label)} · média ${(aerobic?formatDurationLabel(point.value):summaryLoadValue(point.value))}</title></circle>`).join('');
-  return `<div class="summary-chart-wrap"><h3>Comparações</h3><svg class="summary-load-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="Comparação da média ${aerobic?'dos tempos':'das cargas'} nos últimos três treinos concluídos"><g class="summary-chart-grid">${yLabels}</g>${points.length>1?`<polyline points="${coords.join(' ')}" />`:''}${dots}<g class="summary-chart-labels">${xLabels}</g></svg></div>`;
-}
-
-function summaryLoadsMarkup(){
-  const groups=getActiveSummaryExercises();
-  if(!groups.length) return `<div class="summary-section-heading"><div><h2>Evolução de carga</h2></div></div><div class="summary-empty-state">Adicione exercícios aos treinos para consultar a evolução das cargas.</div>`;
-  const selectedIndex=Math.min(Math.max(Number(summaryLoadGroupIndex)||0,0),groups.length-1);
-  summaryLoadGroupIndex=String(selectedIndex);
-  const options=groups.map((group,index)=>`<option value="${index}" ${index===selectedIndex?'selected':''}>${esc(group.name)} · ${esc(group.muscle)} · ${esc(group.equipment)}</option>`).join('');
-  const group=groups[selectedIndex];
-  const ids=new Set(group.ids);
-  const units=new Set([isAerobicExercise(group)]);
-  for(const w of state.completedWorkouts||[])for(const e of w.exercises||[])if(ids.has(e.exerciseId))units.add(historicalUnit123(e,state)==='time');
-  const renderUnit=aerobic=>{
-  const recentWorkouts=(state.completedWorkouts||[])
-    .map(workout=>{
-      const exercise=(workout.exercises||[]).find(item=>ids.has(item.exerciseId));
-      if(!exercise||(historicalUnit123(exercise,state)==='time')!==aerobic) return null;
-      const numericLoads=(exercise.loads||[]).filter((value,setIndex)=>Array.isArray(exercise.completedSets)?exercise.completedSets[setIndex]===true:true).map(value=>String(value??'').trim()).filter(value=>value!=='').map(value=>aerobic?parseTimeMinutes(value):Number(value.replace(',','.'))).filter(Number.isFinite);
-      if(!numericLoads.length) return null;
-      return {...workout,exercise,average:numericLoads.reduce((sum,value)=>sum+value,0)/numericLoads.length};
-    })
-    .filter(Boolean)
-    .sort((a,b)=>new Date(a.finishedAt).getTime()-new Date(b.finishedAt).getTime())
-    .slice(-3);
-  const historyMarkup=recentWorkouts.length?`<section class="summary-history-table-wrap"><h3>${recentWorkouts.length===1?'Último treino finalizado':`Últimos ${recentWorkouts.length} treinos finalizados`}</h3><div class="summary-history-list">${[...recentWorkouts].reverse().map((workout,index)=>{
-    const date=new Date(workout.finishedAt).toLocaleDateString('pt-BR',{day:'2-digit',month:'long',year:'numeric'});
-    const chips=(workout.exercise.loads||[]).map((load,setIndex)=>({load,setIndex})).filter(item=>Array.isArray(workout.exercise.completedSets)?workout.exercise.completedSets[item.setIndex]===true:true).map(({load,setIndex})=>`<span>${setIndex+1}: ${esc(summaryLoadValue(load,aerobic))}</span>`).join('');
-    return `<article class="summary-history-session"><div class="summary-history-session-heading"><strong>${esc(workout.day)} · ${esc(date)}</strong><b>Média: ${esc(aerobic?formatDurationLabel(workout.average):summaryLoadValue(workout.average))}</b></div><div class="summary-load-chips">${chips}</div></article>`;
-  }).join('')}</div></section>`:`<div class="summary-empty-state">Ainda não há treinos finalizados com todas as séries deste exercício confirmadas. Finalize um treino após marcar as séries como feitas para registrar as cargas aqui.</div>`;
-  return `${units.size>1?'<h3>'+(aerobic?'Tempo':'Carga (kg)')+'</h3>':''}${recentWorkouts.length?summaryChartMarkup(recentWorkouts,aerobic):''}${historyMarkup}`;
-  };
-  return `<div class="summary-section-heading"><div><h2>Evolução de carga</h2></div></div>
-    <div class="summary-load-filters"><label>Exercício<select id="summaryLoadExercise">${options}</select></label></div>
-    ${[...units].map(renderUnit).join('')}`;
-}
-
 function updateSummaryScrollIndicator(){
   const nav=document.getElementById('summaryTabs');
   const track=document.getElementById('summaryScrollIndicator');
@@ -218,7 +136,7 @@ function renderSummaryPage(){
   else if(activeSummaryFilter==='equipment') content.innerHTML=summaryDistributionMarkup('equipment','Uso de equipamentos','Quantidade de exercícios ativos por equipamento.');
   else if(activeSummaryFilter==='execution') content.innerHTML=summaryDistributionMarkup('execution','Estilos de execução','Quantidade de exercícios ativos por tipo de execução.');
   else if(activeSummaryFilter==='grip') content.innerHTML=summaryDistributionMarkup('grip','Distribuição de pegadas','Quantidade de exercícios ativos por estilo de pegada.');
-  else content.innerHTML=summaryLoadsMarkup();
+  else {activeSummaryFilter='days';filterSelect.value='days';content.innerHTML=summaryDayMarkup();}
   setupStyledSelects();
   requestAnimationFrame(updateSummaryScrollIndicator);
 }
@@ -228,7 +146,7 @@ function openSummaryPage(restoring=false){
   const page=document.getElementById('summaryPage');
   if(!page) return;
   page.hidden=false;
-  if(!restoring){activeSummaryFilter='days';summaryLoadGroupIndex='0';}
+  if(!restoring){activeSummaryFilter='days';}
   renderSummaryPage();
   if(!restoring) page.scrollTop=0;
   document.body.classList.add('summary-page-open');

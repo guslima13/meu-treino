@@ -37,7 +37,7 @@ Este documento registra decisões, não certifica sua implementação. A fonte d
 | 29 | Auditoria | Encerrar levantamento teórico; auditar código e GitHub; novas decisões somente se realmente necessárias. |
 | 30 | Encerramento automático | Preservar regra atual: aviso às 23h30; finalização automática às 23h59 da data original, inclusive ao reabrir; preservar cancelamento sem registro quando nenhuma série foi realizada. Substitui decisão original do ponto 22. |
 | 31 | Seleção na importação | Preservar opções de restauração de perfil, preferências visuais e Ajustes Futuros e comportamento de compatibilidade vigente. Complementa ponto 13. |
-| 32 | Cargas | Preservar permanentemente histórico de cargas; só reavaliar se testes demonstrarem impacto significativo. |
+| 32 | Cargas | Regra histórica: preservar permanentemente histórico de cargas; só reavaliar se testes demonstrarem impacto significativo. Superada pela decisão 45 abaixo na candidata ainda não publicada. |
 | 33 | Frequência dos alertas | Manter adiamento de 30 dias na faixa de atenção e um dia na crítica; aplicar limites definidos no ponto 11. |
 | 34 | Navegadores | Bloquear navegador sem proteção contra sessões simultâneas e orientar uso de navegador compatível. |
 | 35 | Atualizações com pendências | Adiar também durante construção/edição de fichas, importação e alterações não salvas. |
@@ -145,3 +145,16 @@ Ver [encerramento técnico](docs/ENCERRAMENTO_ARMAZENAMENTO_DESEMPENHO.md). A pu
 
 ## Candidata 1.1.44/v55 — sete refinamentos (05/12/2026)
 Oficial 1.1.43/v54: main `01febe64643575fb9798dd936156b3367dffa071`, PR #16, publicação 47556751025 aprovada (7/7 jobs); conferência externa independente do endereço público não demonstrada. Candidata isolada em `feature/armazenamento-pagina`, sem autorização para publicar. [Relatório da candidata](docs/CANDIDATA_1.1.44.md). Os sete ajustes específicos passaram nos três motores no commit daee32bc931c2db1df14488408e2640107b1ae98 (47559068973). A identificação 1.1.44/v55 e regressão geral ainda requerem aprovação automatizada; nenhuma dispensa física anterior se estende automaticamente a esta versão. Mantidas regras de dados e classificação histórica 35 E/8 P/1 N.
+
+
+## Revisão aprovada após a auditoria 1.1.47/v58 — candidata local, não publicada
+
+As descrições de testes, proteção do histórico de cargas e proteção do Resumo nas seções anteriores são registros históricos. Para a candidata, valem as regras seguintes quando houver conflito.
+
+| Decisão | Regra aprovada |
+|---|---|
+| 45 (bate-bola 01) | Limpeza confirmada exclui integralmente registros históricos elegíveis, incluindo cargas, séries e marcações. Mantêm-se seis meses completos, mês atual, semana de transição, prévia e confirmação, recomendação de backup e ausência de exclusão automática. Revoga a proteção especial dos três últimos treinos. Não apaga ficha, cadastro ou cargas cadastradas; excluir exercício da ficha/cadastro ou ficha arquivada não apaga realizações. Registros legados cuja elegibilidade temporal não seja verificável são preservados. |
+| 46 (bate-bola 02) | Aviso das 23h30, encerramento às 23h59, data e semana do treino seguem a referência de fuso original capturada no início. Registros anteriores que não possuem o fuso original não são reconstruídos com informações inventadas. |
+| 47 (bate-bola 03) | Registros legados compatíveis de séries realizadas sem carga/tempo são preservados, com aviso na importação. Ausência não é 0 kg nem Corpo e não entra nas médias. Backups atuais inconsistentes são rejeitados. |
+
+O Resumo do Treino ativo contém apenas as seis visualizações da composição da ficha. O antigo gráfico de cargas e a proteção histórica que o alimentava não integram as regras atuais. As regras acima são aprovadas, mas a implementação candidata ainda depende de regressão e homologação.

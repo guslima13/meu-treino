@@ -1,0 +1,20 @@
+MEU TREINO — CANDIDATA LOCAL NÃO HOMOLOGADA, NÃO PUBLICAR
+Base oficial: 1.1.47/v58, commit 398748f2b1eb70cac943817c68acbab54cb7a1b3.
+Cópia de trabalho; nenhum arquivo da base ZIP foi sobrescrito e nenhum push/deploy realizado.
+
+Execução local, a partir da raiz do pacote:
+  node scripts/build.cjs --check
+  node scripts/check-stage.cjs
+  node scripts/structure.cjs
+  NODE_PATH="$(npm root -g)" node auditoria-local/decisions.cjs "$PWD"
+  node auditoria-local/storage-probes.cjs "$PWD"
+  node auditoria-local/ui-probe.cjs "$PWD"
+O primeiro teste funcional usa TypeScript apenas como analisador sintático para extrair funções reais; requer TypeScript acessível no NODE_PATH (não é dependência do aplicativo). A execução emprega relógio/fuso controlados, DOM parcial e repositório simulado; não equivale a IndexedDB real nem a navegação completa. Resultados em decisoes.txt, storage.json, ui.json. A lista de alterações está em inventario.json e alteracoes.patch (index.html recomposto, excluído do diff por tamanho).
+
+Escopo: A01 limpeza integral e proteção de fronteira; A03 marcação coletiva; A04 planejamento na inicialização e transição de semana via sessão persistente; A05/A06 validação cronológica e de semanas; A07 próximo treino; B02 referência de fuso capturada; B03 ausência legada compatível com aviso e rejeição de inconsistência moderna; B04 aviso sobre configurações legadas desconhecidas e rejeição moderna; B01 aviso em ação concorrente sem reexecutar comandos sobre cartões desatualizados. Resumo: remoção das funções de comparação histórica que não faziam parte das seis opções ativas. Mecanismos de compatibilidade mantidos; limpeza estrutural mais ampla depende de regressão.
+
+Decisões técnicas: formato de backup 2, esquema 113; base antiga legada aceita, nova exportação identificada. Fuso original não pode ser recuperado retrospectivamente. Registros legados sem semana/data comprovável, ou com possível semana limítrofe, ficam preservados. A migração não apaga a fonte antiga nem evidências de recuperação. A referência de data é armazenada como instantes na sessão e não recalculada quando o fuso muda. Não se deve instalar esta cópia sobre dados reais.
+
+Validação disponível: 21/21 cenários funcionais isolados, teste do adaptador em repositório simulado, teste do controlador com DOM simulado, build e checagem do artefato, sintaxe e inventário. Sete tentativas de suítes de navegador interrompidas na primeira navegação por net::ERR_BLOCKED_BY_ADMINISTRATOR; dependência local disponível não corresponde à versão exata do lockfile. Os logs preservam a falha de infraestrutura, não são resultados aprovados. Após as tentativas foram concluídos ajustes menores de documentação, aviso e CSS; as suítes permanecem não executadas. Não houve homologação física, medição real de capacidade, regressão visual nem teste real da atualização/offline nesta candidata.
+
+Antes de qualquer publicação: executar suítes e cenários focalizados em Chromium, Firefox e WebKit com npm ci/lockfile; validar migração 112→113, backup/restore, continuidade do PWA com consentimento, recuperação, carga de longo prazo, interface/acessibilidade e dispositivo físico; corrigir regressões demonstradas. Reavaliar o código residual de controles legados antes de removê-lo. Atualizar versão/cache somente no fechamento da candidata, evitando conflito com a versão oficial. O pacote mantém a numeração original e não foi autorizado para implantação.
