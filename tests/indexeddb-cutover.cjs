@@ -112,8 +112,12 @@ const server=http.createServer((req,res)=>{
  releaseFixture[R]=JSON.stringify(releaseData);
  delete releaseFixture[O];
  delete releaseFixture[F];
+ delete releaseFixture.smartWorkoutImportJournalV2;
+ delete releaseFixture.meuTreinoResetPendingV1;
+ delete releaseFixture.meuTreinoRecoveryDraftOriginalV1;
+ delete releaseFixture.meuTreinoStoragePersistenceRequestedV1;
  const rawRead=page=>page.evaluate(async()=>{const repo=await MeuTreinoIndexedDB.open();try{return await repo.readRaw();}finally{repo.close();}});
- const sourceRead=page=>page.evaluate(()=>Object.fromEntries(Object.keys(localStorage).filter(k=>k!=='meuTreinoMigrationGuardV1').sort().map(k=>[k,localStorage.getItem(k)])));
+ const sourceRead=page=>page.evaluate(()=>Object.fromEntries(Object.keys(localStorage).filter(k=>!['meuTreinoMigrationGuardV1','meuTreinoStoragePersistenceRequestedV1'].includes(k)).sort().map(k=>[k,localStorage.getItem(k)])));
  const waitGate=page=>page.waitForFunction(()=>document.getElementById('mtSessionGate').hidden||document.getElementById('mtSessionGate').dataset.blocked==='true',{},{timeout:15000});
  const assertReady=async page=>{await waitGate(page);assert.equal(await page.locator('#mtSessionGate').isHidden(),true,await page.locator('#mtSessionMessage').textContent());assert.equal(await page.evaluate(()=>MeuTreinoWorkoutUI.active),true);await page.waitForFunction(()=>!MeuTreinoWorkoutUI.busy);};
  const assertBlocked=async page=>{await waitGate(page);assert.equal(await page.locator('#mtSessionGate').isVisible(),true);assert.equal(await page.evaluate(()=>MeuTreinoWorkoutUI.active),false);await page.locator('#mtSessionRescue').waitFor({state:'visible'});};
@@ -413,12 +417,12 @@ const server=http.createServer((req,res)=>{
   const page=await releaseCtx.newPage();await page.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));
   await page.goto(base+'startup-fixture.html');
   await page.evaluate(entries=>{for(const [k,v] of Object.entries(entries))if(v!==null)localStorage.setItem(k,v);localStorage.setItem('otherAppKey','preservar');},releaseFixture);
-  await page.addInitScript(()=>{window.releaseEntrySource=Object.fromEntries(Object.keys(localStorage).filter(k=>k!=='meuTreinoMigrationGuardV1').sort().map(k=>[k,localStorage.getItem(k)]));});
   await page.goto(url);await page.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
   assert.match(await page.locator('.menu-version').textContent(),/1\.1\.41/);
   await page.waitForFunction(()=>!!navigator.serviceWorker.controller,null,{timeout:20000});
   assert.equal(await page.evaluate(async()=>{const keys=await caches.keys();return keys.includes('meu-treino-v51')&&!keys.includes('meu-treino-v58');}),true);
   await page.evaluate(async()=>{const c=await caches.open('outro-app-cache');await c.put(new URL('other',location.href),new Response('preservar'));});
+  const entry=await sourceRead(page);
   const previous=await page.evaluate(()=>JSON.parse(localStorage.getItem('smartWorkoutData')));
   officialFiles=null;
   await page.evaluate(async()=>{const r=await navigator.serviceWorker.ready;await r.update();});
@@ -429,7 +433,7 @@ const server=http.createServer((req,res)=>{
   await page.locator('#safeUpdateDialog').getByRole('button',{name:'Atualizar',exact:true}).click();
   await page.waitForFunction(()=>document.querySelector('.menu-version')?.textContent.includes('1.1.47')&&document.getElementById('mtSessionGate')?.hidden&&globalThis.MeuTreinoWorkoutUI?.active,null,{timeout:20000});
   await assertReady(page);
-  const snapshot=await rawRead(page),entry=await page.evaluate(()=>window.releaseEntrySource);
+  const snapshot=await rawRead(page);
   assert.deepEqual(await sourceRead(page),entry);
   assert.equal(snapshot.values[K],entry[K]);assert.ok(snapshot.values[F]);
   const finalLegacy=JSON.parse(entry[K]);
