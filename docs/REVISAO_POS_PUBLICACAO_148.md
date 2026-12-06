@@ -33,3 +33,12 @@ A bateria IndexedDB de 47707157792 registra ausência de overflow, violações g
 
 ## T02 — Refinamento da leitura de desempenho
 Benchmark da regressão 47707157745: mediana de inicialização 84,05 ms candidata versus 68,95 ms referência histórica do teste (10 amostras por variante, Chromium headless, HTTP local, sem worker). Diferença aproximada de 15,10 ms; métrica descritiva, não comparação entre a 1.1.47 e a 1.1.48 sem verificar a referência fixa, não latência física. A chamada consecutiva refreshWeeklyPlan em bootstrap permanece candidata a simplificação; primeiro verificar idempotência, proteção do relógio, recuperação de lacunas e revisão confirmada. Não há justificativa para excluir a segunda chamada ou reestruturar o armazenamento sem teste dirigido de equivalência.
+
+## T02 — Sondagem dirigida de idempotência
+O probe 21 existente já comprova que a segunda chamada não incrementa a revisão no cenário normal. Foi preparada sondagem separada de sete cenários (planejamento ausente, lacunas, supressão de recuperação, relógio inconsistente, plano inalterado, treino concluído e mudança de semana), utilizando as funções de domínio reais e repositório de teste em memória com controle de revisão. A igualdade da revisão, do snapshot e do estado hidratado após a segunda chamada é exigida. A execução é pendente; não modifica a inicialização publicada nem demonstra todos os cenários temporais possíveis.
+
+## T04 — Comentários desatualizados
+Confirmados nos cabeçalhos de indexeddb.js, migration.js, session.js e workout-ui.js. Classificação documental. A nomenclatura histórica das funções e os caminhos de compatibilidade permanecem intocados; não há correção funcional necessária. Como a alteração dos comentários das fontes exigiria regenerar index.html, não foi feita nesta fase de investigação.
+
+## Limitações finais da acessibilidade
+Os 23 alvos inconclusivos desta bateria são símbolos/SVG/texto aninhado; não constituem 23 defeitos. Nomes acessíveis dos controles + são descritivos; símbolos visuais não são automaticamente rótulos linguísticos. Sem teste humano de tecnologia assistiva e inspeção dos elementos renderizados, não declarar aprovação integral. Manter a aparência aprovada e não inventar problemas. A revisão de contraste não textual e tecnologias assistivas reais permanece fora das evidências concluídas.
