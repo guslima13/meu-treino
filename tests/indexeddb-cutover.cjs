@@ -97,7 +97,9 @@ const server=http.createServer((req,res)=>{
  const K='smartWorkoutData',R='smartWorkoutRecoveryV2',O='meuTreinoRecoveryOriginal',F='meuTreinoMigrationSourceFingerprintV1';
  const fixture=first.legacy,valid=first.values[K],broken='{startup-corruption';
  const releaseFixture={...fixture};
+ delete releaseFixture.smartWorkoutFutureDraftV1;
  const releaseData=JSON.parse(releaseFixture[K]);
+ delete releaseData.futureDraft;
  const releaseFicha=releaseData.trainingLibrary?.current?.id;
  if(!Number.isSafeInteger(releaseFicha))throw Error('Ficha histórica inválida para teste de atualização');
  releaseData.futureAdjustments=[{id:'release-note',ficha:releaseFicha,exerciseId:null,day:'Quinta',text:'Preservar atualização oficial',done:false}];
