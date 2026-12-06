@@ -81,3 +81,43 @@ Base executável `03968eb938657392944aea3f6dfbb3a5c1930643`; 15/15 trabalhos apr
 | H10 | Interface, toque, orientação, teclado, aumento de texto, contraste, VoiceOver/TalkBack; incluir aviso de ação não processada durante gravação. | Não executado |
 
 Complementar H02/H04 com mudança de fuso horário em ambiente controlado conforme decisão 46 (data/semana, aviso 23h30 e encerramento 23h59 no fuso original). Não alterar relógio do aparelho pessoal. Contraste renderizado mínimo (Chromium/Firefox/WebKit): título Armazenamento 14,09/13,84/13,84 (limiar 3); subtítulo 13,02/13,14/13,05 (4,5); nota 6,37/6,43/6,43 (4,5). Outros alvos e avisos de rótulos + continuam em revisão manual. Cobertura de 24,66% é métrica de unidades UTF-16 em sequência delimitada no Chromium, não cobertura integral. Registrar aparelho, SO, navegador, modo PWA, hash, dados sintéticos, evidência, passos e resultado. Nenhuma homologação física, certificação WCAG integral ou dispensa foi realizada. Nenhuma autorização para integração à main ou publicação.
+
+## Resultado informado pelo responsável após publicação de 1.1.48/v59 — 06/12/2026
+Main `7800a484559bcba647503761b6160db5a01aa5a3`, [PR #21](https://github.com/guslima13/meu-treino/pull/21), [publicação 47678636312](https://github.com/guslima13/meu-treino/actions/runs/47678636312), 7/7 trabalhos aprovados. Homologação física prévia excepcionalmente dispensada por autorização expressa específica desta versão. O responsável realizou e informou o seguinte checklist de uso, 32/32 aprovados, zero falhas, zero pendências e sem observações no resultado final. Não houve acesso aos dados pessoais pelo auditor. Dispositivo, SO, navegador, modo PWA e evidências detalhadas não foram informados. Não registrar como execução integral dos H01–H10 nem como medição independente de quota, teste de exclusão efetiva, restauração, interrupção abrupta, fuso ou acessibilidade especializada. A versão exibida no menu foi confirmada pelo responsável; o cache v59 é identificação da versão publicada, não leitura direta do cache pessoal.
+
+| ID | Grupo | Conferência | Resultado informado |
+|---|---|---|---|
+| 01 | Atualização e segurança dos dados | Exportar backup e guardar fora do navegador | Aprovado |
+| 02 | Atualização e segurança dos dados | Confirmar versão 1.1.48 no menu | Aprovado |
+| 03 | Atualização e segurança dos dados | Fechar e reabrir normalmente | Aprovado |
+| 04 | Atualização e segurança dos dados | Conferir perfil pessoal | Aprovado |
+| 05 | Preservação das informações | Ficha atual | Aprovado |
+| 06 | Preservação das informações | Fichas arquivadas | Aprovado |
+| 07 | Preservação das informações | Cadastro Geral | Aprovado |
+| 08 | Preservação das informações | Cargas cadastradas | Aprovado |
+| 09 | Preservação das informações | Registros em Minha Evolução | Aprovado |
+| 10 | Preservação das informações | Ajustes futuros | Aprovado |
+| 11 | Funcionamento durante o treino | Iniciar treino | Aprovado |
+| 12 | Funcionamento durante o treino | Marcação individual | Aprovado |
+| 13 | Funcionamento durante o treino | Marcação coletiva preserva séries realizadas | Aprovado |
+| 14 | Funcionamento durante o treino | Desmarcação coletiva | Aprovado |
+| 15 | Funcionamento durante o treino | Alterar carga e conferir gravação | Aprovado |
+| 16 | Funcionamento durante o treino | Finalizar e conferir Minha Evolução | Aprovado |
+| 17 | Funcionamento durante o treino | Indicação do próximo treino | Aprovado |
+| 18 | Resumo do Treino | Dias da semana | Aprovado |
+| 19 | Resumo do Treino | Exercícios por músculo | Aprovado |
+| 20 | Resumo do Treino | Séries por músculo | Aprovado |
+| 21 | Resumo do Treino | Equipamentos | Aprovado |
+| 22 | Resumo do Treino | Execuções | Aprovado |
+| 23 | Resumo do Treino | Pegadas | Aprovado |
+| 24 | Armazenamento e backup | Tela Armazenamento | Aprovado |
+| 25 | Armazenamento e backup | Prévia sem excluir | Aprovado |
+| 26 | Armazenamento e backup | Mensagem sobre exclusão de cargas históricas elegíveis | Aprovado |
+| 27 | Armazenamento e backup | Cancelar e preservar dados | Aprovado |
+| 28 | Armazenamento e backup | Novo backup baixado | Aprovado |
+| 29 | Offline e interface | Abrir offline após carregar online | Aprovado |
+| 30 | Offline e interface | Marcar série offline durante treino real | Aprovado |
+| 31 | Offline e interface | Reconectar e preservar marcação | Aprovado |
+| 32 | Offline e interface | Botões, menus, textos, gráficos e janelas | Aprovado |
+
+Os registros anteriores de ausência de autorização e versão 1.1.47 oficial são históricos. Permanecem limitações de homologação especializada, não impeditivas da publicação autorizada. A revisão pós-publicação deve investigar pendências técnicas comprováveis sem usar dados reais ou alterar a main.
