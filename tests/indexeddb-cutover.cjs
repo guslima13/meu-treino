@@ -489,7 +489,7 @@ const server=http.createServer((req,res)=>{
   const stable='01febe64643575fb9798dd936156b3367dffa071';
   officialFiles=Object.fromEntries(['index.html','service-worker.js','sw.js'].map(f=>[f,execFileSync('git',['show',stable+':'+f],{cwd:root,maxBuffer:4*1024*1024})]));
   const page=await current143UpdateCtx.newPage();await page.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));
-  await page.goto(base+'startup-fixture.html');await page.evaluate(entries=>{for(const [k,v] of Object.entries(entries))if(v!==null)localStorage.setItem(k,v);localStorage.setItem('otherAppKey','preservar');},fixture);
+  await page.goto(base+'startup-fixture.html');await page.evaluate(entries=>{for(const [k,v] of Object.entries(entries))if(v!==null)localStorage.setItem(k,v);localStorage.setItem('otherAppKey','preservar');},releaseFixture);;
   await page.goto(url);await assertReady(page);await page.waitForFunction(()=>!!navigator.serviceWorker.controller,null,{timeout:20000});
   assert.match(await page.locator('.menu-version').textContent(),/1\.1\.43/);
   await page.evaluate(()=>MeuTreinoWorkoutUI.route('renameFicha',{id:state.trainingLibrary.current.id,name:'Ficha IndexedDB preservada'}));
@@ -522,7 +522,7 @@ const server=http.createServer((req,res)=>{
   const stable='59a68ce9fb734351185f6ff1c467ee1f34d3500b';
   officialFiles=Object.fromEntries(['index.html','service-worker.js','sw.js'].map(f=>[f,execFileSync('git',['show',stable+':'+f],{cwd:root,maxBuffer:4*1024*1024})]));
   const page=await current144UpdateCtx.newPage();await page.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));
-  await page.goto(base+'startup-fixture.html');await page.evaluate(entries=>{for(const [k,v] of Object.entries(entries))if(v!==null)localStorage.setItem(k,v);localStorage.setItem('otherAppKey','preservar');},fixture);
+  await page.goto(base+'startup-fixture.html');await page.evaluate(entries=>{for(const [k,v] of Object.entries(entries))if(v!==null)localStorage.setItem(k,v);localStorage.setItem('otherAppKey','preservar');},releaseFixture);;
   await page.goto(url);await assertReady(page);await page.waitForFunction(()=>!!navigator.serviceWorker.controller,null,{timeout:20000});
   assert.match(await page.locator('.menu-version').textContent(),/1\.1\.44/);
   await page.evaluate(()=>MeuTreinoWorkoutUI.route('renameFicha',{id:state.trainingLibrary.current.id,name:'Ficha IndexedDB preservada'}));
@@ -556,7 +556,7 @@ const server=http.createServer((req,res)=>{
   const stable='a34c797a46d52d954adc4d84ff948c059d480eb9';
   officialFiles=Object.fromEntries(['index.html','service-worker.js','sw.js'].map(f=>[f,execFileSync('git',['show',stable+':'+f],{cwd:root,maxBuffer:4*1024*1024})]));
   const page=await current145UpdateCtx.newPage();await page.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));
-  await page.goto(base+'startup-fixture.html');await page.evaluate(entries=>{for(const [k,v] of Object.entries(entries))if(v!==null)localStorage.setItem(k,v);localStorage.setItem('otherAppKey','preservar');},fixture);
+  await page.goto(base+'startup-fixture.html');await page.evaluate(entries=>{for(const [k,v] of Object.entries(entries))if(v!==null)localStorage.setItem(k,v);localStorage.setItem('otherAppKey','preservar');},releaseFixture);;
   await page.goto(url);await assertReady(page);await page.waitForFunction(()=>!!navigator.serviceWorker.controller,null,{timeout:20000});
   assert.match(await page.locator('.menu-version').textContent(),/1\.1\.45/);
   await page.evaluate(()=>MeuTreinoWorkoutUI.route('renameFicha',{id:state.trainingLibrary.current.id,name:'Ficha IndexedDB preservada'}));
@@ -591,7 +591,7 @@ const server=http.createServer((req,res)=>{
   const stable='4a79cb16ac0d76f125a71483815e7066598c7611';
   officialFiles=Object.fromEntries(['index.html','service-worker.js','sw.js'].map(f=>[f,execFileSync('git',['show',stable+':'+f],{cwd:root,maxBuffer:4*1024*1024})]));
   const page=await current146UpdateCtx.newPage();await page.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));
-  await page.goto(base+'startup-fixture.html');await page.evaluate(entries=>{for(const [k,v] of Object.entries(entries))if(v!==null)localStorage.setItem(k,v);localStorage.setItem('otherAppKey','preservar');},fixture);
+  await page.goto(base+'startup-fixture.html');await page.evaluate(entries=>{for(const [k,v] of Object.entries(entries))if(v!==null)localStorage.setItem(k,v);localStorage.setItem('otherAppKey','preservar');},releaseFixture);;
   await page.goto(url);await assertReady(page);await page.waitForFunction(()=>!!navigator.serviceWorker.controller,null,{timeout:20000});
   assert.match(await page.locator('.menu-version').textContent(),/1\.1\.46/);
   await page.evaluate(()=>MeuTreinoWorkoutUI.route('renameFicha',{id:state.trainingLibrary.current.id,name:'Ficha IndexedDB preservada'}));
