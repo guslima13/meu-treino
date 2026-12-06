@@ -96,6 +96,12 @@ const server=http.createServer((req,res)=>{
  // manually attached storage session. All corruption is confined to fixtures.
  const K='smartWorkoutData',R='smartWorkoutRecoveryV2',O='meuTreinoRecoveryOriginal',F='meuTreinoMigrationSourceFingerprintV1';
  const fixture=first.legacy,valid=first.values[K],broken='{startup-corruption';
+ const releaseFixture={...fixture};
+ const releaseData=JSON.parse(releaseFixture[K]);
+ const releaseFicha=releaseData.trainingLibrary?.current?.id;
+ if(!Number.isSafeInteger(releaseFicha))throw Error('Ficha histórica inválida para teste de atualização');
+ releaseData.futureAdjustments=[{id:'release-note',ficha:releaseFicha,exerciseId:null,day:'Quinta',text:'Preservar atualização oficial',done:false}];
+ releaseFixture[K]=JSON.stringify(releaseData);
  const rawRead=page=>page.evaluate(async()=>{const repo=await MeuTreinoIndexedDB.open();try{return await repo.readRaw();}finally{repo.close();}});
  const sourceRead=page=>page.evaluate(()=>Object.fromEntries(Object.keys(localStorage).filter(k=>k!=='meuTreinoMigrationGuardV1').sort().map(k=>[k,localStorage.getItem(k)])));
  const waitGate=page=>page.waitForFunction(()=>document.getElementById('mtSessionGate').hidden||document.getElementById('mtSessionGate').dataset.blocked==='true',{},{timeout:15000});
@@ -396,13 +402,12 @@ const server=http.createServer((req,res)=>{
   officialFiles=Object.fromEntries(['index.html','service-worker.js','sw.js'].map(f=>[f,execFileSync('git',['show',stable+':'+f],{cwd:root,maxBuffer:4*1024*1024})]));
   const page=await releaseCtx.newPage();await page.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));
   await page.goto(base+'startup-fixture.html');
-  await page.evaluate(entries=>{for(const [k,v] of Object.entries(entries))if(v!==null)localStorage.setItem(k,v);localStorage.setItem('otherAppKey','preservar');},fixture);
+  await page.evaluate(entries=>{for(const [k,v] of Object.entries(entries))if(v!==null)localStorage.setItem(k,v);localStorage.setItem('otherAppKey','preservar');},releaseFixture);
   await page.addInitScript(()=>{window.releaseEntrySource=Object.fromEntries(Object.keys(localStorage).filter(k=>k!=='meuTreinoMigrationGuardV1').sort().map(k=>[k,localStorage.getItem(k)]));});
   await page.goto(url);await page.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
   assert.match(await page.locator('.menu-version').textContent(),/1\.1\.41/);
   await page.waitForFunction(()=>!!navigator.serviceWorker.controller,null,{timeout:20000});
   assert.equal(await page.evaluate(async()=>{const keys=await caches.keys();return keys.includes('meu-treino-v51')&&!keys.includes('meu-treino-v58');}),true);
-  assert.equal(await page.evaluate(()=>futureCommit(x=>{x.futureAdjustments=[{id:'release-note',ficha:x.trainingLibrary.current.id,exerciseId:null,day:'Quinta',text:'Preservar atualização oficial',done:false}];})),true);
   await page.evaluate(async()=>{const c=await caches.open('outro-app-cache');await c.put(new URL('other',location.href),new Response('preservar'));});
   const previous=await page.evaluate(()=>JSON.parse(localStorage.getItem('smartWorkoutData')));
   officialFiles=null;

@@ -32,9 +32,13 @@ const writeReport=()=>{fs.mkdirSync(path.dirname(report),{recursive:true});fs.wr
      const readMs=performance.now()-start;
      const enc=new TextEncoder(),hash=async v=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(JSON.stringify(v)))),b=>b.toString(16).padStart(2,'0')).join('');
      const raw=snap.values.smartWorkoutData,recovery=snap.values.smartWorkoutRecoveryV2??null,x=JSON.parse(raw);
+     // Cleanup sets a one-shot planning-recovery marker; startup consumes it.
+     // The generation token is also internal metadata, not user workout data.
+     const stable=x=>{const v=structuredClone(x);delete v.skipWeeklyGapRecovery;delete v.auditDraftGeneration138;return v;};
+     const recoveryData=recovery?JSON.parse(recovery):null;
      const projection=x.completedWorkouts.map(w=>[w.id,w.week,w.trainingId,w.startedAt,w.finishedAt,w.exercises.map(e=>[e.exerciseId,e.loads,e.completedSets])]);
      let estimate=null;try{const v=await navigator.storage.estimate();estimate={usage:v.usage??null,quota:v.quota??null};}catch(_){}
-     return {revision:snap.revision,readMs,primaryBytes:enc.encode(raw).length,recoveryBytes:recovery?enc.encode(recovery).length:0,logicalSnapshotBytes:enc.encode(JSON.stringify(snap)).length,primaryHash:await hash(raw),recoveryHash:await hash(recovery),historyHash:await hash(projection),loadsHash:await hash(x.loadHistory),notesHash:await hash(x.futureAdjustments||[]),workouts:x.completedWorkouts.length,loadRecords:x.loadHistory.length,archived:x.trainingLibrary.archived.length,notes:(x.futureAdjustments||[]).length,valid:isValidWorkoutData(x)&&auditIntegrity138(x).length===0,estimate,legacy:Object.fromEntries(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)]))};
+     return {revision:snap.revision,readMs,primaryBytes:enc.encode(raw).length,recoveryBytes:recovery?enc.encode(recovery).length:0,logicalSnapshotBytes:enc.encode(JSON.stringify(snap)).length,primaryHash:await hash(raw),recoveryHash:await hash(recovery),stableHash:await hash(stable(x)),recoveryStableHash:recoveryData?await hash(stable(recoveryData)):null,historyHash:await hash(projection),loadsHash:await hash(x.loadHistory),notesHash:await hash(x.futureAdjustments||[]),workouts:x.completedWorkouts.length,loadRecords:x.loadHistory.length,archived:x.trainingLibrary.archived.length,notes:(x.futureAdjustments||[]).length,valid:isValidWorkoutData(x)&&auditIntegrity138(x).length===0,estimate,legacy:Object.fromEntries(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)]))};
     });
     await measure('initialOpenMs',async()=>{await page.goto(url);await ready();});assert.equal(new URL(page.url()).search,'');
     const initial=await snapshot();assert.ok(initial.valid);
@@ -181,7 +185,12 @@ const writeReport=()=>{fs.mkdirSync(path.dirname(report),{recursive:true});fs.wr
        return {fixedHash:Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(fixed)))),b=>b.toString(16).padStart(2,'0')).join(''),lastExport:snap.values.meuTreinoLastExport,snooze:Number(snap.values.meuTreinoStorageAlertAt)-Date.now()};
       });
       assert.equal(protectedData.fixedHash,retained.fixedHash);assert.equal(protectedData.lastExport,retained.lastExport);assert.equal(protectedData.snooze,86400000);
-      await page.reload();await ready();const after=await snapshot();assert.equal(after.primaryHash,cleaned.primaryHash);assert.equal(after.recoveryHash,cleaned.recoveryHash);assert.equal(after.historyHash,retained.historyHash);
+      await page.reload();await ready();const after=await snapshot();
+      assert.equal(after.stableHash,cleaned.stableHash,'Dados funcionais alterados após reabertura');
+      assert.equal(after.recoveryStableHash,after.stableHash,'Cópia de recuperação divergente após reabertura');
+      assert.equal(after.historyHash,cleaned.historyHash,'Histórico de treinos alterado após reabertura');
+      assert.equal(after.loadsHash,cleaned.loadsHash,'Histórico legado de cargas alterado após reabertura');
+      assert.equal(after.notesHash,cleaned.notesHash,'Ajustes futuros alterados após reabertura');
       row.cleanup={cutoff:'2026-06-01',removedWorkouts:row.final.workouts-cleaned.workouts,retainedWorkouts:cleaned.workouts,transitionWorkouts:retained.crossing,loadRecords:cleaned.loadRecords,primaryBytes:cleaned.primaryBytes,recoveryBytes:cleaned.recoveryBytes,logicalSnapshotBytes:cleaned.logicalSnapshotBytes,logicalReductionBytes:row.final.logicalSnapshotBytes-cleaned.logicalSnapshotBytes,confirmMs:row.cleanupConfirmMs,normalCapacityRejected:true,cancelPreserved:true,backupOptional:true,criticalSnooze:true,confirmedCopiesEqual:true,reopenPreserved:true};
       console.log(JSON.stringify({engine,years,scenario:row.scenario,cleanup:row.cleanup}));
      }finally{await page.evaluate(()=>{
