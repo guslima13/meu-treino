@@ -1,0 +1,22 @@
+name: Novas funcionalidades — contrato de histórico
+on:
+  push:
+    branches: ['audit/novas-funcionalidades']
+    paths:
+      - 'src/features/**'
+      - 'tests/training-history-features.cjs'
+      - '.github/workflows/new-features-domain.yml'
+permissions:
+  contents: read
+jobs:
+  domain:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check src/features/training-history.js
+      - run: node --test tests/training-history-features.cjs
+      - run: node scripts/build.cjs --check
