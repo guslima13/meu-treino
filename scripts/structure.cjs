@@ -6,7 +6,7 @@ const paths=Object.values(sources).flat();
 assert.equal(new Set(paths).size,paths.length,'Fonte repetida no mapa');
 for(const marker of Object.keys(sources))assert.equal(template.split(marker).length,2,'Marcador ausente ou duplicado: '+marker);
 function walk(dir){return fs.readdirSync(path.join(root,dir),{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(dir+'/'+e.name):[dir+'/'+e.name]);}
-const all=[...walk('src/styles'),...walk('src/scripts'),...walk('src/storage')].filter(p=>/\.(css|js)$/.test(p)).sort();
+const all=[...walk('src/styles'),...walk('src/scripts'),...walk('src/storage'),...walk('src/features')].filter(p=>/\.(css|js)$/.test(p)).sort();
 assert.deepEqual(paths.slice().sort(),all,'Fonte sem referência no mapa ou arquivo ausente');
 const js=paths.filter(p=>p.endsWith('.js')).map(file=>({file,text:read(file)}));
 const css=paths.filter(p=>p.endsWith('.css')).map(file=>({file,text:read(file)}));

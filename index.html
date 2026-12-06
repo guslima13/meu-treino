@@ -5423,7 +5423,135 @@ Salvar
   <button type="button" id="undoBtn">Desfazer</button>
 </div>
 
-<script type="text/x-meu-treino">
+<script type="text/x-meu-treino">/* Stage 1: pure, read-only queries and planned-value contract.
+ * Not wired into the published build. Callers must supply the confirmed snapshot,
+ * the existing unit validator and, for new historical records, the actual unit.
+ * Never mutate performed loads, recover missing legacy values or copy deleted history.
+ */
+(function(root,factory){
+  const api=factory();
+  if(typeof module==='object'&&module.exports)module.exports=api;
+  else root.MeuTreinoTrainingHistory=Object.freeze(api);
+})(typeof globalThis==='object'?globalThis:this,function(){
+  'use strict';
+  const units=new Set(['kg','time','mixed']);
+  const fields=['muscle','equipment','execution','grip'];
+  const key=v=>typeof v==='string'?v.trim().replace(/\s+/g,' ').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR'):'';
+  const stamp=v=>typeof v==='string'&&v.trim()?Date.parse(v):NaN;
+  function civilDate(value){
+    if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value))return null;
+    const d=new Date(value+'T00:00:00Z');
+    return Number.isFinite(+d)&&d.toISOString().slice(0,10)===value?value:null;
+  }
+  // The scheduled weekday is not the actual date of training. Never infer the
+  // original civil date from the current device's timezone or a plan's weekday.
+  function recordedDate(w){return civilDate(w?.calendar?.date);}
+  function signature(ex,historical,unit){
+    if(!ex||!units.has(unit))return null;
+    const name=key(historical?ex.exerciseName:ex.name);
+    const attrs=fields.map(f=>key(ex[f]));
+    if(!name||attrs.some(a=>!a))return null;
+    return JSON.stringify([name,...attrs,unit]);
+  }
+  function finishedTime(w){
+    const end=stamp(w?.finishedAt),start=stamp(w?.startedAt);
+    return Number.isFinite(end)&&(!Number.isFinite(start)||end>=start)?end:null;
+  }
+  function rows(e){
+    if(!Array.isArray(e?.completedSets)||!e.completedSets.length||!e.completedSets.every(v=>typeof v==='boolean'))return null;
+    if(!Array.isArray(e.loads)||e.loads.length>e.completedSets.length)return null;
+    return e.completedSets.map((done,i)=>{
+      const raw=done?e.loads[i]:e.plannedLoads?.[i];
+      const value=raw===undefined||raw===null||String(raw).trim()===''?null:String(raw).trim();
+      return {number:i+1,done,value,kind:done?'performed':'planned'};
+    });
+  }
+  // Contract for future finalization: null in performed slots, null for an
+  // unrecorded planned value, and explicit zero/Corpo/tempo preserved as strings.
+  // The official validUnitValue123 must be injected; do not create a new parser.
+  function capturePlannedLoads(ex,completedSets,unit,validate){
+    if(!units.has(unit)||typeof validate!=='function'||!Array.isArray(completedSets)||
+       !completedSets.length||completedSets.length!==Number(ex?.sets)||!completedSets.every(v=>typeof v==='boolean'))throw Error('Plano histórico inválido');
+    return completedSets.map((done,i)=>{
+      if(done)return null;
+      const raw=ex.loads?.[i];
+      if(raw==null||String(raw).trim()==='')return null;
+      const value=String(raw).trim();
+      if(!validate(value,unit))throw Error('Carga planejada inválida');
+      return value;
+    });
+  }
+  function validPlannedLoads(e,validate){
+    if(!e||!Object.hasOwn(e,'plannedLoads'))return true; // Legacy, no invention.
+    return typeof validate==='function'&&units.has(e.measureUnit123)&&Array.isArray(e.completedSets)&&
+      e.completedSets.length>0&&Array.isArray(e.plannedLoads)&&e.plannedLoads.length===e.completedSets.length&&
+      e.completedSets.every((done,i)=>{
+        const v=e.plannedLoads[i];
+        return typeof done==='boolean'&&(v===null||(done===false&&typeof v==='string'&&v.length>0&&v===v.trim()&&validate(v,e.measureUnit123)));
+      });
+  }
+  function reference(snapshot,exercise,unit){
+    const target=signature(exercise,false,unit);
+    if(!target)return null;
+    let latest=null,latestTime=-Infinity,ambiguous=false;
+    for(const w of snapshot?.completedWorkouts||[]){
+      const time=finishedTime(w);
+      if(time===null||time<latestTime)continue;
+      const matches=(w.exercises||[]).filter(e=>signature(e,true,e.measureUnit123)===target);
+      if(!matches.length)continue;
+      // No arbitrary choice between distinct sessions with equal timestamps
+      // or multiple matching rows within the same session.
+      if(time>latestTime){latestTime=time;latest=null;ambiguous=false;}
+      else if(latest!==null||ambiguous){ambiguous=true;continue;}
+      if(matches.length!==1){ambiguous=true;continue;}
+      const series=rows(matches[0]);
+      if(!series){ambiguous=true;continue;}
+      const done=series.filter(s=>s.done).length;
+      latest={workoutId:w.id??null,trainingId:w.trainingId??null,trainingName:w.trainingName??null,
+        exerciseName:matches[0].exerciseName,date:recordedDate(w),finishedAt:w.finishedAt,unit,
+        status:done===series.length?'complete':done?'partial':'missed',done,planned:series.length,series};
+    }
+    return ambiguous?null:latest;
+  }
+  function summarize(w){
+    if(finishedTime(w)===null||!Array.isArray(w.exercises)||!w.exercises.length)return null;
+    let done=0,planned=0,exercisesDone=0,unknownSets=0;
+    for(const e of w.exercises){
+      const series=rows(e);
+      if(!series){unknownSets++;continue;}
+      const n=series.filter(s=>s.done).length;
+      done+=n;planned+=series.length;if(n===series.length)exercisesDone++;
+    }
+    if(!done&&!unknownSets)return null; // a canceled empty session isn't a workout
+    const duration=Number.isFinite(w.durationMs)&&w.durationMs>=0&&
+      (!Number.isFinite(stamp(w.startedAt))||w.durationMs<=finishedTime(w)-stamp(w.startedAt))?w.durationMs:null;
+    return {id:w.id??null,trainingId:w.trainingId??null,trainingName:w.trainingName??null,date:recordedDate(w),durationMs:duration,
+      exercisesDone:unknownSets?null:exercisesDone,exercisesPlanned:w.exercises.length,done:unknownSets?null:done,
+      planned:unknownSets?null:planned,percent:!unknownSets&&planned?100*done/planned:null,
+      status:unknownSets?'unknown':done===planned?'complete':'partial'};
+  }
+  function query(snapshot,{trainingId=null,year=null,month=null}={}){
+    if(year!==null&&(!Number.isSafeInteger(year)||year<1||year>9999))throw Error('Ano inválido');
+    if(month!==null&&(year===null||!Number.isSafeInteger(month)||month<1||month>12))throw Error('Mês inválido');
+    const all=(snapshot?.completedWorkouts||[]).filter(w=>trainingId===null||w.trainingId===trainingId).map(summarize).filter(Boolean);
+    const prefix=year===null?null:String(year).padStart(4,'0')+(month===null?'':'-'+String(month).padStart(2,'0'));
+    const selected=prefix===null?all:all.filter(w=>w.date&&w.date.startsWith(prefix));
+    const dates=[...new Set(selected.map(w=>w.date).filter(Boolean))].sort();
+    const undated=all.filter(w=>!w.date).length;
+    const missingDuration=selected.filter(w=>w.durationMs===null).length;
+    const missingSets=selected.filter(w=>w.planned===null).length;
+    const sum=(k)=>selected.reduce((n,w)=>n+(w[k]??0),0);
+    const knownDurationMs=sum('durationMs'),knownDone=sum('done'),knownPlanned=sum('planned');
+    return {sessions:selected.length,days:selected.some(w=>!w.date)?null:dates.length,knownDays:dates.length,
+      durationMs:missingDuration?null:knownDurationMs,knownDurationMs,averageDurationMs:selected.length&&!missingDuration?knownDurationMs/selected.length:null,
+      done:missingSets?null:knownDone,planned:missingSets?null:knownPlanned,
+      percent:!missingSets&&knownPlanned?100*knownDone/knownPlanned:null,
+      undated,missingDuration,missingSets,excludedUndated:prefix===null?0:undated,
+      firstDate:dates[0]??null,lastDate:dates.at(-1)??null,records:selected};
+  }
+  return {civilDate,recordedDate,capturePlannedLoads,validPlannedLoads,reference,summarize,query};
+});
+
 
 // Referências explícitas aos controles do formulário. Isso evita depender
 // do acesso implícito a elementos por seus IDs, que pode falhar em alguns
@@ -5927,7 +6055,7 @@ for(const t of [lib.current,...lib.archived]) libraryEnsurePeriods(t,t===lib.cur
 reconcileIdentities(x,legacyCatalogMigration);
 if(x.buildMode&&x.buildRollback&&x.buildRollback.cardCatalogDrafts===undefined)x.buildRollback.cardCatalogDrafts=[];
 ensureUnits123(x);
-x.appSchema=113;
+x.appSchema=114;
 recordEvolutionVersions(x);
  const r=x.sameDayReturn;
  if(r&&(!Number.isSafeInteger(r.previousId)||!Number.isSafeInteger(r.newId)||r.previousId===r.newId||typeof r.date!=='string'||typeof r.week!=='string'||!Number.isFinite(r.createdAt)||!Number.isFinite(r.expiresAt)||r.expiresAt<=r.createdAt||!lib.archived.some(t=>t.id===r.previousId)))delete x.sameDayReturn;
@@ -6050,7 +6178,14 @@ function isValidWorkoutData(raw){
  const workouts=w=>obj(w)&&days.every(d=>Array.isArray(w[d])&&w[d].every(exercise));
  const checks=c=>obj(c)&&Object.values(c).every(v=>Array.isArray(v)&&v.every(x=>x===true||x===false||x===null));
  const session=v=>obj(v)&&['idle','active','paused','finished'].includes(v.status)&&(!isWorkoutOpenStatus(v.status)||(typeof v.startedAt==='string'&&Number.isFinite(Date.parse(v.startedAt))));
- if(!obj(raw)||!workouts(raw.workouts))return false;
+ if(!obj(raw)||!workouts(raw.workouts)||Number(raw.appSchema||0)>114)return false;
+ // Validate new history fields before normalization, including restart recovery.
+ const historyFieldsValid=w=>w==null||Array.isArray(w.exercises)&&w.exercises.every(e=>MeuTreinoTrainingHistory.validPlannedLoads(e,validUnitValue123));
+ if(Array.isArray(raw.completedWorkouts)&&!raw.completedWorkouts.every(historyFieldsValid))return false;
+ const historySnapshots=[raw,...(Array.isArray(raw.trainingLibrary?.archived)?raw.trainingLibrary.archived.map(t=>t?.snapshot):[]),raw.editRollback?.snapshot,raw.buildRollback?.snapshot];
+ for(const snap of historySnapshots)for(const v of Object.values(snap?.sessions||{})){
+  if(!historyFieldsValid(v?.actionRecovery?.record)||!historyFieldsValid(v?.preStartSnapshot?.sessionBefore?.actionRecovery?.record))return false;
+ }
  if(raw.muscleUnits123!==undefined&&(!obj(raw.muscleUnits123)||Object.values(raw.muscleUnits123).some(u=>!validMeasureType123(u))))return false;
  const validMeasure123=e=>e.measureUnit123===undefined||validMeasureType123(e.measureUnit123);
  if(Array.isArray(raw.completedWorkouts)&&raw.completedWorkouts.some(w=>Array.isArray(w?.exercises)&&w.exercises.some(e=>e&&!validMeasure123(e))))return false;
@@ -6098,12 +6233,12 @@ function loadState(){
  try{
   const stored=localStorage.getItem('smartWorkoutData');primaryRead=true;observedWorkoutRaw=stored;
   if(stored===null){const fresh=auditReadDraft138(freshWorkoutState());durableState=JSON.stringify(fresh);return fresh;}
-  const parsed=JSON.parse(stored);if(Number(parsed?.appSchema||0)>113){workoutStorageReadBlocked=true;setTimeout(()=>showCatalogNotice('Versão incompatível','Os dados foram gravados em uma versão mais recente. Atualize o aplicativo. Nenhum dado foi alterado.'),0);return freshWorkoutState();}if(!isValidWorkoutData(parsed))throw Error('Dados inválidos');
+  const parsed=JSON.parse(stored);if(Number(parsed?.appSchema||0)>114){workoutStorageReadBlocked=true;setTimeout(()=>showCatalogNotice('Versão incompatível','Os dados foram gravados em uma versão mais recente. Atualize o aplicativo. Nenhum dado foi alterado.'),0);return freshWorkoutState();}if(!isValidWorkoutData(parsed))throw Error('Dados inválidos');
   auditDeduplicate138(parsed);const normalized=normalizeState(parsed);if(!isValidWorkoutData(normalized))throw Error("Migração inválida");const issues=auditIntegrity138(normalized);if(issues.length){workoutStorageReadBlocked=true;setTimeout(()=>showCatalogNotice('Dados inconsistentes','Foram encontrados registros que precisam de revisão. Nenhum dado foi alterado. '+issues.slice(0,4).join('; ')),0);}auditReadDraft138(normalized);durableState=JSON.stringify(normalized);return normalized;
  }catch(error){
   if(String(error?.message||'').startsWith('Histórico inconsistente:')){workoutStorageReadBlocked=true;setTimeout(()=>showCatalogNotice('Histórico inconsistente','Há sessões conflitantes. Nenhum dado foi alterado.'),0);return freshWorkoutState();}
   if(!primaryRead){workoutStorageReadBlocked=true;return freshWorkoutState();}
-  try{const raw=localStorage.getItem('smartWorkoutRecoveryV2');const parsed=JSON.parse(raw);if(Number(parsed?.appSchema||0)>113||!isValidWorkoutData(parsed))throw Error('Sem recuperação');auditDeduplicate138(parsed);const recovered=normalizeState(parsed);if(!isValidWorkoutData(recovered)||auditIntegrity138(recovered).length)throw Error('Recuperação inválida');recovered.auditDraftGeneration138=newExerciseId('draft-base');const candidate=JSON.stringify(recovered);if(observedWorkoutRaw!==null){localStorage.setItem('meuTreinoRecoveryOriginal',observedWorkoutRaw);if(localStorage.getItem('meuTreinoRecoveryOriginal')!==observedWorkoutRaw)throw Error('Original não preservado');}localStorage.setItem('smartWorkoutData',candidate);if(localStorage.getItem('smartWorkoutData')!==candidate)throw Error('Recuperação não confirmada');durableState=JSON.stringify(recovered);observedWorkoutRaw=durableState;auditDraftAfterCommit138();storageRecoveryMessage='Foi recuperada a última cópia válida. Alterações mais recentes podem não ter sido preservadas.';setTimeout(()=>showCatalogNotice('Dados recuperados',storageRecoveryMessage),0);return recovered;}catch(_){workoutStorageReadBlocked=true;return freshWorkoutState();}
+  try{const raw=localStorage.getItem('smartWorkoutRecoveryV2');const parsed=JSON.parse(raw);if(Number(parsed?.appSchema||0)>114||!isValidWorkoutData(parsed))throw Error('Sem recuperação');auditDeduplicate138(parsed);const recovered=normalizeState(parsed);if(!isValidWorkoutData(recovered)||auditIntegrity138(recovered).length)throw Error('Recuperação inválida');recovered.auditDraftGeneration138=newExerciseId('draft-base');const candidate=JSON.stringify(recovered);if(observedWorkoutRaw!==null){localStorage.setItem('meuTreinoRecoveryOriginal',observedWorkoutRaw);if(localStorage.getItem('meuTreinoRecoveryOriginal')!==observedWorkoutRaw)throw Error('Original não preservado');}localStorage.setItem('smartWorkoutData',candidate);if(localStorage.getItem('smartWorkoutData')!==candidate)throw Error('Recuperação não confirmada');durableState=JSON.stringify(recovered);observedWorkoutRaw=durableState;auditDraftAfterCommit138();storageRecoveryMessage='Foi recuperada a última cópia válida. Alterações mais recentes podem não ter sido preservadas.';setTimeout(()=>showCatalogNotice('Dados recuperados',storageRecoveryMessage),0);return recovered;}catch(_){workoutStorageReadBlocked=true;return freshWorkoutState();}
  }
 }
 function showWorkoutStorageReadWarning(){
@@ -6115,7 +6250,7 @@ if(workoutStorageReadBlocked) setTimeout(showWorkoutStorageReadWarning,0);
 function prepareWorkoutForSave(state,selectedDay){
  if(state.emptyNewLibrary&&Object.values(state.workouts).some(a=>a.length))delete state.emptyNewLibrary;
  ensureUnits123(state);
- state.selectedDay=selectedDay;state.progressVersion=2;state.appSchema=113;
+ state.selectedDay=selectedDay;state.progressVersion=2;state.appSchema=114;
  if(state.sameDayReturn&&!clockUnsafe110()&&(state.sameDayReturn.date!==localDateKey()||Date.now()>=state.sameDayReturn.expiresAt))delete state.sameDayReturn;
  for(const d of days){const session=state.sessions?.[d];if(!isWorkoutOpenStatus(session?.status))continue;const marks=state.weeklyChecks?.[session.week||weekKey()]||{};session.performedLoads||={};(state.workouts[d]||[]).forEach((e,i)=>{const loads=session.performedLoads[e.id]||={};(marks[d+'_'+i]||[]).forEach((done,j)=>{if(done===true){if(loads[j]===undefined&&validLoad110(e,j,state))loads[j]=String(e.loads?.[j]??'');}else delete loads[j];});});}
  recordWeeklyPlan(state);
@@ -6482,6 +6617,8 @@ function prepareFinishedWorkout(state,targetDay,options={},forcedFinishedAt=null
       equipment:String(exercise.equipment||''),
       execution:String(exercise.execution||'-'),grip:String(exercise.grip||'-'),variationSignature:exerciseVariationSignature(exercise),evolutionVersion:evolutionVersion(exercise,state),
       loads,
+      // Keep planned values separate from confirmed performed loads and means.
+      plannedLoads:MeuTreinoTrainingHistory.capturePlannedLoads(exercise,completed,measureUnit123,validUnitValue123),
       completedSets:completed,
       average:numericLoads.length?numericLoads.reduce((sum,value)=>sum+value,0)/numericLoads.length:null
     }];
@@ -9699,7 +9836,7 @@ function prepareBackupPayload(source,profile,settings,now=new Date()){
  validateBackupProfile(p);validateBackupSettings(settings);
  if(!isValidWorkoutData(x)||auditIntegrity138(x).length)throw Error('Dados inconsistentes');
  for(const {exercise,index} of missingHistoricalLoads(x)){exercise.legacyMissingLoads||=[];if(!exercise.legacyMissingLoads.includes(index))exercise.legacyMissingLoads.push(index);}
- return {...x,appSchema:113,backupFormat:2,futureAdjustments:x.futureAdjustments||[],futureDraft:undefined,auditDraftGeneration138:undefined,backupProfile:p,backupSettings:structuredClone(settings),backupExportedAt:now.toISOString()};
+ return {...x,appSchema:114,backupFormat:2,futureAdjustments:x.futureAdjustments||[],futureDraft:undefined,auditDraftGeneration138:undefined,backupProfile:p,backupSettings:structuredClone(settings),backupExportedAt:now.toISOString()};
 }
 function requestIndexedDBBackupDownload(raw){
  let url=null;
@@ -9759,7 +9896,7 @@ function closeImportBackupDialog(){
   document.getElementById('importBackupConfirm').hidden=true;
 }
 function prepareBackupImport(raw,fallbackMarkers=[]){
- const parsed=JSON.parse(raw);const format=parsed?.backupFormat;const currentFormat=format===2||Number(parsed?.appSchema||0)>=113;if(format!==undefined&&format!==2)throw Error('Versão incompatível');if(Number(parsed?.appSchema||0)>113)throw Error('Versão incompatível');if(!parsed||typeof parsed!=='object'||!parsed.workouts)throw Error('Arquivo incompatível');if(!isValidWorkoutData(parsed))throw Error('Dados inconsistentes');const dupNames=(parsed.exerciseCatalog||[]).filter((e,i,a)=>a.findIndex(v=>exerciseVariationSignature(v)===exerciseVariationSignature(e))<i).map(e=>e.name);const dupLinks=duplicateLinks(parsed.workouts);if(dupNames.length||dupLinks.length)throw Error('Duplicidades: '+[...new Set([...dupNames,...dupLinks.map(v=>typeof v==='string'?v:v.exercise?.name||'vínculo repetido')])].join(', '));const hasProfile=Object.prototype.hasOwnProperty.call(parsed,'backupProfile');const profile=parsed.backupProfile;if(hasProfile)validateBackupProfile(profile);const settings=validateBackupSettings(parsed.backupSettings);const ignoredSettings=Object.keys(parsed.backupSettings||{}).filter(k=>!backupSettingKeys().includes(k));if(currentFormat&&ignoredSettings.length)throw Error('Versão incompatível');delete parsed.backupFormat;delete parsed.backupProfile;delete parsed.backupSettings;const overview=structuredClone({...parsed,...(hasProfile?{backupProfile:profile}:{})});delete parsed.backupExportedAt;if(Number(parsed.appSchema||0)>113)throw Error('Versão incompatível');ensureUnits123(parsed);const invalidFields=auditInvalidBackupLoads(parsed);if(invalidFields.length)throw Error('Cargas inválidas: '+invalidFields.join('; '));auditDeduplicate138(parsed);const calendarIssues=historicalCalendarIssues(parsed);if(calendarIssues.length)throw Error('Histórico inconsistente: '+calendarIssues.slice(0,8).join('; '));const missing=missingHistoricalLoads(parsed);for(const {workout,exercise,index} of missing){if(workout.calendar||currentFormat&&!(Array.isArray(exercise.legacyMissingLoads)&&exercise.legacyMissingLoads.includes(index)))throw Error('Histórico inconsistente: série realizada sem carga ou tempo');exercise.legacyMissingLoads||=[];if(!exercise.legacyMissingLoads.includes(index))exercise.legacyMissingLoads.push(index);}const imported=normalizeState(parsed);imported.appSchema=113;const integrity138=auditIntegrity138(imported);if(integrity138.length)throw Error('Histórico inconsistente: '+integrity138.slice(0,8).join('; '));const markerSource=Array.isArray(imported.newExercisePickerSignatures)?imported.newExercisePickerSignatures:Object.hasOwn(settings,'smartWorkoutNewExercisePickerSignatures')?JSON.parse(settings.smartWorkoutNewExercisePickerSignatures||'[]'):fallbackMarkers;imported.newExercisePickerSignatures=[...normalizedNewMarkers(markerSource,imported.exerciseCatalog)];if(!isValidWorkoutData(imported)||duplicateLinks(imported.workouts).length||new Set(imported.exerciseCatalog.map(exerciseVariationSignature)).size!==imported.exerciseCatalog.length||Object.values(imported.sessions).filter(v=>isWorkoutOpenStatus(v.status)).length>1)throw Error('Backup incompatível');
+ const parsed=JSON.parse(raw);const format=parsed?.backupFormat;const currentFormat=format===2||Number(parsed?.appSchema||0)>=113;if(format!==undefined&&format!==2)throw Error('Versão incompatível');if(Number(parsed?.appSchema||0)>114)throw Error('Versão incompatível');if(!parsed||typeof parsed!=='object'||!parsed.workouts)throw Error('Arquivo incompatível');if(!isValidWorkoutData(parsed))throw Error('Dados inconsistentes');const dupNames=(parsed.exerciseCatalog||[]).filter((e,i,a)=>a.findIndex(v=>exerciseVariationSignature(v)===exerciseVariationSignature(e))<i).map(e=>e.name);const dupLinks=duplicateLinks(parsed.workouts);if(dupNames.length||dupLinks.length)throw Error('Duplicidades: '+[...new Set([...dupNames,...dupLinks.map(v=>typeof v==='string'?v:v.exercise?.name||'vínculo repetido')])].join(', '));const hasProfile=Object.prototype.hasOwnProperty.call(parsed,'backupProfile');const profile=parsed.backupProfile;if(hasProfile)validateBackupProfile(profile);const settings=validateBackupSettings(parsed.backupSettings);const ignoredSettings=Object.keys(parsed.backupSettings||{}).filter(k=>!backupSettingKeys().includes(k));if(currentFormat&&ignoredSettings.length)throw Error('Versão incompatível');delete parsed.backupFormat;delete parsed.backupProfile;delete parsed.backupSettings;const overview=structuredClone({...parsed,...(hasProfile?{backupProfile:profile}:{})});delete parsed.backupExportedAt;if(Number(parsed.appSchema||0)>114)throw Error('Versão incompatível');ensureUnits123(parsed);const invalidFields=auditInvalidBackupLoads(parsed);if(invalidFields.length)throw Error('Cargas inválidas: '+invalidFields.join('; '));auditDeduplicate138(parsed);const calendarIssues=historicalCalendarIssues(parsed);if(calendarIssues.length)throw Error('Histórico inconsistente: '+calendarIssues.slice(0,8).join('; '));const missing=missingHistoricalLoads(parsed);for(const {workout,exercise,index} of missing){if(workout.calendar||currentFormat&&!(Array.isArray(exercise.legacyMissingLoads)&&exercise.legacyMissingLoads.includes(index)))throw Error('Histórico inconsistente: série realizada sem carga ou tempo');exercise.legacyMissingLoads||=[];if(!exercise.legacyMissingLoads.includes(index))exercise.legacyMissingLoads.push(index);}const imported=normalizeState(parsed);imported.appSchema=114;const integrity138=auditIntegrity138(imported);if(integrity138.length)throw Error('Histórico inconsistente: '+integrity138.slice(0,8).join('; '));const markerSource=Array.isArray(imported.newExercisePickerSignatures)?imported.newExercisePickerSignatures:Object.hasOwn(settings,'smartWorkoutNewExercisePickerSignatures')?JSON.parse(settings.smartWorkoutNewExercisePickerSignatures||'[]'):fallbackMarkers;imported.newExercisePickerSignatures=[...normalizedNewMarkers(markerSource,imported.exerciseCatalog)];if(!isValidWorkoutData(imported)||duplicateLinks(imported.workouts).length||new Set(imported.exerciseCatalog.map(exerciseVariationSignature)).size!==imported.exerciseCatalog.length||Object.values(imported.sessions).filter(v=>isWorkoutOpenStatus(v.status)).length>1)throw Error('Backup incompatível');
  return {imported,hasProfile,profile,settings,overview,missingLegacyCount:missing.length,ignoredSettings,hasFuture:Array.isArray(parsed.futureAdjustments)};
 }
 function prepareBackupRestore(preview,local,choices){
@@ -14070,7 +14207,7 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
  }
  function classify(raw,validateWorkout){
   if(raw===null||raw===undefined)return 'missing';
-  try{const parsed=JSON.parse(raw);if(Number(parsed?.appSchema||0)>113)return 'newer';return validateWorkout(parsed);}catch(e){return 'invalid';}
+  try{const parsed=JSON.parse(raw);if(Number(parsed?.appSchema||0)>114)return 'newer';return validateWorkout(parsed);}catch(e){return 'invalid';}
  }
  function plan(source,{validateWorkout,validateMetadata}){
   if(typeof validateWorkout!=='function'||typeof validateMetadata!=='function')throw TypeError('Validadores obrigatórios');

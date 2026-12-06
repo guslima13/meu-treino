@@ -248,6 +248,8 @@ function prepareFinishedWorkout(state,targetDay,options={},forcedFinishedAt=null
       equipment:String(exercise.equipment||''),
       execution:String(exercise.execution||'-'),grip:String(exercise.grip||'-'),variationSignature:exerciseVariationSignature(exercise),evolutionVersion:evolutionVersion(exercise,state),
       loads,
+      // Keep planned values separate from confirmed performed loads and means.
+      plannedLoads:MeuTreinoTrainingHistory.capturePlannedLoads(exercise,completed,measureUnit123,validUnitValue123),
       completedSets:completed,
       average:numericLoads.length?numericLoads.reduce((sum,value)=>sum+value,0)/numericLoads.length:null
     }];

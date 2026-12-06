@@ -20,7 +20,7 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+(new
    validateWorkout:x=>isValidWorkoutData(x)&&!auditIntegrity138(x).length,
    validateDraft:(x,d)=>auditDraftValid138(x,d),newGeneration:()=>newExerciseId('draft-base'),
    fresh:()=>freshWorkoutState(),normalize:x=>normalizeState(x),isOpen:isWorkoutOpenStatus,
-   start:prepareStartedWorkout,mark:prepareSetMark,changeLoad:prepareLoadChange,finish:prepareFinishedWorkout,prepare:prepareWorkoutForSave,clockUnsafe:clockUnsafe110,now:()=>Date.now()
+   start:prepareStartedWorkout,mark:prepareSetMark,changeLoad:prepareLoadChange,finish:prepareFinishedWorkout,backupPayload:prepareBackupPayload,backupImport:prepareBackupImport,prepare:prepareWorkoutForSave,clockUnsafe:clockUnsafe110,now:()=>Date.now()
   };
   day='Segunda';check(futureCommit(x=>{const e={id:'integration-a',name:'Supino integração',muscle:'Peitoral',equipment:'Barra',execution:'Bilateral',grip:'Pronada',note:'',sets:2,loads:['20','25']};x.exerciseCatalog=[e];x.workouts=Object.fromEntries(days.map(d=>[d,[]]));x.workouts.Segunda=[structuredClone(e)];x.selectedDay=day;delete x.emptyNewLibrary;x.futureAdjustments=[];}),'Preparação da ficha');
   const raw=localStorage.getItem(K),name='integrated-active-test';
@@ -44,8 +44,23 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+(new
   check(again.sessions.Segunda.performedLoads['integration-a'][0]==='30','Nova marcação usa carga atual');
   await rejects(()=>session.mark({...action,set:999,done:true}));
   check(session.revision===6,'Série inválida não grava');
-  const finished=await session.finish({targetDay:'Segunda'});
+  // Inject an abort on finalization; the confirmed snapshot must not gain history.
+  const beforeFinish=session.confirmed();
+  IDBObjectStore.prototype.put=function(...args){const request=originalPut.apply(this,args);this.transaction.abort();return request;};
+  try{await rejects(()=>session.finish({targetDay:'Segunda'}));}finally{IDBObjectStore.prototype.put=originalPut;}
+  check(auditCanonical138(session.confirmed())===auditCanonical138(beforeFinish),'Falha de finalização preserva histórico');
+  const finished=await session.retry();
   check(finished.completedWorkouts.length===1&&finished.completedWorkouts[0].exercises[0].loads.join(',')==='30,','Histórico correto');
+  const history=finished.completedWorkouts[0].exercises[0];
+  check(JSON.stringify(history.plannedLoads)==='[null,"25"]'&&history.average===30,'Carga prevista separada da média e realizada');
+  const exported=session.backupPayload();
+  check(exported.appSchema===114,'Schema de backup com novo histórico');
+  const roundTrip=session.previewBackup(JSON.stringify(exported)).imported;
+  check(auditCanonical138(roundTrip.completedWorkouts[0].exercises[0].plannedLoads)===auditCanonical138(history.plannedLoads),'Backup preserva planejadas');
+  const invalid=structuredClone(exported);invalid.completedWorkouts[0].exercises[0].plannedLoads=['30','25'];
+  await rejects(()=>session.previewBackup(JSON.stringify(invalid)));
+  const old=structuredClone(exported);old.appSchema=113;delete old.completedWorkouts[0].exercises[0].plannedLoads;
+  check(!Object.hasOwn(session.previewBackup(JSON.stringify(old)).imported.completedWorkouts[0].exercises[0],'plannedLoads'),'Backup antigo não inventa planejadas');
   session.close();repository=await MeuTreinoIndexedDB.open({name});
   opened=await MeuTreinoStorageSession.open({repository,legacyStorage:localStorage,rules});session=opened.session;
   check(session.revision===7&&session.confirmed().completedWorkouts.length===1,'Reabertura');

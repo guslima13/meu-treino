@@ -20,7 +20,7 @@ function prepareBackupPayload(source,profile,settings,now=new Date()){
  validateBackupProfile(p);validateBackupSettings(settings);
  if(!isValidWorkoutData(x)||auditIntegrity138(x).length)throw Error('Dados inconsistentes');
  for(const {exercise,index} of missingHistoricalLoads(x)){exercise.legacyMissingLoads||=[];if(!exercise.legacyMissingLoads.includes(index))exercise.legacyMissingLoads.push(index);}
- return {...x,appSchema:113,backupFormat:2,futureAdjustments:x.futureAdjustments||[],futureDraft:undefined,auditDraftGeneration138:undefined,backupProfile:p,backupSettings:structuredClone(settings),backupExportedAt:now.toISOString()};
+ return {...x,appSchema:114,backupFormat:2,futureAdjustments:x.futureAdjustments||[],futureDraft:undefined,auditDraftGeneration138:undefined,backupProfile:p,backupSettings:structuredClone(settings),backupExportedAt:now.toISOString()};
 }
 function requestIndexedDBBackupDownload(raw){
  let url=null;

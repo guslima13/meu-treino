@@ -4,6 +4,12 @@ on:
     branches: ['audit/novas-funcionalidades']
     paths:
       - 'src/features/**'
+      - 'src/scripts/core/**'
+      - 'src/storage/**'
+      - 'src/sources.json'
+      - 'index.html'
+      - 'tests/indexeddb-active-workout.cjs'
+      - 'tests/indexeddb-backup.cjs'
       - 'tests/training-history-features.cjs'
       - '.github/workflows/new-features-domain.yml'
 permissions:
@@ -20,3 +26,19 @@ jobs:
       - run: node --check src/features/training-history.js
       - run: node --test tests/training-history-features.cjs
       - run: node scripts/build.cjs --check
+  history-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - run: node tests/indexeddb-active-workout.cjs ${{ matrix.engine }}
+      - run: node tests/indexeddb-backup.cjs ${{ matrix.engine }}

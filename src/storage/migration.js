@@ -31,7 +31,7 @@
  }
  function classify(raw,validateWorkout){
   if(raw===null||raw===undefined)return 'missing';
-  try{const parsed=JSON.parse(raw);if(Number(parsed?.appSchema||0)>113)return 'newer';return validateWorkout(parsed);}catch(e){return 'invalid';}
+  try{const parsed=JSON.parse(raw);if(Number(parsed?.appSchema||0)>114)return 'newer';return validateWorkout(parsed);}catch(e){return 'invalid';}
  }
  function plan(source,{validateWorkout,validateMetadata}){
   if(typeof validateWorkout!=='function'||typeof validateMetadata!=='function')throw TypeError('Validadores obrigatórios');

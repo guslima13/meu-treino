@@ -4,6 +4,7 @@
   "__MT_SOURCE_BLOCK_02__": "src/styles/03-mt-session-style.css",
   "__MT_SOURCE_BLOCK_03__": "src/styles/04-library.css",
   "__MT_SOURCE_CORE_JS__": [
+    "src/features/training-history.js",
     "src/scripts/core/01-bootstrap.js",
     "src/scripts/core/02-storage-and-integrity.js",
     "src/scripts/core/03-weekly-progress.js",
