@@ -414,6 +414,7 @@ const server=http.createServer((req,res)=>{
   await page.evaluate(async()=>{const r=await navigator.serviceWorker.ready;await r.update();});
   await page.waitForFunction(async()=>!!(await navigator.serviceWorker.getRegistration())?.waiting,null,{timeout:20000});
   assert.match(await page.locator('.menu-version').textContent(),/1\.1\.41/);
+  await page.waitForFunction(()=>!auditBusy(document.getElementById('safeUpdateDialog'))&&!pendingImportedBackup&&!window.meuTreinoReadingBackup&&!storageRollbackPending&&!futureEditor&&!state.futureDraft&&!document.querySelector('#headerMenu:not([hidden]),.replace-modal-backdrop'),null,{timeout:20000});
   await page.locator('#safeUpdateDialog').waitFor({state:'visible',timeout:20000});
   await page.locator('#safeUpdateDialog').getByRole('button',{name:'Atualizar',exact:true}).click();
   await page.waitForFunction(()=>document.querySelector('.menu-version')?.textContent.includes('1.1.47')&&document.getElementById('mtSessionGate')?.hidden&&globalThis.MeuTreinoWorkoutUI?.active,null,{timeout:20000});
