@@ -37,7 +37,7 @@ Este documento registra decisões, não certifica sua implementação. A fonte d
 | 29 | Auditoria | Encerrar levantamento teórico; auditar código e GitHub; novas decisões somente se realmente necessárias. |
 | 30 | Encerramento automático | Preservar regra atual: aviso às 23h30; finalização automática às 23h59 da data original, inclusive ao reabrir; preservar cancelamento sem registro quando nenhuma série foi realizada. Substitui decisão original do ponto 22. |
 | 31 | Seleção na importação | Preservar opções de restauração de perfil, preferências visuais e Ajustes Futuros e comportamento de compatibilidade vigente. Complementa ponto 13. |
-| 32 | Cargas | Preservar permanentemente histórico de cargas; só reavaliar se testes demonstrarem impacto significativo. |
+| 32 | Cargas | Regra histórica: preservar permanentemente histórico de cargas; só reavaliar se testes demonstrarem impacto significativo. Superada pela decisão 45 abaixo na candidata ainda não publicada. |
 | 33 | Frequência dos alertas | Manter adiamento de 30 dias na faixa de atenção e um dia na crítica; aplicar limites definidos no ponto 11. |
 | 34 | Navegadores | Bloquear navegador sem proteção contra sessões simultâneas e orientar uso de navegador compatível. |
 | 35 | Atualizações com pendências | Adiar também durante construção/edição de fichas, importação e alterações não salvas. |
@@ -145,3 +145,23 @@ Ver [encerramento técnico](docs/ENCERRAMENTO_ARMAZENAMENTO_DESEMPENHO.md). A pu
 
 ## Candidata 1.1.44/v55 — sete refinamentos (05/12/2026)
 Oficial 1.1.43/v54: main `01febe64643575fb9798dd936156b3367dffa071`, PR #16, publicação 47556751025 aprovada (7/7 jobs); conferência externa independente do endereço público não demonstrada. Candidata isolada em `feature/armazenamento-pagina`, sem autorização para publicar. [Relatório da candidata](docs/CANDIDATA_1.1.44.md). Os sete ajustes específicos passaram nos três motores no commit daee32bc931c2db1df14488408e2640107b1ae98 (47559068973). A identificação 1.1.44/v55 e regressão geral ainda requerem aprovação automatizada; nenhuma dispensa física anterior se estende automaticamente a esta versão. Mantidas regras de dados e classificação histórica 35 E/8 P/1 N.
+
+
+## Revisão aprovada após a auditoria 1.1.47/v58 — candidata local, não publicada
+
+As descrições de testes, proteção do histórico de cargas e proteção do Resumo nas seções anteriores são registros históricos. Para a candidata, valem as regras seguintes quando houver conflito.
+
+| Decisão | Regra aprovada |
+|---|---|
+| 45 (bate-bola 01) | Limpeza confirmada exclui integralmente registros históricos elegíveis, incluindo cargas, séries e marcações. Mantêm-se seis meses completos, mês atual, semana de transição, prévia e confirmação, recomendação de backup e ausência de exclusão automática. Revoga a proteção especial dos três últimos treinos. Não apaga ficha, cadastro ou cargas cadastradas; excluir exercício da ficha/cadastro ou ficha arquivada não apaga realizações. Registros legados cuja elegibilidade temporal não seja verificável são preservados. |
+| 46 (bate-bola 02) | Aviso das 23h30, encerramento às 23h59, data e semana do treino seguem a referência de fuso original capturada no início. Registros anteriores que não possuem o fuso original não são reconstruídos com informações inventadas. |
+| 47 (bate-bola 03) | Registros legados compatíveis de séries realizadas sem carga/tempo são preservados, com aviso na importação. Ausência não é 0 kg nem Corpo e não entra nas médias. Backups atuais inconsistentes são rejeitados. |
+
+O Resumo do Treino ativo contém apenas as seis visualizações da composição da ficha. O antigo gráfico de cargas e a proteção histórica que o alimentava não integram as regras atuais. As regras acima são aprovadas, mas a implementação candidata ainda depende de regressão e homologação.
+
+
+## Fechamento da candidata 1.1.48/v59 — sem autorização de publicação
+A versão oficial 1.1.47/v58 permanece no commit 398748f2b1eb70cac943817c68acbab54cb7a1b3. O código funcional pós-decisões 45–47 foi validado no commit 75f19a2f3f074d5559ff6181998677b2857c3fb2: [regressão](https://github.com/guslima13/meu-treino/actions/runs/47666497992) e [auditoria complementar](https://github.com/guslima13/meu-treino/actions/runs/47666497980), 15/15 jobs, 66/66 suítes por motor e 21/21 sondagens funcionais. A nova identificação 1.1.48/v59 evita colisão de cache com a versão oficial. A validação é repetida na nova identificação, incluindo atualização consentida direta a partir do commit oficial 1.1.47, dados confirmados, histórico com cargas, fonte legada e reabertura offline. Os testes não equivalem a homologação física. Roteiro H01–H10 permanece pendente; em H02 usar a versão oficial 1.1.47/v58 e em H09 aplicar a decisão 45, sem proteção permanente das cargas elegíveis. Não usar dados reais, não realizar merge nem publicar sem autorização expressa. A classificação histórica 35 E/8 P/1 N não foi reclassificada neste registro.
+
+## Consolidação da validação automatizada de 1.1.48/v59 — 06/12/2026
+Base executável validada: `03968eb938657392944aea3f6dfbb3a5c1930643`. [Regressão geral](https://github.com/guslima13/meu-treino/actions/runs/47671073223) e [auditoria complementar](https://github.com/guslima13/meu-treino/actions/runs/47671073215): 15/15 trabalhos, 66/66 execuções de suítes por motor, 21/21 sondagens e 51/51 testes de integridade aprovados. As contagens não são somáveis. Atualização consentida da oficial 1.1.47/v58 e das versões 1.1.41–1.1.46 confirmada nos três motores, incluindo estado confirmado, fonte legada, caches alheios e reabertura offline. O build e a composição pública foram aprovados. Cobertura medida: 24,66% das unidades UTF-16 das fontes numa sequência delimitada de ações do Chromium, não cobertura integral de linhas/ramificações. Os três alvos de contraste renderizado da tela de armazenamento passaram nos três motores; outras análises e tecnologias assistivas reais continuam pendentes. A classificação histórica 35 E/8 P/1 N permanece; a revisão complementar dos diffs e logs foi seletiva, não nova auditoria independente integral das 47 decisões. Ver [registro de homologação](docs/REVISAO_CANDIDATA_HOMOLOGACAO.md) e [armazenamento](docs/ARMAZENAMENTO_DETALHADO.md). H01–H10 não executados em dispositivos físicos. A versão oficial permanece 1.1.47/v58. Não integrar à main, publicar ou criar release sem autorização expressa; eventual dispensa de homologação deve ser específica e registrada.

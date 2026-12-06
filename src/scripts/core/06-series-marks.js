@@ -6,9 +6,8 @@ function validLoad110(e,j,x=state){return !!e&&validUnitValue123(e.loads?.[j],ex
 function allowWorkoutMarks122(){
  const session=getWorkoutStatus();
  if(!isWorkoutOpenStatus(session.status))return false;
- const cutoff=new Date(session.startedAt);
+ const cutoff=workoutDeadline(session);
  if(Number.isFinite(cutoff.getTime())){
-  cutoff.setHours(23,59,0,0);
   if(Date.now()>=cutoff.getTime()){
    finishWorkout({targetDay:day,finishedAt:cutoff.toISOString(),automatic:true});
    return false;
@@ -20,7 +19,7 @@ function allowWorkoutMarks122(){
 function prepareSetMark(source,targetDay,i,j,v){
  const e=source.workouts[targetDay]?.[i],session=source.sessions?.[targetDay];
  if(!e||!Number.isInteger(i)||!Number.isInteger(j)||j<0||j>=Number(e.sets||1)||typeof v!=='boolean'||!isWorkoutOpenStatus(session?.status)||source.buildMode||source.editRollback)throw Error('Série indisponível');
- const cutoff=new Date(session.startedAt);cutoff.setHours(23,59,0,0);
+ const cutoff=workoutDeadline(session);
  if(!Number.isFinite(+cutoff)||Date.now()>=+cutoff||clockUnsafe110()||(v&&!validLoad110(e,j,source)))throw Error('Série indisponível');
  const weeks=source.weeklyChecks||={},current=weekKey(),data=weeks[current]||={};
  const target=session.week!==current?(weeks[session.week]||={}):data;
@@ -42,7 +41,10 @@ function prepareExerciseMarks(source,targetDay,i){
  if(!exercise||!Number.isInteger(i)||!isWorkoutOpenStatus(session?.status)||source.buildMode||source.editRollback)throw Error('Exercício indisponível');
  const checks=checksFor(targetDay,i,source),count=+exercise.sets||1;
  const alreadyDone=Array.from({length:count},(_,j)=>checks[j]===true).every(Boolean);
- for(let j=0;j<count;j++)prepareSetMark(source,targetDay,i,j,!alreadyDone&&validLoad110(exercise,j,source));
+ for(let j=0;j<count;j++){
+  if(alreadyDone)prepareSetMark(source,targetDay,i,j,false);
+  else if(checks[j]!==true&&validLoad110(exercise,j,source))prepareSetMark(source,targetDay,i,j,true);
+ }
  return alreadyDone;
 }
 function toggleSet(i,j,v){

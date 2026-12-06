@@ -68,7 +68,7 @@
       <a class="menu-connection" href="https://open.spotify.com/" onclick="openTrainingConnection(event,'spotify')" aria-label="Abrir Spotify"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#1DB954"/><path d="M6 9c4-1 8-.6 12 1.5M7 12.5c3.4-.8 6.6-.3 10 1.1M8 16c2.6-.5 5-.2 7.6.9" fill="none" stroke="#101010" stroke-width="1.7" stroke-linecap="round"/></svg><span>Spotify</span></a>
       <a class="menu-connection" href="https://www.youtube.com/" onclick="openTrainingConnection(event,'youtube')" aria-label="Abrir YouTube"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="4" width="22" height="16" rx="5" fill="#FF0033"/><path d="m10 8 6 4-6 4z" fill="#fff"/></svg><span>YouTube</span></a>
     </div>
-    <div class="menu-version">Versão 1.1.47</div>
+    <div class="menu-version">Versão 1.1.48</div>
     </nav>
   </div>
 </div>
@@ -568,6 +568,7 @@ Salvar
 </div>
 </div>
 
+<div id="pendingActionNotice" class="undo-toast" role="status" aria-live="polite"></div>
 <div id="undoToast" class="undo-toast" role="status" aria-live="polite">
   <span id="undoMessage">Ação realizada</span>
   <button type="button" id="undoBtn">Desfazer</button>
@@ -603,7 +604,7 @@ Salvar
    <p><strong>Serão mantidos:</strong> <span id="historyReviewKeepMonths"></span>.</p>
    <p><strong>Serão apagados:</strong> <span id="historyReviewDeleteMonths"></span>, além dos registros ainda mais antigos.</p>
   </div>
-  <p>Seus treinos ativos, exercícios cadastrados, cargas atuais, edições, substituições, movimentações, regras e configurações não serão alterados. O histórico de alterações de cargas também será preservado.</p>
+  <p>Seus treinos ativos, exercícios cadastrados, cargas atuais, edições, substituições, movimentações, regras e configurações não serão alterados. As cargas e séries dos registros históricos elegíveis serão excluídas junto com esses registros.</p>
   <p>Nenhum registro será apagado sem sua confirmação.</p>
   <div class="confirm-actions">
    <button type="button" class="btn" onclick="exportData()">Exportar backup</button><button type="button" class="btn" id="historyReviewLater">Agora não</button>

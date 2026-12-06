@@ -433,7 +433,7 @@ x.checks=x.checks||{};
 x.notes=x.notes||{};
 x.weeklyChecks=x.weeklyChecks||{};
 x.sessions=x.sessions||{};
-for(const v of Object.values(x.sessions)){if(v.status==='paused'){v.status='active';const t=Date.parse(v.pausedAt||'');if(Number.isFinite(t)){v.excludedMs=(Number(v.excludedMs)||0)+Math.max(0,Math.min(Date.now(),new Date(new Date(v.startedAt).setHours(23,59,0,0)).getTime())-t);delete v.pausedAt;}}}
+for(const v of Object.values(x.sessions)){if(v.status==='paused'){v.status='active';const t=Date.parse(v.pausedAt||'');if(Number.isFinite(t)){v.excludedMs=(Number(v.excludedMs)||0)+Math.max(0,Math.min(Date.now(),+workoutDeadline(v))-t);delete v.pausedAt;}}}
 x.catalogs=x.catalogs||{muscle:[],equipment:[],execution:[],grip:[]};
 x.equipmentPrepositions=x.equipmentPrepositions||{};
 ['muscle','equipment','execution','grip'].forEach(key=>{if(!Array.isArray(x.catalogs[key])) x.catalogs[key]=[];});
@@ -469,7 +469,7 @@ for(const t of [lib.current,...lib.archived]) libraryEnsurePeriods(t,t===lib.cur
 reconcileIdentities(x,legacyCatalogMigration);
 if(x.buildMode&&x.buildRollback&&x.buildRollback.cardCatalogDrafts===undefined)x.buildRollback.cardCatalogDrafts=[];
 ensureUnits123(x);
-x.appSchema=112;
+x.appSchema=113;
 recordEvolutionVersions(x);
  const r=x.sameDayReturn;
  if(r&&(!Number.isSafeInteger(r.previousId)||!Number.isSafeInteger(r.newId)||r.previousId===r.newId||typeof r.date!=='string'||typeof r.week!=='string'||!Number.isFinite(r.createdAt)||!Number.isFinite(r.expiresAt)||r.expiresAt<=r.createdAt||!lib.archived.some(t=>t.id===r.previousId)))delete x.sameDayReturn;
@@ -506,8 +506,42 @@ function auditDeduplicate138(x){
  }
  if(Array.isArray(x.completedWorkouts))x.completedWorkouts=unique;
 }
+function historicalCalendarIssues(x){
+ const issues=[];
+ const weeks=(snap,label)=>{for(const k of ['weeklyPlans','weeklyChecks'])for(const w of Object.keys(snap?.[k]||{}))if(!auditWeekKey138(w))issues.push(label+': '+w);for(const v of Object.values(snap?.sessions||{}))if(v.week!==undefined&&!auditWeekKey138(v.week))issues.push(label+' sessão: '+v.week);};
+ const checkRecord=w=>{
+  const start=Date.parse(w.startedAt),end=Date.parse(w.finishedAt);
+  if(w.startedAt!=null&&!Number.isFinite(start)||w.finishedAt!=null&&!Number.isFinite(end)||Number.isFinite(start)&&Number.isFinite(end)&&end<start)issues.push('Datas da sessão: '+(w.id||w.day));
+  if(w.durationMs!==undefined&&(!Number.isFinite(w.durationMs)||w.durationMs<0||Number.isFinite(start)&&Number.isFinite(end)&&w.durationMs>end-start))issues.push('Duração da sessão: '+(w.id||w.day));
+  if(w.calendar){const c=w.calendar;if(!validWorkoutCalendar(c,w.week)||!Number.isFinite(start)||!Number.isFinite(end)||!workoutCalendarContains(c,start)||!workoutCalendarContains(c,end)||end>c.cutoffAt)issues.push('Calendário da sessão: '+(w.id||w.day));}
+  else if(w.week&&auditWeekKey138(w.week)){// Legacy UTC timestamps do not prove the original timezone. Check the possible civil-week range.
+   const weekStart=Date.parse(w.week+'T00:00:00Z'),t=Number.isFinite(start)?start:end;
+   if(Number.isFinite(t)&&(t<weekStart-14*3600000||t>=weekStart+7*86400000+14*3600000))issues.push('Semana incompatível: '+(w.id||w.day));
+  }
+ };
+ weeks(x,'Ficha atual');for(const t of x.trainingLibrary?.archived||[])weeks(t.snapshot,'Ficha arquivada '+t.id);
+ for(const b of [x.editRollback,x.buildRollback])if(b?.snapshot)weeks(b.snapshot,'Cópia da ficha');
+ for(const w of x.completedWorkouts||[])checkRecord(w);
+ for(const snap of [x,...(x.trainingLibrary?.archived||[]).map(t=>t.snapshot),x.editRollback?.snapshot,x.buildRollback?.snapshot].filter(Boolean))for(const s of Object.values(snap.sessions||{})){if(s.calendar&&(!validWorkoutCalendar(s.calendar,s.week)||!workoutCalendarContains(s.calendar,Date.parse(s.startedAt))||Date.parse(s.startedAt)<s.calendar.dayStartAt||Date.parse(s.startedAt)>s.calendar.cutoffAt))issues.push('Calendário de sessão inválido');if(s.actionRecovery?.record)checkRecord(s.actionRecovery.record);}
+ return [...new Set(issues)];
+}
+function workoutCalendarContains(c,t){
+ try{const parts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:c.zone,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(t).map(p=>[p.type,p.value]));return parts.year+'-'+parts.month+'-'+parts.day===c.date;}catch(_){return false;}
+}
+function validStoredWorkoutCalendar(c,week){
+ if(!c||typeof c.date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(c.date)||!auditWeekKey138(c.week)||c.week!==week||typeof c.zone!=='string'||!c.zone||c.zone.length>100||![c.dayStartAt,c.noticeAt,c.cutoffAt].every(Number.isFinite))return false;
+ const n=Date.parse(c.date+'T00:00:00Z'),w=Date.parse(week+'T00:00:00Z');
+ return Number.isFinite(n)&&new Date(n).toISOString().slice(0,10)===c.date&&n>=w&&n<w+7*86400000&&Math.abs(c.dayStartAt-n)<=15*3600000&&c.noticeAt>c.dayStartAt&&c.cutoffAt>c.noticeAt&&c.cutoffAt-c.dayStartAt<=27*3600000&&c.cutoffAt-c.dayStartAt>=21*3600000;
+}
+function validWorkoutCalendar(c,week){
+ if(!validStoredWorkoutCalendar(c,week))return false;
+ try{const fmt=new Intl.DateTimeFormat('en-CA',{timeZone:c.zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});const parts=t=>Object.fromEntries(fmt.formatToParts(t).map(p=>[p.type,p.value]));const a=parts(c.noticeAt),b=parts(c.cutoffAt),date=p=>p.year+'-'+p.month+'-'+p.day;const n=Date.parse(c.date+'T00:00:00Z'),w=Date.parse(week+'T00:00:00Z');return workoutCalendarContains(c,c.dayStartAt)&&date(a)===c.date&&date(b)===c.date&&a.hour==='23'&&a.minute==='30'&&b.hour==='23'&&b.minute==='59'&&c.noticeAt%60000===0&&c.cutoffAt%60000===0&&n>=w&&n<w+7*86400000;}catch(_){return false;}
+}
+function missingHistoricalLoads(x){return (x.completedWorkouts||[]).flatMap(w=>(w.exercises||[]).flatMap(e=>(e.completedSets||[]).flatMap((done,j)=>done===true&&!String(e.loads?.[j]??'').trim()?[{workout:w,exercise:e,index:j}]:[])));}
 function auditIntegrity138(x){
  const problems=[];
+ for(const w of x.completedWorkouts||[])if(w.calendar){const c=w.calendar,a=Date.parse(w.startedAt),b=Date.parse(w.finishedAt);if(!validStoredWorkoutCalendar(c,w.week)||!Number.isFinite(a)||!Number.isFinite(b)||a<c.dayStartAt||b<a||b>c.cutoffAt||!Number.isFinite(w.durationMs)||w.durationMs<0||w.durationMs>b-a)problems.push('Calendário de sessão inválido');if(missingHistoricalLoads({completedWorkouts:[w]}).length)problems.push('Série realizada sem carga ou tempo');}
+ for(const s of Object.values(x.sessions||{}))if(s.calendar&&(!validStoredWorkoutCalendar(s.calendar,s.week)||!Number.isFinite(Date.parse(s.startedAt))||Date.parse(s.startedAt)<s.calendar.dayStartAt||Date.parse(s.startedAt)>s.calendar.cutoffAt))problems.push('Calendário de sessão inválido');
  for(const [k,items] of Object.entries(x.weeklyPlans||{}))if(!auditWeekKey138(k))problems.push('Planejamento: '+k);
  for(const k of Object.keys(x.weeklyChecks||{}))if(!auditWeekKey138(k))problems.push('Marcações: '+k);
  const seen=new Set();
@@ -606,12 +640,12 @@ function loadState(){
  try{
   const stored=localStorage.getItem('smartWorkoutData');primaryRead=true;observedWorkoutRaw=stored;
   if(stored===null){const fresh=auditReadDraft138(freshWorkoutState());durableState=JSON.stringify(fresh);return fresh;}
-  const parsed=JSON.parse(stored);if(Number(parsed?.appSchema||0)>112){workoutStorageReadBlocked=true;setTimeout(()=>showCatalogNotice('Versão incompatível','Os dados foram gravados em uma versão mais recente. Atualize o aplicativo. Nenhum dado foi alterado.'),0);return freshWorkoutState();}if(!isValidWorkoutData(parsed))throw Error('Dados inválidos');
+  const parsed=JSON.parse(stored);if(Number(parsed?.appSchema||0)>113){workoutStorageReadBlocked=true;setTimeout(()=>showCatalogNotice('Versão incompatível','Os dados foram gravados em uma versão mais recente. Atualize o aplicativo. Nenhum dado foi alterado.'),0);return freshWorkoutState();}if(!isValidWorkoutData(parsed))throw Error('Dados inválidos');
   auditDeduplicate138(parsed);const normalized=normalizeState(parsed);if(!isValidWorkoutData(normalized))throw Error("Migração inválida");const issues=auditIntegrity138(normalized);if(issues.length){workoutStorageReadBlocked=true;setTimeout(()=>showCatalogNotice('Dados inconsistentes','Foram encontrados registros que precisam de revisão. Nenhum dado foi alterado. '+issues.slice(0,4).join('; ')),0);}auditReadDraft138(normalized);durableState=JSON.stringify(normalized);return normalized;
  }catch(error){
   if(String(error?.message||'').startsWith('Histórico inconsistente:')){workoutStorageReadBlocked=true;setTimeout(()=>showCatalogNotice('Histórico inconsistente','Há sessões conflitantes. Nenhum dado foi alterado.'),0);return freshWorkoutState();}
   if(!primaryRead){workoutStorageReadBlocked=true;return freshWorkoutState();}
-  try{const raw=localStorage.getItem('smartWorkoutRecoveryV2');const parsed=JSON.parse(raw);if(Number(parsed?.appSchema||0)>112||!isValidWorkoutData(parsed))throw Error('Sem recuperação');auditDeduplicate138(parsed);const recovered=normalizeState(parsed);if(!isValidWorkoutData(recovered)||auditIntegrity138(recovered).length)throw Error('Recuperação inválida');recovered.auditDraftGeneration138=newExerciseId('draft-base');const candidate=JSON.stringify(recovered);if(observedWorkoutRaw!==null){localStorage.setItem('meuTreinoRecoveryOriginal',observedWorkoutRaw);if(localStorage.getItem('meuTreinoRecoveryOriginal')!==observedWorkoutRaw)throw Error('Original não preservado');}localStorage.setItem('smartWorkoutData',candidate);if(localStorage.getItem('smartWorkoutData')!==candidate)throw Error('Recuperação não confirmada');durableState=JSON.stringify(recovered);observedWorkoutRaw=durableState;auditDraftAfterCommit138();storageRecoveryMessage='Foi recuperada a última cópia válida. Alterações mais recentes podem não ter sido preservadas.';setTimeout(()=>showCatalogNotice('Dados recuperados',storageRecoveryMessage),0);return recovered;}catch(_){workoutStorageReadBlocked=true;return freshWorkoutState();}
+  try{const raw=localStorage.getItem('smartWorkoutRecoveryV2');const parsed=JSON.parse(raw);if(Number(parsed?.appSchema||0)>113||!isValidWorkoutData(parsed))throw Error('Sem recuperação');auditDeduplicate138(parsed);const recovered=normalizeState(parsed);if(!isValidWorkoutData(recovered)||auditIntegrity138(recovered).length)throw Error('Recuperação inválida');recovered.auditDraftGeneration138=newExerciseId('draft-base');const candidate=JSON.stringify(recovered);if(observedWorkoutRaw!==null){localStorage.setItem('meuTreinoRecoveryOriginal',observedWorkoutRaw);if(localStorage.getItem('meuTreinoRecoveryOriginal')!==observedWorkoutRaw)throw Error('Original não preservado');}localStorage.setItem('smartWorkoutData',candidate);if(localStorage.getItem('smartWorkoutData')!==candidate)throw Error('Recuperação não confirmada');durableState=JSON.stringify(recovered);observedWorkoutRaw=durableState;auditDraftAfterCommit138();storageRecoveryMessage='Foi recuperada a última cópia válida. Alterações mais recentes podem não ter sido preservadas.';setTimeout(()=>showCatalogNotice('Dados recuperados',storageRecoveryMessage),0);return recovered;}catch(_){workoutStorageReadBlocked=true;return freshWorkoutState();}
  }
 }
 function showWorkoutStorageReadWarning(){
@@ -623,7 +657,7 @@ if(workoutStorageReadBlocked) setTimeout(showWorkoutStorageReadWarning,0);
 function prepareWorkoutForSave(state,selectedDay){
  if(state.emptyNewLibrary&&Object.values(state.workouts).some(a=>a.length))delete state.emptyNewLibrary;
  ensureUnits123(state);
- state.selectedDay=selectedDay;state.progressVersion=2;state.appSchema=112;
+ state.selectedDay=selectedDay;state.progressVersion=2;state.appSchema=113;
  if(state.sameDayReturn&&!clockUnsafe110()&&(state.sameDayReturn.date!==localDateKey()||Date.now()>=state.sameDayReturn.expiresAt))delete state.sameDayReturn;
  for(const d of days){const session=state.sessions?.[d];if(!isWorkoutOpenStatus(session?.status))continue;const marks=state.weeklyChecks?.[session.week||weekKey()]||{};session.performedLoads||={};(state.workouts[d]||[]).forEach((e,i)=>{const loads=session.performedLoads[e.id]||={};(marks[d+'_'+i]||[]).forEach((done,j)=>{if(done===true){if(loads[j]===undefined&&validLoad110(e,j,state))loads[j]=String(e.loads?.[j]??'');}else delete loads[j];});});}
  recordWeeklyPlan(state);

@@ -3,8 +3,9 @@
  */
 (function(root){
  'use strict';
+ let pendingActionTimer=null;
  let connected=null,inFlight=null,afterCommit=null,draftActive=false,draftQueued=null,draftCallback=null,resetTerminal=false,navigationActive=false,navigationQueued=null,navigationRevision=null,deferredAction=null;
- const allowed=new Set(['start','mark','markExercise','changeLoad','finish','dismissForgottenNotice','reopen','libraryAction','renameFicha','fichaMode','editCard','fichaStructure','undoAction','registerExercise','renameCatalogExercise','deleteCatalogExercise','clearCatalogMarker','catalogAttribute','editCatalogExercise','futureAction','requestBackupExport','restoreBackup','initializeBackupReminder','postponeBackupReminder','postponeStorageAlert','cleanupHistory','saveProfile','savePreference']);
+ const allowed=new Set(['refreshWeeklyPlan','start','mark','markExercise','changeLoad','finish','dismissForgottenNotice','reopen','libraryAction','renameFicha','fichaMode','editCard','fichaStructure','undoAction','registerExercise','renameCatalogExercise','deleteCatalogExercise','clearCatalogMarker','catalogAttribute','editCatalogExercise','futureAction','requestBackupExport','restoreBackup','initializeBackupReminder','postponeBackupReminder','postponeStorageAlert','cleanupHistory','saveProfile','savePreference']);
  function publish(session,confirmedResult=null){
   // A workout mutation returns a freshly hydrated confirmed state only after
   // the durable transaction succeeds. Reuse that isolated result instead of
@@ -108,12 +109,20 @@
   if(connected||!session||session.busy||session.blocked||session.pending())throw Error('Sessão indisponível');
   connected=session;publish(session);updateImportedGreeting();auditApplyMenuPreference();auditInstallResetOption();
  }
+ function notifyPendingAction(){
+  // No stale command is replayed against a changed card. Explain that the click did not apply.
+  if(!root.document)return;
+  const toast=document.getElementById('pendingActionNotice');if(!toast)return;
+  toast.textContent='Aguarde a gravação anterior e repita a ação.';toast.classList.add('show');
+  clearTimeout(pendingActionTimer);pendingActionTimer=setTimeout(()=>{toast.classList.remove('show');toast.textContent='';},4000);
+ }
  function route(method,args,onCommit=null,undoMessage=null){
   if(!connected)return false;
   if(!allowed.has(method))throw Error('Operação ainda não integrada');
   if(tabConflict)return true;
-  if(!resetTerminal&&navigationActive&&inFlight&&!connected.blocked){if(!deferredAction)deferredAction=[method,args,onCommit,undoMessage];return true;}
-  if(!resetTerminal&&!inFlight&&!connected.busy&&!connected.blocked&&!connected.pending()){const before=undoMessage?undoSnapshot(connected.confirmed()):null;afterCommit=()=>{if(onCommit)onCommit();if(before)showSavedUndo({before,after:undoSnapshot(connected.confirmed()),message:undoMessage,revision:connected.revision});};settle(connected,()=>connected[method](args),false,['start','mark','markExercise','changeLoad','finish'].includes(method));}
+  if(!resetTerminal&&navigationActive&&inFlight&&!connected.blocked){if(!deferredAction)deferredAction=[method,args,onCommit,undoMessage];else notifyPendingAction();return true;}
+  if(!resetTerminal&&!inFlight&&!connected.busy&&!connected.blocked&&!connected.pending()){const before=undoMessage?undoSnapshot(connected.confirmed()):null;afterCommit=()=>{if(onCommit)onCommit();if(before)showSavedUndo({before,after:undoSnapshot(connected.confirmed()),message:undoMessage,revision:connected.revision});};settle(connected,()=>connected[method](args),false,['start','mark','markExercise','changeLoad','finish','refreshWeeklyPlan'].includes(method));}
+  else if(method!=='refreshWeeklyPlan'&&!(method==='finish'&&args?.automatic))notifyPendingAction();
   return true;
  }
  function emergencyPayload(draft){if(!connected||resetTerminal)throw Error('Sessão indisponível');return connected.emergencyPayload(draft);}
@@ -138,7 +147,7 @@
  function previewBackup(raw){if(!connected||inFlight||connected.busy||connected.blocked||connected.pending())throw Error('Sessão indisponível');return {...connected.previewBackup(raw),raw,expectedRevision:connected.revision};}
  function reminderDue(){return !!connected&&connected.reminderDue({busy:!!inFlight||!!draftQueued});}
  async function storageAlert(){if(!connected)throw Error('Sessão indisponível');return connected.storageAlert({busy:!!inFlight||!!draftQueued});}
- function previewHistoryCleanup(protectSummary=true){if(!connected||inFlight||draftQueued||navigationQueued)throw Error('Sessão indisponível');return connected.previewHistoryCleanup(protectSummary);}
+ function previewHistoryCleanup(){if(!connected||inFlight||draftQueued||navigationQueued)throw Error('Sessão indisponível');return connected.previewHistoryCleanup();}
  function storageDetails(){if(!connected||inFlight||draftQueued||navigationQueued)throw Error('Sessão indisponível');return connected.storageDetails();}
  root.MeuTreinoWorkoutUI=Object.freeze({attachForAudit,route,protectDraft,saveNavigation,readyForUpdate,readSetting,previewBackup,emergencyPayload,emergencyEvidence,previewReset,resetAll,reminderDue,storageAlert,previewHistoryCleanup,storageDetails,get active(){return !!connected;},get busy(){return resetTerminal||!!inFlight||!!draftQueued||!!navigationQueued;},get draftBusy(){return draftActive||!!draftQueued;}});
 })(globalThis);

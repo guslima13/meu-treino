@@ -32,7 +32,7 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+(new
   const exported=JSON.parse(JSON.stringify(session.backupPayload()));
   check(!Object.hasOwn(exported,'futureDraft')&&!Object.hasOwn(exported,'auditDraftGeneration138'),'Exportação sem rascunho');
   const old=structuredClone(exported);delete old.appSchema;delete old.backupProfile;delete old.backupSettings;delete old.futureAdjustments;
-  check(session.previewBackup(JSON.stringify(old)).imported.appSchema===112,'Backup anterior sem campos opcionais');
+  check(session.previewBackup(JSON.stringify(old)).imported.appSchema===113,'Backup anterior sem campos opcionais');
   await rejects(()=>session.previewBackup('{'));
   await rejects(()=>session.previewBackup(JSON.stringify({...exported,appSchema:999})));
   const target=structuredClone(exported);

@@ -1,0 +1,83 @@
+name: Auditoria pós-decisões 45–47 (sem publicação)
+on:
+  push:
+    branches: ['audit/pos-auditoria-47-decisoes']
+permissions:
+  contents: read
+concurrency:
+  group: pos-auditoria-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  local-probes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/build.cjs --check
+      - run: node scripts/check-stage.cjs
+      - run: npm ci --ignore-scripts
+      - run: npm install --no-save --package-lock=false --ignore-scripts typescript@5.8.3
+      - name: Sondagens independentes das regras aprovadas
+        run: |
+          mkdir -p reports
+          set -o pipefail
+          node auditoria-local/decisions.cjs "$PWD" | tee reports/decisions.txt
+          node auditoria-local/storage-probes.cjs "$PWD" | tee reports/storage-probes.json
+          node -e "const x=require('./reports/storage-probes.json'); require('node:assert/strict').deepEqual(x,{failure:'QuotaExceededError',beforeRetry:{confirmed:1,pending:true,revision:1},afterRetry:{confirmed:2,recovery:1,revision:2},clockRollback:'Relógio inconsistente',afterClockRollback:2,compactCopiesIdentical:true,conflict:'StorageConflictError',blocked:true})"
+          node auditoria-local/ui-probe.cjs "$PWD" | tee reports/ui-probe.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pos-auditoria-sondagens
+          path: reports/
+  integration:
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+        group: [storage, workout, interface]
+    name: ${{ matrix.browser }} / ${{ matrix.group }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/build.cjs --check
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Executar todos os testes do grupo e registrar falhas individualmente
+        env:
+          BROWSER: ${{ matrix.browser }}
+          GROUP: ${{ matrix.group }}
+        run: |
+          mkdir -p reports
+          case "$GROUP" in
+            storage) suites="indexeddb-storage-layer indexeddb-migration indexeddb-workout-storage indexeddb-session indexeddb-cutover storage-guard-144 indexeddb-backup indexeddb-history-cleanup indexeddb-reminders";;
+            workout) suites="indexeddb-active-workout indexeddb-reopen-workout indexeddb-ficha-modes indexeddb-ficha-structure indexeddb-library indexeddb-catalog-attributes indexeddb-future-adjustments indexeddb-workout-ui";;
+            interface) suites="indexeddb-integrated-ui storage-details indexeddb-capacity weekly-chart-spacing independent-storage-144";;
+            *) exit 2;;
+          esac
+          failed=0
+          for suite in $suites; do
+            echo "::group::$suite ($BROWSER)"
+            timeout 12m node "tests/$suite.cjs" "$BROWSER" > "reports/$suite.log" 2>&1
+            status=$?
+            cat "reports/$suite.log"
+            printf '%s %s\n' "$suite" "$status" | tee -a reports/suite-status.txt
+            if [ "$status" -ne 0 ]; then failed=1; fi
+            echo "::endgroup::"
+          done
+          exit "$failed"
+        shell: bash {0}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pos-auditoria-${{ matrix.browser }}-${{ matrix.group }}
+          path: reports/

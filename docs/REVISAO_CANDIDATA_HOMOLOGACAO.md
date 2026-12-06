@@ -63,3 +63,21 @@ Nenhum cenário H01–H10 foi executado por esta atualização documental. Não 
 [Relatório das nove decisões](AUDITORIA_COMPLEMENTAR_NOVE_DECISOES.md). Base executável de desenvolvimento f3d49ba2172a5f185d8ab816f683de3845faff47; auditoria automatizada 4212e4d27bd8193738b48fba564ba3dff86e80d2, 8/8 jobs aprovados (47553300718/47553300642), inclui atualização da oficial IndexedDB e testes da nova limpeza. A classificação 35 E/8 P/1 N permanece, com pendências físicas, manuais e normativas explicitadas. Nova medição de dois alvos de contraste inconclusivos do Firefox em validação. Não há alteração de regras, formato de dados, versão/cache de produção ou autorização para publicar.
 
 Roteiro H02 para próxima distribuição: partir também da versão oficial 1.1.42/v53 com IndexedDB já existente e gravações posteriores à migração, não somente da versão 1.1.41. O cenário já passou em CI com worker de teste v999; repetir com numeração final distinta antes de liberar.
+
+## Roteiro vigente para a candidata 1.1.48/v59 — 06/12/2026
+Base executável `03968eb938657392944aea3f6dfbb3a5c1930643`; 15/15 trabalhos aprovados nos workflows [regressão](https://github.com/guslima13/meu-treino/actions/runs/47671073223) e [auditoria](https://github.com/guslima13/meu-treino/actions/runs/47671073215). 66/66 suítes por motor, 21/21 sondagens e 51/51 testes de integridade. As validações são automatizadas e sintéticas. A revisão anterior e a tabela H01–H10 mantêm-se como referência histórica, com as seguintes adequações vigentes:
+
+| ID | Aceite atualizado ou complementar | Resultado físico |
+|---|---|---|
+| H01 | Instalar, abrir e retomar em Android/Chrome, iPhone/Safari e desktop representativo, em origem isolada. | Não executado |
+| H02 | Atualizar da oficial 1.1.47/v58 (commit 398748f2b1eb70cac943817c68acbab54cb7a1b3) para 1.1.48/v59 na mesma origem de teste; consentimento, adiamento durante operações e igualdade dos dados confirmados. | Não executado |
+| H03 | Migração e recuperação sem retornar silenciosamente à fonte antiga. | Não executado |
+| H04 | Treino offline, fechamento, reabertura e reconexão sem perda ou duplicação. | Não executado |
+| H05 | Encerramento inesperado controlado, sem confirmação indevida ou corrupção. | Não executado |
+| H06 | Quota e pressão reais em ambiente descartável, sem afetar dados pessoais. | Não executado |
+| H07 | Massas sintéticas de 1/3/5/10 anos, medir latências e estimativas, sem presumir capacidade garantida. Aplicar decisão 45. | Não executado |
+| H08 | Backup convencional/emergencial, restauração isolada e tratamento de legados incompletos conforme decisão 47. | Não executado |
+| H09 | Limpeza voluntária conforme decisão 45: exclusão integral dos históricos elegíveis incluindo cargas, proteção de seis meses completos mais mês atual e semana de transição, fichas/cadastro/cargas cadastradas, legados de elegibilidade incerta; prévia, cancelamento, confirmação, recuperação compactada e reinício em base descartável. | Não executado |
+| H10 | Interface, toque, orientação, teclado, aumento de texto, contraste, VoiceOver/TalkBack; incluir aviso de ação não processada durante gravação. | Não executado |
+
+Complementar H02/H04 com mudança de fuso horário em ambiente controlado conforme decisão 46 (data/semana, aviso 23h30 e encerramento 23h59 no fuso original). Não alterar relógio do aparelho pessoal. Contraste renderizado mínimo (Chromium/Firefox/WebKit): título Armazenamento 14,09/13,84/13,84 (limiar 3); subtítulo 13,02/13,14/13,05 (4,5); nota 6,37/6,43/6,43 (4,5). Outros alvos e avisos de rótulos + continuam em revisão manual. Cobertura de 24,66% é métrica de unidades UTF-16 em sequência delimitada no Chromium, não cobertura integral. Registrar aparelho, SO, navegador, modo PWA, hash, dados sintéticos, evidência, passos e resultado. Nenhuma homologação física, certificação WCAG integral ou dispensa foi realizada. Nenhuma autorização para integração à main ou publicação.

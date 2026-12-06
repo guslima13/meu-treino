@@ -49,8 +49,6 @@ document.getElementById('summaryFilterSelect').addEventListener('change',event=>
   persistUiState();
 });
 document.getElementById('summaryContent').addEventListener('change',event=>{
-  if(event.target.id==='summaryLoadExercise') summaryLoadGroupIndex=event.target.value;
-  if(event.target.id==='summaryLoadExercise') renderSummaryPage();
 });
 document.getElementById('closeInfoCatalogBtn').onclick=()=>{const fields=[...document.querySelectorAll('#infoCatalogModal .catalog-entry input')].filter(e=>e.value.trim());if(fields.length)ruleConfirm('Alterações não salvas','Existem informações digitadas que ainda não foram cadastradas. Ao sair, elas serão descartadas.',()=>{fields.forEach(e=>e.value='');closeInfoCatalog();},()=>{},['Continuar','Descartar']);else closeInfoCatalog();};
 document.querySelectorAll('[data-catalog-add]').forEach(button=>button.addEventListener('click',()=>addCatalogValue(button.dataset.catalogAdd)));

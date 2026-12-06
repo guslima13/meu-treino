@@ -4,14 +4,10 @@
   const modal=document.getElementById('forgottenWorkoutConfirm');
   const keep=document.getElementById('keepForgottenWorkout');
   const finish=document.getElementById('finishForgottenWorkout');
-  const dayMillis=24*60*60*1000;
   let pendingDay=null;
   function startDate(session){
     const d=new Date(session?.startedAt);
     return Number.isFinite(d.getTime())?d:null;
-  }
-  function cutoff(start,hour,minute){
-    return new Date(start.getFullYear(),start.getMonth(),start.getDate(),hour,minute,0,0);
   }
   function pendingSessions(){
     return days.map(name=>({name,session:state.sessions?.[name]}))
@@ -22,16 +18,14 @@
     if(globalThis.MeuTreinoStartupPending||typeof state==='undefined'||typeof finishWorkout!=='function'||clockUnsafe110())return;
     const now=new Date();
     for(const item of pendingSessions()){
-      const started=startDate(item.session);
-      const deadline=cutoff(started,23,59);
+      const deadline=workoutDeadline(item.session);
       if(now>=deadline){
         // O encerramento pertence à data original, mesmo se o app reabrir dias depois.
         finishWorkout({targetDay:item.name,finishedAt:deadline.toISOString(),automatic:true});
       }
     }
     const candidate=pendingSessions().find(item=>{
-      const started=startDate(item.session);
-      return now>=cutoff(started,23,30) && now<cutoff(started,23,59)
+      return now>=workoutDeadline(item.session,23,30) && now<workoutDeadline(item.session)
         && item.session.forgottenNoticeDismissedFor!==item.session.startedAt;
     });
     if(candidate){

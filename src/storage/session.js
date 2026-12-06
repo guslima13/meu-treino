@@ -36,6 +36,11 @@
    await this.storage.commitWorkout(candidate,{clock:now});
    return this.confirmed();
   }
+  async refreshWeeklyPlan(){
+   this.storage.guard();if(this.rules.clockUnsafe()||!this.rules.recordWeeklyPlan)return this.confirmed();
+   const x=this.confirmed();if(!this.rules.recordWeeklyPlan(x))return x;
+   await this.storage.commitWorkout(x,{clock:this.rules.now()});return this.confirmed();
+  }
   async start({targetDay,selectedDay=targetDay}){
    return this.mutate(selectedDay,x=>this.rules.start(x,targetDay));
   }
@@ -49,7 +54,7 @@
    return this.mutate(selectedDay,x=>{
     const s=x.sessions?.[targetDay];
     if(!s||!this.rules.isOpen(s.status)||x.buildMode||x.editRollback)throw Error('Treino indisponível');
-    const cutoff=new Date(s.startedAt);cutoff.setHours(23,59,0,0);
+    const cutoff=this.rules.workoutDeadline?this.rules.workoutDeadline(s):new Date(new Date(s.startedAt).setHours(23,59,0,0));
     if(!Number.isFinite(+cutoff)||this.rules.now()>=+cutoff)throw Error('Treino indisponível');
     return this.rules.changeLoad(x,targetDay,index,set,value);
    });
@@ -201,11 +206,11 @@
   storageDetails(){
    this.storage.guard();return this.storage.snapshot().values;
   }
-  previewHistoryCleanup(protectSummary=true){
+  previewHistoryCleanup(){
    this.storage.guard();
    const x=this.confirmed();
    if(x.buildMode||x.editRollback||Object.values(x.sessions||{}).some(s=>this.rules.isOpen(s?.status)||this.rules.protectedSession(s)))throw Error('Conclua o treino ou a edição antes da limpeza');
-   const {candidate,...preview}=this.rules.historyCleanupPlan(x,new Date(this.rules.now()),protectSummary);
+   const {candidate,...preview}=this.rules.historyCleanupPlan(x,new Date(this.rules.now()));
    return {...preview,revision:this.revision};
   }
   async cleanupHistory({expectedRevision,expectedCutoff,confirmed=false,estimate=null,manual=false}){
@@ -217,7 +222,7 @@
    const x=this.confirmed();
    if(x.buildMode||x.editRollback||Object.values(x.sessions||{}).some(s=>this.rules.isOpen(s?.status)||this.rules.protectedSession(s)))throw Error('Conclua o treino ou a edição antes da limpeza');
    if(this.rules.clockUnsafe())throw Error('Relógio inconsistente');
-   const plan=this.rules.historyCleanupPlan(x,new Date(this.rules.now()),true);
+   const plan=this.rules.historyCleanupPlan(x,new Date(this.rules.now()));
    if(plan.cutoff!==expectedCutoff)throw Error('Prévia desatualizada');
    if(!plan.count)return x;
    // Explicit cleanup atomically updates both valid copies, without erasing
@@ -309,7 +314,7 @@
   async dismissForgottenNotice({targetDay,expectedStartedAt,selectedDay=targetDay}){
    return this.mutate(selectedDay,x=>{
     const s=x.sessions?.[targetDay];if(!s||!this.rules.isOpen(s.status)||s.startedAt!==expectedStartedAt)throw Error('Treino indisponível');
-    const start=new Date(s.startedAt),notice=new Date(start),cutoff=new Date(start);notice.setHours(23,30,0,0);cutoff.setHours(23,59,0,0);
+    const start=new Date(s.startedAt),notice=this.rules.workoutDeadline?this.rules.workoutDeadline(s,23,30):new Date(new Date(start).setHours(23,30,0,0)),cutoff=this.rules.workoutDeadline?this.rules.workoutDeadline(s):new Date(new Date(start).setHours(23,59,0,0));
     const now=this.rules.now();if(!Number.isFinite(+start)||now<+notice||now>=+cutoff)throw Error('Aviso fora do período');
     if(s.forgottenNoticeDismissedFor===s.startedAt)return false;
     s.forgottenNoticeDismissedFor=s.startedAt;
@@ -321,7 +326,7 @@
    const session=candidate.sessions?.[targetDay];
    if(!session||!this.rules.isOpen(session.status)||candidate.buildMode||candidate.editRollback)throw Error('Treino não está disponível para finalização');
    if(this.rules.clockUnsafe())throw Error('Relógio inconsistente');
-   const cutoff=new Date(session.startedAt);cutoff.setHours(23,59,0,0);
+   const cutoff=this.rules.workoutDeadline?this.rules.workoutDeadline(session):new Date(new Date(session.startedAt).setHours(23,59,0,0));
    if(!Number.isFinite(+cutoff))throw Error('Data de início inválida');
    const now=this.rules.now();
    if(now>=+cutoff){automatic=true;finishedAt=cutoff.toISOString();}
