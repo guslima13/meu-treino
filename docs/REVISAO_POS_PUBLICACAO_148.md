@@ -16,3 +16,9 @@ A revisão estática de src/storage/indexeddb.js, migration.js, session.js e wor
 ## Limites
 
 A análise é parcial, não nova auditoria integral. Os caminhos de backup, desempenho, resíduos e acessibilidade ainda requerem revisão dirigida. Não há decisão de negócio adicional necessária nesta etapa. A matriz histórica 35 E/8 P/1 N permanece histórica, sem reclassificação automática. Nenhuma execução diagnóstica é declarada aprovada até inspeção dos resultados.
+
+## Resultados do diagnóstico WebKit
+[47706592874](https://github.com/guslima13/meu-treino/actions/runs/47706592874): 4/4 variante original e 4/4 variante com wrapper retido/protótipo aprovadas. Nenhuma reprodução; causa anterior permanece não demonstrada. Não alterar o app nem a suíte original apenas por essa hipótese. [Regressão 47706592787](https://github.com/guslima13/meu-treino/actions/runs/47706592787) aprovada.
+
+## T03 — Medição complementar
+Instrumentação separada do teste `indexeddb-integrated-ui.cjs`, preservando todos os asserts e coletando união dos intervalos V8 no modo padrão IndexedDB. Cenários de interface/backup, quatro viewports, falhas simuladas de quota, aborto/reabertura e recuperação de inicialização. Captura separada de todas as páginas, inclusive antes de fechar. Não substituir a métrica legada nem afirmar cobertura integral; resultados pendentes.
