@@ -11363,8 +11363,9 @@ function performanceCalendar114(snapshot,records){
   const date=performanceDateKey114(y,m,i),d=MeuTreinoTrainingHistory.dayStatus(snapshot,date,records,performance114.ficha,now,today);
   const enabled=d.finalized.length||d.running.length||['missed','rest'].includes(d.status);
   const count=d.finalized.length,extra=d.running.length&&d.status!=='running'?' · Em andamento também':'';
-  const label=i+' de '+performanceMonths114[m-1]+' de '+y+' · '+performanceStatus114[d.status]+(count?' · '+count+' treino(s)':'')+extra;
-  markup+='<button type="button" class="performance-day '+d.status+(date===today?' today':'')+'" data-performance-date="'+date+'" aria-label="'+esc(label)+'" title="'+esc(label)+'" '+(date===today?'aria-current="date" ':'')+(enabled?'':'disabled')+'><span>'+i+'</span><small aria-hidden="true">'+performanceGlyph114[d.status]+(count>1?' '+count:'')+(extra?' ◷':'')+'</small></button>';
+  const glyph=performanceGlyph114[d.status]+(count>1?' '+count:'')+(extra?' ◷':'');
+  const label=i+(glyph?' '+glyph:'')+' · '+performanceMonths114[m-1]+' de '+y+' · '+performanceStatus114[d.status]+(count?' · '+count+' treino(s)':'')+extra;
+  markup+='<button type="button" class="performance-day '+d.status+(date===today?' today':'')+'" data-performance-date="'+date+'" aria-label="'+esc(label)+'" title="'+esc(label)+'" '+(date===today?'aria-current="date" ':'')+(enabled?'':'disabled')+'><span>'+i+'</span> <small aria-hidden="true">'+glyph+'</small></button>';
  }
  markup+='</div><div class="performance-legend">'+['complete','partial','missed','rest','running','unknown'].map(k=>'<span class="'+k+'"><b aria-hidden="true">'+performanceGlyph114[k]+'</b> '+performanceStatus114[k]+'</span>').join('')+'</div>';
  return markup;
@@ -11376,7 +11377,7 @@ function performanceGraph114(snapshot){
  const max=metric==='percent'?100:Math.max(1,...points.map(p=>p.s[metric]??0));
  const label=(v)=>v===null?'—':metric==='percent'?performancePercent114(v):metric==='durationMs'?performanceDuration114(v):String(v);
  const short=(v)=>v===null?'—':metric==='durationMs'?(Math.round(v/360000)/10).toLocaleString('pt-BR')+'h':label(v);
- return '<div class="performance-chart-scroll"><div class="performance-chart '+(annual?'annual':'total')+'" style="--performance-bars:'+points.length+'" aria-label="Gráfico de '+esc(performanceEl114('performanceMetric114').selectedOptions[0].textContent)+'">'+points.map(p=>{const v=p.s[metric],height=v===null?0:Math.min(100,Math.max(0,100*v/max));return '<button type="button" class="performance-bar'+(v===null?' unknown':'')+'" data-performance-bar="'+p.key+'" title="'+esc(p.label+': '+label(v))+'" aria-label="'+esc(short(v)+' '+p.label+'; '+label(v)+'; abrir '+(annual?'mês':'ano'))+'"><span class="performance-bar-track"><span class="performance-bar-fill" style="height:'+height+'%"></span></span><span class="performance-bar-value">'+esc(short(v))+'</span><span class="performance-bar-label">'+p.label+'</span></button>';}).join('')+'</div></div>'+(metric==='percent'?'<p class="performance-chart-note">Escala: 0–100%. — Sem denominador registrado.</p>':'<p class="performance-chart-note">Escala relativa ao maior valor do período.</p>');
+ return '<div class="performance-chart-scroll"><div class="performance-chart '+(annual?'annual':'total')+'" style="--performance-bars:'+points.length+'" aria-label="Gráfico de '+esc(performanceEl114('performanceMetric114').selectedOptions[0].textContent)+'">'+points.map(p=>{const v=p.s[metric],height=v===null?0:Math.min(100,Math.max(0,100*v/max));return '<button type="button" class="performance-bar'+(v===null?' unknown':'')+'" data-performance-bar="'+p.key+'" title="'+esc(p.label+': '+label(v))+'" aria-label="'+esc(short(v)+' '+p.label+'; '+label(v)+'; abrir '+(annual?'mês':'ano'))+'"><span class="performance-bar-track"><span class="performance-bar-value">'+esc(short(v))+'</span> <span class="performance-bar-fill" style="height:'+height*1.32+'px"></span></span> <span class="performance-bar-label">'+p.label+'</span></button>';}).join('')+'</div></div>'+(metric==='percent'?'<p class="performance-chart-note">Escala: 0–100%. — Sem denominador registrado.</p>':'<p class="performance-chart-note">Escala relativa ao maior valor do período.</p>');
 }
 function renderPerformance114(){
  const page=performanceEl114('performancePage114');if(!page||page.hidden||performanceEl114('performanceDetails114'))return;
@@ -14429,11 +14430,11 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
 #performancePage114 .performance-chart-scroll{overflow-x:auto;overscroll-behavior-inline:contain;padding:5px 1px 8px}
 #performancePage114 .performance-chart{display:grid;grid-template-columns:repeat(var(--performance-bars),minmax(0,1fr));gap:3px;min-width:0}
 #performancePage114 .performance-chart.total{grid-template-columns:repeat(var(--performance-bars),minmax(48px,1fr))}
-#performancePage114 .performance-bar{appearance:none;background:transparent;border:0;padding:0;color:var(--text);font-family:inherit;font-size:10px;min-width:0;display:grid;grid-template-rows:132px auto auto;gap:4px;align-items:end;justify-items:center;cursor:pointer;overflow-wrap:anywhere}
-#performancePage114 .performance-bar-track{width:100%;height:132px;display:flex;align-items:end;justify-content:center;border-bottom:1px solid #414b43}
-#performancePage114 .performance-bar-fill{width:76%;background:var(--accent);border-radius:3px 3px 0 0}
+#performancePage114 .performance-bar{appearance:none;background:transparent;border:0;padding:0;color:var(--text);font-family:inherit;font-size:10px;min-width:0;display:grid;grid-template-rows:156px auto;gap:4px;align-items:end;justify-items:center;cursor:pointer;overflow-wrap:anywhere}
+#performancePage114 .performance-bar-track{width:100%;height:156px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;border-bottom:1px solid #414b43}
+#performancePage114 .performance-bar-fill{width:76%;background:var(--accent);border-radius:3px 3px 0 0;flex-shrink:0}
 #performancePage114 .performance-bar.unknown .performance-bar-fill{display:none}
-#performancePage114 .performance-bar-value{font-variant-numeric:tabular-nums;font-size:10px;max-width:100%;text-align:center}
+#performancePage114 .performance-bar-value{font-variant-numeric:tabular-nums;font-size:10px;max-width:100%;text-align:center;margin-bottom:4px}
 #performancePage114 .performance-bar-label{font-size:10px;color:var(--muted);white-space:nowrap}
 #performancePage114 :is(button,.styled-select-trigger):focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 #performanceDetails114{z-index:12010}

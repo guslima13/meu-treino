@@ -36,11 +36,11 @@
 #performancePage114 .performance-chart-scroll{overflow-x:auto;overscroll-behavior-inline:contain;padding:5px 1px 8px}
 #performancePage114 .performance-chart{display:grid;grid-template-columns:repeat(var(--performance-bars),minmax(0,1fr));gap:3px;min-width:0}
 #performancePage114 .performance-chart.total{grid-template-columns:repeat(var(--performance-bars),minmax(48px,1fr))}
-#performancePage114 .performance-bar{appearance:none;background:transparent;border:0;padding:0;color:var(--text);font-family:inherit;font-size:10px;min-width:0;display:grid;grid-template-rows:132px auto auto;gap:4px;align-items:end;justify-items:center;cursor:pointer;overflow-wrap:anywhere}
-#performancePage114 .performance-bar-track{width:100%;height:132px;display:flex;align-items:end;justify-content:center;border-bottom:1px solid #414b43}
-#performancePage114 .performance-bar-fill{width:76%;background:var(--accent);border-radius:3px 3px 0 0}
+#performancePage114 .performance-bar{appearance:none;background:transparent;border:0;padding:0;color:var(--text);font-family:inherit;font-size:10px;min-width:0;display:grid;grid-template-rows:156px auto;gap:4px;align-items:end;justify-items:center;cursor:pointer;overflow-wrap:anywhere}
+#performancePage114 .performance-bar-track{width:100%;height:156px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;border-bottom:1px solid #414b43}
+#performancePage114 .performance-bar-fill{width:76%;background:var(--accent);border-radius:3px 3px 0 0;flex-shrink:0}
 #performancePage114 .performance-bar.unknown .performance-bar-fill{display:none}
-#performancePage114 .performance-bar-value{font-variant-numeric:tabular-nums;font-size:10px;max-width:100%;text-align:center}
+#performancePage114 .performance-bar-value{font-variant-numeric:tabular-nums;font-size:10px;max-width:100%;text-align:center;margin-bottom:4px}
 #performancePage114 .performance-bar-label{font-size:10px;color:var(--muted);white-space:nowrap}
 #performancePage114 :is(button,.styled-select-trigger):focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 #performanceDetails114{z-index:12010}

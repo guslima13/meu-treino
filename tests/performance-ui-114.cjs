@@ -43,14 +43,15 @@ const server=http.createServer((req,res)=>{const p=path.resolve(root,'.'+(new UR
  await page.mouse.move(2,2);await page.mouse.wheel(0,300);assert.equal(await panel.evaluate(e=>e.scrollTop),scroll);await page.mouse.click(2,2);await modal.waitFor({state:'detached'});
  const choose=async(id,value)=>page.locator('#'+id).evaluate((e,v)=>{e.value=v;e.dispatchEvent(new Event('change',{bubbles:true}));},value);
  const options=await panel.locator('#performanceFicha114 option').allTextContents();assert.ok(options.some(v=>v.includes('Arquivada'))&&options.some(v=>v.includes('Excluída')));
- await choose('performanceFicha114','3');assert.deepEqual(await stats.allTextContents(),['1','1','1h 0min','1h 0min','1/1','100%']);assert.match(await day('2026-12-02').getAttribute('class'),/unknown/);
+ await panel.locator('#performanceFicha114').locator('..').locator('.styled-select-trigger').click();
+ await panel.locator('#performanceFicha114').locator('..').locator('.styled-select-option').filter({hasText:'Excluída'}).click();assert.deepEqual(await stats.allTextContents(),['1','1','1h 0min','1h 0min','1/1','100%']);assert.match(await day('2026-12-02').getAttribute('class'),/unknown/);
  await choose('performanceFicha114','');await panel.locator('[data-performance-period="all"]').click();
  assert.equal(await panel.locator('.performance-bar').count(),2);await panel.locator('[data-performance-bar="2026"]').click();assert.equal(await period.textContent(),'2026');assert.equal(await panel.locator('.performance-bar').count(),12);
  for(const m of ['days','durationMs','percent','sessions']){await choose('performanceMetric114',m);assert.equal(await panel.locator('.performance-bar').count(),12);assert.ok(Object.values(await fit()).every(v=>v<=1));}
  await choose('performanceMetric114','percent');assert.equal(await panel.locator('[data-performance-bar="10"] .performance-bar-value').textContent(),'—');
  await panel.locator('[data-performance-bar="11"]').click();assert.equal(await period.textContent(),'Novembro de 2026');assert.match(await day('2026-11-29').getAttribute('class'),/rest/);assert.match(await day('2026-11-28').getAttribute('class'),/unknown/);
  await panel.locator('[data-performance-step="1"]').click();assert.equal(await period.textContent(),'Dezembro de 2026');assert.deepEqual(await stats.allTextContents(),['2','1','2h 0min','1h 0min','3/4','75%']);
- await page.addScriptTag({path:require.resolve('axe-core/axe.min.js')});const axe=async(sel)=>page.evaluate(async s=>(await window.axe.run(document.querySelector(s),{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}})).violations.filter(v=>['serious','critical'].includes(v.impact)).map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)})),sel);
+ await page.addScriptTag({path:require.resolve('axe-core/axe.min.js')});const axe=async(sel)=>page.evaluate(async s=>(await window.axe.run(document.querySelector(s),{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}})).violations.filter(v=>['serious','critical'].includes(v.impact)).map(v=>({id:v.id,nodes:v.nodes.map(n=>({target:n.target,summary:n.failureSummary}))})),sel);
  assert.deepEqual(await axe('#performancePage114'),[]);
  await panel.locator('[data-performance-period="year"]').click();assert.deepEqual(await axe('#performancePage114'),[]);await panel.locator('[data-performance-period="month"]').click();
  await day('2026-12-01').click();assert.deepEqual(await axe('#performanceDetails114'),[]);await modal.getByRole('button',{name:'Fechar',exact:true}).click();
