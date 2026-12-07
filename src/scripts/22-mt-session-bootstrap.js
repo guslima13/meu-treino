@@ -167,6 +167,7 @@
       retain=true;globalThis.MeuTreinoStartupPending=false;
       openTodayWorkoutOnStartup();
       gate.hidden=true;root.classList.remove('mt-session-pending');
+      refreshHistoryReferences114();globalThis.MeuTreinoRestUI?.sync();
       void MeuTreinoMigration.requestPersistence(localStorage,navigator.storage);
       auditScheduleStartupResume(true);
       auditCheckForgottenWorkouts();

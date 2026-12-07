@@ -103,7 +103,7 @@
    storage.removeItem(k);
    if(storage.getItem(k)!==null)throw new MigrationError('RESET_LEGACY_INCOMPLETE');
   }
-  for(const k of ['meuTreinoLocalSettingsV1','meuTreinoLastPageLocalV1','meuTreinoRestTimerLocalV1']){storage.removeItem(k);if(storage.getItem(k)!==null)throw new MigrationError('RESET_LOCAL_PREFERENCES_INCOMPLETE');}
+  for(const k of ['meuTreinoLocalSettingsV1','meuTreinoLastPageLocalV1','meuTreinoRestTimerLocalV1','meuTreinoRestTimerRuntimeV1']){storage.removeItem(k);if(storage.getItem(k)!==null)throw new MigrationError('RESET_LOCAL_PREFERENCES_INCOMPLETE');}
   const empty=capture(storage);
   if(KEYS.some(k=>empty[k]!==null))throw new MigrationError('RESET_LEGACY_INCOMPLETE');
   const hash=await fingerprint(empty);

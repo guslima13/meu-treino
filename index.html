@@ -4878,7 +4878,7 @@ html.mt-session-pending body{background:#0c0d0d}
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
     </button>
     <nav class="header-menu" id="headerMenu" hidden aria-label="Menu principal">
-    <div class="menu-category menu-category-first"><span>PESSOAL</span><button type="button" id="menuDescriptionsToggle" class="menu-descriptions-toggle" aria-label="Expandir descrições" aria-expanded="false" aria-controls="menuDescriptionProfile menuDescriptionLibrary menuDescriptionSummary menuDescriptionEvolution menuDescriptionFuture menuDescriptionCatalog menuDescriptionStorage menuDescriptionBackup menuDescriptionSettings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 5 6 6 6-6m-12 8 6 6 6-6"/></svg></button></div>
+    <div class="menu-category menu-category-first"><span>PESSOAL</span><button type="button" id="menuDescriptionsToggle" class="menu-descriptions-toggle" aria-label="Expandir descrições" aria-expanded="false" aria-controls="menuDescriptionProfile menuDescriptionLibrary menuDescriptionSummary menuDescriptionEvolution menuDescriptionFuture menuDescriptionCatalog menuDescriptionStorage menuDescriptionBackup menuDescriptionPerformance menuDescriptionSettings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 5 6 6 6-6m-12 8 6 6 6-6"/></svg></button></div>
     <button type="button" class="header-menu-item" onclick="closeHeaderMenu();openMyProfile()">
       <span class="menu-item-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg></span><span class="menu-item-copy"><span class="menu-item-title">MEU PERFIL</span><span class="menu-item-description" id="menuDescriptionProfile" hidden>Informações pessoais</span></span>
     </button>
@@ -4893,7 +4893,7 @@ html.mt-session-pending body{background:#0c0d0d}
       <span class="menu-item-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 18L19 4M9 4h10v10"/></svg></span><span class="menu-item-copy"><span class="menu-item-title">MINHA EVOLUÇÃO</span><span class="menu-item-description" id="menuDescriptionEvolution" hidden>Acompanhar exercícios concluídos</span></span>
     </button>
     <button type="button" class="header-menu-item" id="performanceMenu114" onclick="closeHeaderMenu();openPerformance114()">
-      <span class="menu-item-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M6 16v-5M12 16V4M18 16V8"/><path d="m4 7 3 2 5-6"/></svg></span><span class="menu-item-copy"><span class="menu-item-title">MEU DESEMPENHO</span><span class="menu-item-description" hidden>Acompanhar regularidade e realização dos treinos</span></span>
+      <span class="menu-item-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M6 16v-5M12 16V4M18 16V8"/><path d="m4 7 3 2 5-6"/></svg></span><span class="menu-item-copy"><span class="menu-item-title">MEU DESEMPENHO</span><span class="menu-item-description" id="menuDescriptionPerformance" hidden>Acompanhar regularidade dos treinos</span></span>
     </button>
     <button type="button" class="header-menu-item" id="futureMenuItem" onclick="closeHeaderMenu();openFuturePage()">
       <span class="menu-item-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v5M7 1v4M15 1v4M7 9h7M7 13h4M14 19l1-4 6-6 3 3-6 6-4 1Z"/></svg></span><span class="menu-item-copy"><span class="menu-item-title">AJUSTES FUTUROS</span><span class="menu-item-description" id="menuDescriptionFuture" hidden>Planejar alterações no treino</span></span><span id="futureMenuCount" hidden aria-label="Ajustes pendentes"></span>
@@ -5236,7 +5236,7 @@ html.mt-session-pending body{background:#0c0d0d}
 
 <input type="file" id="importFile" accept="application/json" hidden>
 
-<section class="summary-page" id="settingsPage" hidden aria-label="Configurações"><div class="summary-page-shell profile-shell"><div class="summary-page-topline"><span class="eyebrow">GERENCIAMENTO</span><button type="button" class="btn summary-back-btn" onclick="leaveSettings()">Voltar</button></div><h1>CONFIGURAÇÕES</h1><form id="settingsForm"><section class="profile-panel"><h2>INTERFACE E NAVEGAÇÃO</h2><div class="field"><label for="settingsCards">Exibição inicial dos exercícios</label><select id="settingsCards"><option value="closed">Recolhidos</option><option value="open">Expandidos</option></select></div><div class="field"><label for="settingsProgress">Exibição inicial das barras de progresso</label><select id="settingsProgress"><option value="closed">Recolhidas</option><option value="open">Expandidas</option></select></div><div class="field"><label for="settingsStart">Ao abrir o aplicativo</label><select id="settingsStart"><option value="today">Dia atual de treino</option><option value="monday">Sempre segunda-feira</option><option value="last">Retomar a última página acessada</option></select></div></section><section class="profile-panel"><h2>EXPERIÊNCIA DE TREINO</h2><label class="settings-switch">Exibir balanço ao finalizar o treino<input type="checkbox" role="switch" id="settingsBalance"><span aria-hidden="true"></span></label></section>    <section class="profile-panel" id="restTimerPreferences" aria-labelledby="restTimerPrefTitle"><h2 id="restTimerPrefTitle">CRONÔMETRO DE DESCANSO</h2><div class="field"><label for="restTimerMode">Modo de acionamento</label><select id="restTimerMode"><option value="off">Desativado</option><option value="manual">Manual</option><option value="auto">Automático</option></select></div><div class="field"><label for="restTimerSeconds">Tempo de descanso</label><select id="restTimerSeconds"><option value="30">30s</option><option value="45">45s</option><option value="60">1min</option><option value="90">1min 30s</option><option value="120">2min</option><option value="180">3min</option></select></div><label class="settings-switch">Aviso sonoro<input type="checkbox" role="switch" id="restTimerSound"><span aria-hidden="true"></span></label></section><button type="button" class="btn settings-reset" onclick="resetSettings()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-7M3 3v6h6"/></svg>Restaurar configurações padrão</button><p id="settingsError" role="status" class="profile-error"></p><div class="profile-actions"><button type="button" class="btn" onclick="cancelSettings()">Cancelar</button><button type="submit" class="btn primary" id="settingsSave" disabled>Salvar</button></div></form></div></section>
+<section class="summary-page" id="settingsPage" hidden aria-label="Configurações"><div class="summary-page-shell profile-shell"><div class="summary-page-topline"><span class="eyebrow">PERSONALIZAR O APLICATIVO</span><button type="button" class="btn summary-back-btn" onclick="leaveSettings()">Voltar</button></div><h1>CONFIGURAÇÕES</h1><form id="settingsForm"><section class="profile-panel"><h2>INTERFACE E NAVEGAÇÃO</h2><div class="field"><label for="settingsCards">Exibição inicial dos exercícios</label><select id="settingsCards"><option value="closed">Recolhidos</option><option value="open">Expandidos</option></select></div><div class="field"><label for="settingsProgress">Exibição inicial das barras de progresso</label><select id="settingsProgress"><option value="closed">Recolhidas</option><option value="open">Expandidas</option></select></div><div class="field"><label for="settingsStart">Ao abrir o aplicativo</label><select id="settingsStart"><option value="today">Dia atual de treino</option><option value="monday">Sempre segunda-feira</option><option value="last">Retomar a última página acessada</option></select></div></section><section class="profile-panel"><h2>EXPERIÊNCIA DE TREINO</h2><label class="settings-switch">Exibir balanço ao finalizar o treino<input type="checkbox" role="switch" id="settingsBalance"><span aria-hidden="true"></span></label></section>    <section class="profile-panel" id="restTimerPreferences" aria-labelledby="restTimerPrefTitle"><h2 id="restTimerPrefTitle">CRONÔMETRO DE DESCANSO</h2><div class="field"><label for="restTimerMode">Modo de acionamento</label><select id="restTimerMode"><option value="off">Desativado</option><option value="manual">Manual</option><option value="auto">Automático</option></select></div><div class="field"><label for="restTimerSeconds">Tempo de descanso</label><select id="restTimerSeconds"><option value="30">30s</option><option value="45">45s</option><option value="60">1min</option><option value="90">1min 30s</option><option value="120">2min</option><option value="180">3min</option></select></div><label class="settings-switch">Aviso sonoro<input type="checkbox" role="switch" id="restTimerSound"><span aria-hidden="true"></span></label></section><button type="button" class="btn settings-reset" onclick="resetSettings()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-7M3 3v6h6"/></svg>Restaurar configurações padrão</button><p id="settingsError" role="status" class="profile-error"></p><div class="profile-actions"><button type="button" class="btn" onclick="cancelSettings()">Cancelar</button><button type="submit" class="btn primary" id="settingsSave" disabled>Salvar</button></div></form></div></section>
 <section class="summary-page" id="myProfilePage" hidden aria-label="Meu perfil">
   <div class="summary-page-shell profile-shell">
     <div class="summary-page-topline"><span class="eyebrow">INFORMAÇÕES PESSOAIS</span><button type="button" class="btn summary-back-btn" onclick="auditDiscardForm('myProfileForm',closeMyProfile)">Voltar</button></div>
@@ -5282,7 +5282,7 @@ html.mt-session-pending body{background:#0c0d0d}
 
 <section class="summary-page" id="performancePage114" hidden aria-label="Meu Desempenho">
  <div class="summary-page-shell">
-  <div class="summary-page-topline"><span class="eyebrow">ACOMPANHAR SEU DESEMPENHO</span><button type="button" class="btn summary-back-btn" id="performanceBack114">Voltar</button></div>
+  <div class="summary-page-topline"><span class="eyebrow">ACOMPANHAR REGULARIDADE DOS TREINOS</span><button type="button" class="btn summary-back-btn" id="performanceBack114">Voltar</button></div>
   <h1>MEU DESEMPENHO</h1>
   <nav class="summary-tabs performance-period-tabs" aria-label="Período de desempenho"><button type="button" class="summary-tab" data-performance-period="month" aria-pressed="true">Mensal</button><button type="button" class="summary-tab" data-performance-period="year" aria-pressed="false">Anual</button><button type="button" class="summary-tab" data-performance-period="all" aria-pressed="false">Total</button></nav>
   <div class="summary-filter-picker performance-picker"><select id="performanceFicha114" aria-label="Filtrar ficha"><option value="">Todas as fichas</option></select></div>
@@ -5292,7 +5292,8 @@ html.mt-session-pending body{background:#0c0d0d}
    <div id="performanceGraphFilter114" class="summary-filter-picker performance-picker" hidden><select id="performanceMetric114" aria-label="Indicador do gráfico"><option value="sessions">Treinos realizados</option><option value="days">Dias treinados</option><option value="durationMs">Tempo de treino</option><option value="percent">Percentual de realização</option></select></div>
    <div id="performanceContent114"></div>
   </div>
-  <p id="performanceCoverage114" class="performance-coverage"></p>
+  <div id="performanceUndated114" hidden><p id="performanceUndatedNote114" class="performance-coverage"></p><button type="button" id="performanceUndatedButton114" class="btn" data-performance-undated>Consultar treinos sem data original</button></div>
+  <details class="evolution-info"><summary><span aria-hidden="true" class="evolution-info-icon">ⓘ</span>Sobre os registros de desempenho<span class="evolution-info-arrow" aria-hidden="true"></span></summary><p id="performanceCoverage114" class="summary-page-footnote performance-coverage"></p></details>
  </div>
 </section>
 
@@ -5453,7 +5454,7 @@ Salvar
  const intervals=Object.freeze([30,45,60,90,120,180]);
  const defaults=Object.freeze({mode:'off',seconds:60,sound:false});
  function preferences(value){if(!value||typeof value!=='object'||Array.isArray(value)||!['off','manual','auto'].includes(value.mode)||!intervals.includes(value.seconds)||typeof value.sound!=='boolean'||Object.keys(value).length!==3)throw Error('Preferências de descanso inválidas');return {mode:value.mode,seconds:value.seconds,sound:value.sound};}
- const storageKey='meuTreinoRestTimerLocalV1';
+ const storageKey='meuTreinoRestTimerLocalV1',runtimeKey='meuTreinoRestTimerRuntimeV1';
  function readLocal(storage){try{return preferences(JSON.parse(storage.getItem(storageKey)));}catch(_){return {...defaults};}}
  function writeLocal(storage,value){const safe=preferences(value);storage.setItem(storageKey,JSON.stringify(safe));return safe;}
  function create(clock=Date.now){let prefs={...defaults},session=null,status='idle',deadline=null,remaining=60000,last=null;
@@ -5467,9 +5468,24 @@ Salvar
  function resume(){if(status==='paused'&&session!==null&&prefs.mode!=='off'){const t=now();if(t!==null){status='running';deadline=t+remaining;}}return snapshot();}
  function mark(event){if(prefs.mode==='auto'&&session!==null&&event?.session===session&&event.individual===true&&event.confirmed===true&&event.done===true&&event.wasDone===false)return start();return snapshot();}
  function cancel(){reset();return snapshot();}
- return Object.freeze({bind,configure,start,pause,resume,mark,cancel,snapshot});
+ function checkpoint(){
+  snapshot();if(session===null||prefs.mode==='off'||status==='idle')return null;
+  const savedAt=clock();if(!Number.isFinite(savedAt)||last!==null&&savedAt<last)return null;
+  return {session,mode:prefs.mode,seconds:prefs.seconds,status,deadline,remaining,savedAt};
  }
- return {intervals,defaults,preferences,storageKey,readLocal,writeLocal,create};
+ function restore(value){
+  reset();const t=clock();
+  if(!value||session===null||prefs.mode==='off'||value.session!==session||value.mode!==prefs.mode||value.seconds!==prefs.seconds||
+    !['running','paused','complete'].includes(value.status)||!Number.isFinite(t)||!Number.isFinite(value.savedAt)||value.savedAt>t||
+    !Number.isFinite(value.remaining)||value.remaining<0||value.remaining>prefs.seconds*1000)return snapshot();
+  if(value.status==='running'&&(!Number.isFinite(value.deadline)||value.deadline<=value.savedAt||value.deadline-value.savedAt>prefs.seconds*1000))return snapshot();
+  if(value.status!=='running'&&value.deadline!==null)return snapshot();
+  if(value.status==='paused'&&value.remaining<=0||value.status==='complete'&&value.remaining!==0)return snapshot();
+  status=value.status;deadline=value.deadline;remaining=value.remaining;last=t;return snapshot();
+ }
+ return Object.freeze({bind,configure,start,pause,resume,mark,cancel,snapshot,checkpoint,restore});
+ }
+ return {intervals,defaults,preferences,storageKey,runtimeKey,readLocal,writeLocal,create};
 });
 (function(root,factory){const api=factory(typeof module==='object'&&module.exports?require('./rest-timer.js'):root.MeuTreinoRestTimer);if(typeof module==='object'&&module.exports)module.exports=api;else root.MeuTreinoLocalSettings=api;})(globalThis,function(T){
  const key='meuTreinoLocalSettingsV1',defaults={cards:'closed',progress:'closed',start:'today',balance:true,timer:{...T.defaults}};
@@ -5517,7 +5533,7 @@ Salvar
   function signature(ex,historical,unit){
     if(!ex||!units.has(unit))return null;
     const name=key(historical?ex.exerciseName:ex.name);
-    const attrs=fields.map(f=>key(ex[f]));
+    const attrs=fields.map(f=>typeof ex[f]==='string'?(key(ex[f])||'-'):'');
     if(!name||attrs.some(a=>!a))return null;
     return JSON.stringify([name,...attrs,unit]);
   }
@@ -5573,16 +5589,16 @@ Salvar
     for(const w of records)for(const e of w?.exercises||[])if(!units.has(e.measureUnit123))e.referenceUnitUncertain=true;
   }
   function compatibleHistorical(e,w,target){
-    if(e.referenceUnitUncertain===true||signature(e,true,e.measureUnit123)!==target)return false;
-    // Older normalizers could stamp a unit from the current catalog.
-    // Accept the newer recording path, or explicit historic unit evidence.
-    if(!w.calendar&&!Object.hasOwn(e,'plannedLoads')){
-      const values=(e.loads||[]).map(v=>String(v??'').trim());
-      if(e.measureUnit123==='mixed'&&!values.some(v=>key(v)==='corpo'))return false;
-      if(e.measureUnit123==='kg')return false;
-      if(e.measureUnit123==='time'&&!values.some(v=>/\d\s*(?::|h|m)/i.test(v)))return false;
-    }
-    return true;
+    if(e.referenceUnitUncertain===true||signature(e,true,e.measureUnit123)!==target)return null;
+    if(w.calendar||Object.hasOwn(e,'plannedLoads'))return {unitVerified:true};
+    const values=(e.loads||[]).map(v=>String(v??'').trim());
+    if(e.measureUnit123==='mixed'&&values.some(v=>key(v)==='corpo'))return {unitVerified:true};
+    if(e.measureUnit123==='time'&&values.some(v=>/\d\s*(?::|h|m)/i.test(v)))return {unitVerified:true};
+    // The legacy writer recorded the variation signature and a unit. Do not
+    // accept missing/mismatched evidence or reinterpret an ambiguous value.
+    // Its recorded numeric values may be consulted verbatim, clearly labelled.
+    const variant=JSON.stringify(JSON.parse(target).slice(0,5));
+    return e.variationSignature===variant?{unitVerified:false}:null;
   }
   function reference(snapshot,exercise,unit){
     const target=signature(exercise,false,unit);
@@ -5591,18 +5607,18 @@ Salvar
     for(const w of historicalRecords(snapshot)){
       const time=finishedTime(w);
       if(time===null||time<latestTime)continue;
-      const matches=(w.exercises||[]).filter(e=>compatibleHistorical(e,w,target));
+      const matches=(w.exercises||[]).map(e=>({e,compat:compatibleHistorical(e,w,target)})).filter(m=>m.compat);
       if(!matches.length)continue;
       // No arbitrary choice between distinct sessions with equal timestamps
       // or multiple matching rows within the same session.
       if(time>latestTime){latestTime=time;latest=null;ambiguous=false;}
       else if(latest!==null||ambiguous){ambiguous=true;continue;}
       if(matches.length!==1){ambiguous=true;continue;}
-      const series=rows(matches[0]);
+      const series=rows(matches[0].e);
       if(!series){ambiguous=true;continue;}
       const done=series.filter(s=>s.done).length;
       latest={workoutId:w.id??null,trainingId:w.trainingId??null,trainingName:w.trainingName??null,
-        exerciseName:matches[0].exerciseName,date:recordedDate(w),day:w.day??null,finishedAt:w.finishedAt,unit,
+        exerciseName:matches[0].e.exerciseName,date:recordedDate(w),day:w.day??null,finishedAt:w.finishedAt,unit,unitVerified:matches[0].compat.unitVerified,
         status:done===series.length?'complete':done?'partial':'missed',done,planned:series.length,series};
     }
     return ambiguous?null:latest;
@@ -5642,7 +5658,9 @@ Salvar
   function query(snapshot,{trainingId=null,year=null,month=null}={}){
     if(year!==null&&(!Number.isSafeInteger(year)||year<1||year>9999))throw Error('Ano inválido');
     if(month!==null&&(year===null||!Number.isSafeInteger(month)||month<1||month>12))throw Error('Mês inválido');
-    const all=historicalRecords(snapshot).filter(w=>trainingId===null||w.trainingId===trainingId).map(summarize).filter(Boolean);
+    const raw=historicalRecords(snapshot).filter(w=>trainingId===null||w.trainingId===trainingId);
+    const all=raw.map(summarize).filter(Boolean);
+    const undatedRecords=raw.filter(w=>!recordedDate(w)).map(w=>{const r=summarize(w);return r?{...r,finishedAt:w.finishedAt}:null;}).filter(Boolean).sort((a,b)=>stamp(b.finishedAt)-stamp(a.finishedAt));
     const prefix=year===null?null:String(year).padStart(4,'0')+(month===null?'':'-'+String(month).padStart(2,'0'));
     const selected=prefix===null?all:all.filter(w=>w.date&&w.date.startsWith(prefix));
     const dates=[...new Set(selected.map(w=>w.date).filter(Boolean))].sort();
@@ -5656,7 +5674,7 @@ Salvar
       done:missingSets?null:knownDone,planned:missingSets?null:knownPlanned,
       percent:!missingSets&&knownPlanned?100*knownDone/knownPlanned:null,
       undated,missingDuration,missingSets,excludedUndated:prefix===null?0:undated,
-      firstDate:dates[0]??null,lastDate:dates.at(-1)??null,records:selected};
+      firstDate:dates[0]??null,lastDate:dates.at(-1)??null,records:selected,undatedRecords};
   }
   // Only direct, committed observation of a civil day, never backfill weekly plans.
   function validEvidence(map,validateCalendar){
@@ -7166,6 +7184,13 @@ function historyReference114(e){
  if(!e||workoutStorageReadBlocked||tabConflict||unsaved110||globalThis.MeuTreinoStartupPending)return null;
  return MeuTreinoTrainingHistory.reference(state,e,exerciseUnit123(e,state));
 }
+function refreshHistoryReferences114(){
+ for(const card of document.querySelectorAll('#exerciseList .exercise[data-exercise-index]')){
+  const button=card.querySelector('.history-reference-btn');if(!button)continue;
+  const available=!!historyReference114(state.workouts[day]?.[Number(card.dataset.exerciseIndex)]);
+  button.disabled=!available;button.setAttribute('aria-disabled',String(!available));
+ }
+}
 function historyMeta114(label,value,path){
  return '<span title="'+esc(label+': '+String(value??''))+'"><b class="history-meta-label">'+esc(label)+': </b><svg class="history-meta-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="'+path+'"/></svg>'+esc(String(value??''))+'</span>';
 }
@@ -7180,10 +7205,10 @@ function openLastWorkout114(index,anchor){
  const overlay=document.createElement('div');overlay.id='lastWorkoutDialog114';overlay.className='confirm-backdrop';overlay._referenceAnchor=anchor;
  const status={complete:'Realizado',partial:'Parcialmente realizado',missed:'Não realizado'}[r.status];
  const date=r.date?r.date.split('-').reverse().join('/'):'Data original não registrada';
- const value=s=>s.value===null?'—':r.unit==='time'?formatTimeValue(s.value):s.value+(weeklyNumber(s.value)!==null?' kg':'');
+ const value=s=>s.value===null?'—':r.unitVerified===false?s.value:r.unit==='time'?formatTimeValue(s.value):s.value+(weeklyNumber(s.value)!==null?' kg':'');
  const check='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5 9.2 18 20 6"/></svg>';
  const cross='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
- overlay.innerHTML='<section class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="lastWorkoutTitle114"><h2 id="lastWorkoutTitle114">ÚLTIMO TREINO</h2><div class="history-reference-context"><strong>'+esc(r.exerciseName)+'</strong><span>Ficha: '+esc(r.trainingName||'Não registrada')+'</span><span>'+esc(date)+'</span>'+(r.day?'<span>Dia da ficha: '+esc(r.day)+'</span>':'')+'</div><div class="history-reference-status '+r.status+'"><span>'+status+'</span><span>'+r.done+'/'+r.planned+' séries</span></div><div class="history-reference-series" style="--history-columns:'+Math.min(5,r.planned)+'">'+r.series.map(s=>'<div class="history-reference-series-item"><small>Série '+s.number+'</small><b>'+esc(value(s))+'</b><span class="history-series-mark '+(s.done?'complete':'missed')+'">'+(s.done?check:cross)+'</span><span class="history-series-caption '+(s.done?'complete':'missed')+'">'+(s.done?'Realizada':'Não realizada')+(s.value===null?' · valor não registrado':s.done?'':' · carga/tempo planejado')+'</span></div>').join('')+'</div>'+(r.series.some(s=>s.value===null)?'<p class="history-reference-note">— Valor histórico não registrado.</p>':'')+'<div class="confirm-actions"><button type="button" class="btn primary">Fechar</button></div></section>';
+ overlay.innerHTML='<section class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="lastWorkoutTitle114"><h2 id="lastWorkoutTitle114">ÚLTIMO TREINO</h2><div class="history-reference-context"><strong>'+esc(r.exerciseName)+'</strong><span>Ficha: '+esc(r.trainingName||'Não registrada')+'</span><span>'+esc(date)+'</span>'+(r.day?'<span>Dia da ficha: '+esc(r.day)+'</span>':'')+'</div><div class="history-reference-status '+r.status+'"><span>'+status+'</span><span>'+r.done+'/'+r.planned+' séries</span></div><div class="history-reference-series" style="--history-columns:'+Math.min(5,r.planned)+'">'+r.series.map(s=>'<div class="history-reference-series-item"><small>Série '+s.number+'</small><b>'+esc(value(s))+'</b><span class="history-series-mark '+(s.done?'complete':'missed')+'">'+(s.done?check:cross)+'</span><span class="history-series-caption '+(s.done?'complete':'missed')+'">'+(s.done?'Realizada':'Não realizada')+(s.value===null?' · valor não registrado':s.done?'':' · carga/tempo planejado')+'</span></div>').join('')+'</div>'+(r.unitVerified===false?'<p class="history-reference-note">Unidade original não comprovada. Valores históricos exibidos sem conversão.</p>':'')+(r.series.some(s=>s.value===null)?'<p class="history-reference-note">— Valor histórico não registrado.</p>':'')+'<div class="confirm-actions"><button type="button" class="btn primary">Fechar</button></div></section>';
  const close=overlay.querySelector('.confirm-actions button');close.onclick=closeLastWorkout114;
  overlay.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();closeLastWorkout114();}else if(event.key==='Tab'){event.preventDefault();close.focus();}});
  // Shared modal guard suppresses backdrop clicks; only close after a stationary
@@ -11448,7 +11473,7 @@ function closePerformanceDetails114(){
  const overlay=performanceEl114('performanceDetails114');if(!overlay)return;
  const key=overlay.dataset.date;overlay.remove();
  renderPerformance114();
- const button=performanceEl114('performanceContent114').querySelector('[data-performance-date="'+key+'"]');
+ const button=key==='undated'?performanceEl114('performanceUndatedButton114'):performanceEl114('performanceContent114').querySelector('[data-performance-date="'+key+'"]');
  if(button&&!button.disabled)button.focus({preventScroll:true});
 }
 function openPerformanceDetails114(date){
@@ -11456,10 +11481,18 @@ function openPerformanceDetails114(date){
  const snap=performanceSnapshot114(),s=performanceQuery114(snap,performance114.year,performance114.month);
  const d=MeuTreinoTrainingHistory.dayStatus(snap,date,s.records,performance114.ficha,Date.now(),localDateKey());
  if(!d.finalized.length&&!d.running.length&&!['missed','rest'].includes(d.status))return;
+ showPerformanceDetails114(date,performanceDate114(date),d);
+}
+function openPerformanceUndated114(){
+ if(performanceEl114('performanceDetails114')||performanceEl114('performancePage114').hidden)return;
+ const records=performanceQuery114(performanceSnapshot114()).undatedRecords;
+ if(records.length)showPerformanceDetails114('undated','Data civil original não registrada · horários registrados em UTC',{finalized:records,running:[],evidence:null,status:'unknown'});
+}
+function showPerformanceDetails114(date,caption,d){
  const overlay=document.createElement('div');overlay.id='performanceDetails114';overlay.className='confirm-backdrop';overlay.dataset.date=date;
  const extra=d.running.map(r=>'<div class="performance-session"><strong>'+esc(r.trainingName||'Ficha não registrada')+'</strong><span class="performance-session-status running">Treino em andamento · ainda não contabilizado</span></div>').join('');
  const evidence=!d.finalized.length&&!d.running.length&&d.evidence?'<div class="performance-session"><strong>'+esc(d.evidence.trainingName)+'</strong><span class="performance-session-status '+d.status+'">'+performanceStatus114[d.status]+'</span></div>':'';
- overlay.innerHTML='<section class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="performanceDetailsTitle114"><h2 id="performanceDetailsTitle114">DETALHES DO TREINO</h2><p class="performance-detail-date">'+esc(performanceDate114(date))+'</p><div class="performance-session-list">'+d.finalized.map(performanceSummaryMarkup114).join('')+extra+evidence+'</div><div class="confirm-actions"><button type="button" class="btn primary">Fechar</button></div></section>';
+ overlay.innerHTML='<section class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="performanceDetailsTitle114"><h2 id="performanceDetailsTitle114">DETALHES DO TREINO</h2><p class="performance-detail-date">'+esc(caption)+'</p><div class="performance-session-list">'+d.finalized.map(r=>performanceSummaryMarkup114(r)+(date==='undated'?'<p class="performance-reference-time">Finalização registrada: '+esc(new Date(r.finishedAt).toISOString().replace('T',' ').replace('Z',' UTC'))+'</p>':'')).join('')+extra+evidence+'</div><div class="confirm-actions"><button type="button" class="btn primary">Fechar</button></div></section>';
  const close=overlay.querySelector('.confirm-actions .btn');close.onclick=closePerformanceDetails114;
  overlay.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closePerformanceDetails114();}else if(e.key==='Tab'){e.preventDefault();close.focus();}});
  let start=null;
@@ -11514,6 +11547,9 @@ function renderPerformance114(){
  if(s.missingDuration||s.missingSets)notes.push('— indica informação insuficiente; valores desconhecidos não foram tratados como zero.');
  if(p==='month')notes.push('Faltas e descansos dependem de planejamento observado na própria data; datas futuras são neutras.');
  performanceEl114('performanceCoverage114').textContent=notes.join(' ');
+ const legacy=performanceEl114('performanceUndated114');legacy.hidden=!s.undated;
+ performanceEl114('performanceUndatedNote114').textContent=s.undated?s.undated+' treino(s) sem data civil original comprovada. Consulte os registros abaixo; não foram atribuídas datas presumidas ao calendário.':'';
+ performanceEl114('performanceUndatedButton114').textContent='Consultar '+s.undated+' treino(s) sem data original';
 }
 function openPerformance114(){
  const page=performanceEl114('performancePage114');if(!page||!page.hidden||globalThis.MeuTreinoStartupPending||tabConflict||workoutStorageReadBlocked||unsaved110)return;
@@ -11543,6 +11579,7 @@ function closePerformance114(){
   const button=e.target.closest('button');if(!button||button.disabled)return;
   if(button.dataset.performancePeriod){performance114.period=button.dataset.performancePeriod;renderPerformance114();}
   else if(button.dataset.performanceStep){const n=Number(button.dataset.performanceStep);if(performance114.period==='year')performance114.year+=n;else{const index=(performance114.year-1)*12+performance114.month-1+n;performance114.year=Math.floor(index/12)+1;performance114.month=index%12+1;}renderPerformance114();}
+  else if(button.hasAttribute('data-performance-undated'))openPerformanceUndated114();
   else if(button.dataset.performanceDate)openPerformanceDetails114(button.dataset.performanceDate);
   else if(button.dataset.performanceBar){const n=Number(button.dataset.performanceBar);if(performance114.period==='all'){performance114.year=n;performance114.period='year';}else{performance114.month=n;performance114.period='month';}renderPerformance114();performanceEl114('performancePeriodTitle114').focus({preventScroll:true});}
  });
@@ -11553,30 +11590,33 @@ function closePerformance114(){
 (function(root){
  'use strict';
  const T=root.MeuTreinoRestTimer,timer=T.create(),$=id=>document.getElementById(id),button=$('restTimerButton');
- let prefs=(()=>{try{return root.MeuTreinoLocalSettings.safe(localStorage).timer;}catch(_){return {...T.defaults};}})(),lastStatus='idle',audio=null,modal=null,clockInterval=null;
+ let prefs=(()=>{try{return root.MeuTreinoLocalSettings.safe(localStorage).timer;}catch(_){return {...T.defaults};}})(),lastStatus='idle',audio=null,modal=null,clockInterval=null,boundKey=undefined;
  timer.configure(prefs);
  function sessionKey(d){const s=state.sessions?.[d];return s&&isWorkoutOpenStatus(s.status)&&s.startedAt?JSON.stringify([d,s.week,s.startedAt,s.restartCount||0,state.trainingLibrary?.current?.id]):null;}
  function unlock(){if(!prefs.sound)return;try{const C=root.AudioContext||root.webkitAudioContext;if(!C)return;audio ||= new C();if(audio.state==='suspended')audio.resume().catch(()=>{});}catch(_){}}
  function beep(){if(!prefs.sound||!audio||audio.state!=='running')return;try{const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime;o.frequency.value=880;g.gain.setValueAtTime(.1,t);g.gain.exponentialRampToValueAtTime(.001,t+.35);o.connect(g);g.connect(audio.destination);o.start(t);o.stop(t+.35);}catch(_){}}
  function format(n){return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');}
- function paint(){const s=timer.snapshot(),value=format(s.seconds);if(s.status==='complete'&&lastStatus==='running')beep();lastStatus=s.status;
+ function persist(){if(root.MeuTreinoStartupPending||tabConflict||workoutStorageReadBlocked)return;try{const value=timer.checkpoint();if(value)localStorage.setItem(T.runtimeKey,JSON.stringify(value));else localStorage.removeItem(T.runtimeKey);}catch(_){}}
+ function paint(){const s=timer.snapshot(),value=format(s.seconds);if(s.status==='complete'&&lastStatus==='running')beep();if(s.status!==lastStatus)persist();lastStatus=s.status;
   if(button.querySelector('b').textContent!==value)button.querySelector('b').textContent=value;
   const done=s.status==='complete';button.classList.toggle('rest-complete',done);const label=done?'Concluído':'Descanso';if(button.querySelector('span').textContent!==label)button.querySelector('span').textContent=label;
   if(modal){const out=modal.querySelector('output'),status=modal.querySelector('.rest-status'),start=modal.querySelector('[data-rest="start"]');if(out.textContent!==value)out.textContent=value;const text=done?'Descanso concluído':s.status==='running'?'Em andamento':s.status==='paused'?'Pausado':'Pronto';if(status.textContent!==text)status.textContent=text;start.textContent=s.status==='running'?'Pausar':s.status==='paused'?'Continuar':'Iniciar';modal.querySelector('[data-rest="cancel"]').disabled=s.status==='idle';for(const b of modal.querySelectorAll('[data-seconds]'))b.setAttribute('aria-pressed',String(+b.dataset.seconds===prefs.seconds));}
  }
- function sync(){if(root.MeuTreinoStartupPending)return;const active=Object.keys(state.sessions||{}).find(d=>sessionKey(d));const key=active?sessionKey(active):null;timer.bind(key);const enabled=!!key&&prefs.mode!=='off'&&active===day&&!state.buildMode&&!editingWorkout&&!tabConflict&&!workoutStorageReadBlocked;
+ function sync(){if(root.MeuTreinoStartupPending||tabConflict||workoutStorageReadBlocked)return;const active=Object.keys(state.sessions||{}).find(d=>sessionKey(d));const key=active?sessionKey(active):null;
+  if(key!==boundKey){const first=boundKey===undefined;boundKey=key;timer.bind(key);if(first&&key){try{timer.restore(JSON.parse(localStorage.getItem(T.runtimeKey)));}catch(_){}}lastStatus=timer.snapshot().status;persist();}
+  const enabled=!!key&&prefs.mode!=='off'&&active===day&&!state.buildMode&&!editingWorkout&&!tabConflict&&!workoutStorageReadBlocked;
   button.hidden=!enabled;button.parentElement.classList.toggle('rest-enabled',enabled);if(!enabled&&modal)close();if(key&&prefs.mode!=='off'){if(!clockInterval)clockInterval=setInterval(paint,250);}else{clearInterval(clockInterval);clockInterval=null;}paint();}
- function applyPreferences(next){prefs=T.preferences(next);timer.configure(prefs);unlock();sync();}
+ function applyPreferences(next){prefs=T.preferences(next);timer.configure(prefs);unlock();sync();persist();}
  function change(next){try{const S=root.MeuTreinoLocalSettings;S.write(localStorage,{...S.read(localStorage),timer:next});applyPreferences(next);return true;}catch(_){return false;}}
  function close(){if(!modal)return;modal.remove();modal=null;if(!button.hidden)button.focus({preventScroll:true});}
  function open(){if(button.hidden||modal)return;unlock();const overlay=document.createElement('div');overlay.id='restTimerDialog';overlay.className='confirm-backdrop';overlay.innerHTML='<section class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="restTimerTitle"><h2 id="restTimerTitle">DESCANSO ENTRE SÉRIES</h2><output aria-label="Tempo restante">'+format(timer.snapshot().seconds)+'</output><p class="rest-status" role="status"></p><div class="rest-intervals">'+T.intervals.map((n,i)=>'<button type="button" class="btn" data-seconds="'+n+'" aria-pressed="false">'+['30s','45s','1min','1min 30s','2min','3min'][i]+'</button>').join('')+'</div><p class="rest-dialog-error" role="alert" hidden>Não foi possível salvar o intervalo.</p><div class="rest-actions"><button type="button" class="btn primary" data-rest="start">Iniciar</button><button type="button" class="btn" data-rest="restart">Reiniciar</button><button type="button" class="btn" data-rest="cancel">Cancelar</button></div><div class="confirm-actions"><button type="button" class="btn primary" data-rest="close">Fechar</button></div></section>';
-  modal=overlay;document.body.append(overlay);overlay.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;unlock();if(b.dataset.seconds){const ok=change({...prefs,seconds:+b.dataset.seconds});if(modal)modal.querySelector('.rest-dialog-error').hidden=ok;}else if(b.dataset.rest==='close')close();else if(b.dataset.rest==='cancel')timer.cancel();else if(b.dataset.rest==='restart')timer.start();else if(b.dataset.rest==='start'){const status=timer.snapshot().status;if(status==='running')timer.pause();else if(status==='paused')timer.resume();else timer.start();}paint();});
+  modal=overlay;document.body.append(overlay);overlay.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;unlock();if(b.dataset.seconds){const ok=change({...prefs,seconds:+b.dataset.seconds});if(modal)modal.querySelector('.rest-dialog-error').hidden=ok;}else if(b.dataset.rest==='close')close();else if(b.dataset.rest==='cancel')timer.cancel();else if(b.dataset.rest==='restart')timer.start();else if(b.dataset.rest==='start'){const status=timer.snapshot().status;if(status==='running')timer.pause();else if(status==='paused')timer.resume();else timer.start();}paint();persist();});
   let down=null;overlay.addEventListener('pointerdown',e=>{down=e.target===overlay?[e.pointerId,e.clientX,e.clientY]:null;});overlay.addEventListener('pointercancel',()=>down=null);overlay.addEventListener('pointerup',e=>{if(down&&e.target===overlay&&e.pointerId===down[0]&&Math.hypot(e.clientX-down[1],e.clientY-down[2])<8)setTimeout(close,0);down=null;});
   overlay.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close();}else if(e.key==='Tab'){const all=[...overlay.querySelectorAll('button:not(:disabled)')];if(e.shiftKey&&document.activeElement===all[0]){e.preventDefault();all.at(-1).focus();}else if(!e.shiftKey&&document.activeElement===all.at(-1)){e.preventDefault();all[0].focus();}}});paint();overlay.querySelector('[data-rest="close"]').focus({preventScroll:true});
  }
  button.addEventListener('click',open);
- document.addEventListener('pointerdown',unlock,{passive:true});document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync();});root.addEventListener('pageshow',sync);
- root.MeuTreinoRestUI=Object.freeze({applyPreferences,sessionKey,marked:(key,done,wasDone)=>{sync();timer.mark({session:key,done,wasDone,confirmed:true,individual:true});paint();},sync});
+ document.addEventListener('pointerdown',unlock,{passive:true});document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync();else persist();});root.addEventListener('pagehide',persist);root.addEventListener('pageshow',sync);
+ root.MeuTreinoRestUI=Object.freeze({applyPreferences,sessionKey,marked:(key,done,wasDone)=>{sync();timer.mark({session:key,done,wasDone,confirmed:true,individual:true});paint();persist();},sync});
 })(globalThis);
 (function(root){
  const S=root.MeuTreinoLocalSettings,$=id=>document.getElementById(id),page=$('settingsPage'),form=$('settingsForm');
@@ -14556,9 +14596,9 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
 
 /* Reference only: preserve card heights, series, title and check/collapse grid. */
 #exerciseList .exercise .exhead>.actions{position:absolute!important;inset:auto 0 4px auto!important;display:flex!important;flex-flow:row nowrap!important;align-items:center!important;justify-content:flex-end!important;gap:6px!important;width:138px!important;height:30px!important;min-height:30px!important;max-height:30px!important;margin:0!important;padding:0!important;transform:none!important;translate:none!important;}
-#exerciseList .exercise.is-collapsed .exhead>.actions{display:flex!important;}
-#exerciseList .exercise.is-collapsed .exhead>.actions>.iconbtn:not(.history-reference-btn){visibility:hidden!important;pointer-events:none!important;}
-#exerciseList .exercise .exhead>.actions>.history-reference-btn{visibility:visible!important;}
+#exerciseList .exercise.is-collapsed .exhead>.actions{display:none!important;}
+#exerciseList .exercise:not(.is-collapsed) .exhead>.actions>.history-reference-btn{visibility:visible!important;}
+#exerciseList .exercise .exhead>.actions>.history-reference-btn:not(:disabled){pointer-events:auto!important;opacity:1!important;filter:none!important;}
 #exerciseList .exercise .exhead>.actions>.history-reference-btn:disabled{opacity:.35!important;cursor:default!important;}
 #exerciseList .exercise.exercise-week-closed .actions>.history-reference-btn:not(:disabled){opacity:1!important;filter:none!important;}
 #exerciseList .exercise .exhead:has(>.actions) .exercise-meta{max-width:calc(100% - 36px)!important;}
@@ -14583,13 +14623,19 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
 @media(max-width:350px){#lastWorkoutDialog114 .history-reference-series{grid-template-columns:repeat(min(var(--history-columns),3),minmax(0,1fr))}}
 
 /* Meu Desempenho: shared page, tabs, filters, cards and dialog; only new layout scoped. */
-#performancePage114 h1{margin-bottom:12px}
+#performancePage114 h1,#settingsPage h1{font-size:clamp(23px,6.4vw,27px)!important;line-height:1.15!important;font-weight:800!important;letter-spacing:0!important;margin:-1px 0 12px!important;text-align:left!important;overflow-wrap:break-word}
+:is(#performancePage114,#settingsPage) .summary-page-topline .eyebrow{color:var(--accent)!important;min-width:0;overflow-wrap:break-word}
+:is(#performancePage114,#settingsPage) .summary-page-topline .summary-back-btn{flex-shrink:0}
+:is(#performancePage114,#settingsPage) .styled-select-trigger{min-height:48px;height:auto;padding:10px 12px!important;border:1px solid #829b39!important;border-radius:10px!important;background:#1c241d!important;color:#e9eee7!important;box-shadow:none!important}
+:is(#performancePage114,#settingsPage) .styled-select-label{font-weight:600;color:#e9eee7}
+:is(#performancePage114,#settingsPage) .styled-select-arrow{color:#d7ff00}
+:is(#performancePage114,#settingsPage) .styled-select-trigger:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 #performancePage114 .performance-period-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:0;margin:0 0 12px}
 #performancePage114 .performance-period-tabs .summary-tab{min-height:36px;border-radius:9px;padding:7px 4px}
 #performancePage114 .performance-picker{margin-bottom:12px}
 #performancePage114 .performance-picker[hidden]{display:none!important}
 #performancePage114 .summary-overview-cards{gap:6px;margin:0 0 12px}
-#performancePage114 .summary-overview-card{flex-direction:column;min-height:65px!important;padding:7px 3px!important;gap:3px!important;white-space:normal;min-width:0}
+#performancePage114 .summary-overview-card{flex-direction:column;height:auto!important;min-height:48px!important;padding:5px 3px!important;gap:2px!important;white-space:normal;min-width:0}
 #performancePage114 .summary-overview-card strong{font-size:clamp(14px,4vw,18px);color:var(--accent);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;max-width:100%}
 #performancePage114 .summary-overview-card span{font-size:10px;white-space:normal;overflow-wrap:anywhere}
 #performancePage114 .performance-panel{padding:12px;margin-bottom:12px;background:#171c19;border-color:#3e4941}
@@ -14641,6 +14687,12 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
 /* Balance inherits the approved details/Variations geometry. */
 #workoutBalance114 .balance-progress114{margin-top:3px;height:8px;background:#303636}
 #workoutBalance114 .balance-progress114 i{background:var(--accent)}
+
+#performancePage114 .evolution-info summary{min-height:44px;line-height:18px;padding:4px 0}
+#performancePage114 .evolution-info .summary-page-footnote{font-size:12px;line-height:18px;margin-bottom:10px}
+#performanceUndated114:not([hidden]){display:grid;gap:8px;margin-top:12px}
+#performanceUndatedButton114{width:100%;min-height:44px}
+#performanceDetails114 .performance-reference-time{font-size:11px;color:var(--muted)}
 .top-dashboard .workout-control.rest-enabled{position:relative}
 .top-dashboard .workout-control.rest-enabled #startWorkoutBtn{padding-inline-end:88px!important;justify-content:center!important}
 #restTimerButton[hidden]{display:none!important}
@@ -14649,7 +14701,7 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
 #restTimerPreferences{margin-top:16px}#restTimerPreferences h2{margin:0;font-size:14px;color:var(--text)}#restTimerPreferences .rest-sound{display:flex;align-items:center;gap:8px;font-size:13px}#restTimerPreferences input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
 #restTimerDialog{z-index:12010}#restTimerDialog .confirm-dialog{max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain}#restTimerDialog h2{color:var(--text,#f4f5f2)}#restTimerDialog output{display:block;text-align:center;color:var(--accent);font-size:36px;font-weight:700;font-variant-numeric:tabular-nums}#restTimerDialog .rest-status{text-align:center;color:var(--muted);font-size:13px}#restTimerDialog .rest-intervals,#restTimerDialog .rest-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}#restTimerDialog .btn{min-width:0;padding-inline:4px}#restTimerDialog [aria-pressed=true]{border-color:var(--accent);color:var(--accent)}#restTimerDialog .rest-dialog-error{color:var(--danger)}
 @media(max-width:350px){.top-dashboard .workout-control.rest-enabled #startWorkoutBtn .workout-label{font-size:11px!important;white-space:normal!important}.top-dashboard .workout-control.rest-enabled #startWorkoutBtn{gap:6px!important}}
-#settingsPage .profile-shell{max-width:520px;margin:auto}#settingsForm{display:grid;gap:14px}#settingsPage .profile-panel{display:grid;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;margin:0}#settingsPage .profile-panel h2{font-size:14px;color:var(--text);margin:0;padding-bottom:8px;border-bottom:1px solid var(--line)}#settingsPage .field{margin:0}#settingsPage .settings-switch{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;color:var(--text);position:relative;cursor:pointer}#settingsPage .settings-switch input{position:absolute;right:0;width:42px;height:24px;opacity:0;cursor:pointer}#settingsPage .settings-switch span{flex:none;width:42px;height:24px;border-radius:99px;background:#454949;padding:3px;pointer-events:none}#settingsPage .settings-switch span:before{content:"";display:block;width:18px;height:18px;border-radius:50%;background:#bfc3c0}#settingsPage .settings-switch input:checked+span{background:var(--accent)}#settingsPage .settings-switch input:checked+span:before{transform:translateX(18px);background:#101010}#settingsPage .settings-switch input:disabled+span{background:#292c2c;opacity:.6}#settingsPage .settings-switch:has(input:disabled){color:var(--muted);opacity:.65;cursor:default}#settingsPage .settings-switch input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}#settingsPage .settings-reset{width:100%;display:flex;align-items:center;justify-content:center;gap:8px}#settingsPage .settings-reset svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2} .profile-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}.profile-actions .btn{width:100%;min-height:44px;margin:0!important}.profile-actions .primary:disabled{background:var(--panel2);border-color:var(--line);color:var(--muted)}#settingsError:empty,#profileError:empty{display:none}#settingsError{font-size:13px;color:var(--muted);margin:0}
+#settingsPage .profile-shell{max-width:520px;margin:auto}#settingsForm{display:grid;gap:14px}#settingsPage .profile-panel{display:grid;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;margin:0}#settingsPage .profile-panel h2{font-size:14px;color:var(--accent);margin:0;padding-bottom:8px;border-bottom:1px solid var(--line)}#settingsPage .field{margin:0}#settingsPage .settings-switch{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;color:var(--text);position:relative;cursor:pointer}#settingsPage .settings-switch input{position:absolute;right:0;width:42px;height:24px;opacity:0;cursor:pointer}#settingsPage .settings-switch span{flex:none;width:42px;height:24px;border-radius:99px;background:#454949;padding:3px;pointer-events:none}#settingsPage .settings-switch span:before{content:"";display:block;width:18px;height:18px;border-radius:50%;background:#bfc3c0}#settingsPage .settings-switch input:checked+span{background:var(--accent)}#settingsPage .settings-switch input:checked+span:before{transform:translateX(18px);background:#101010}#settingsPage .settings-switch input:disabled+span{background:#292c2c;opacity:.6}#settingsPage .settings-switch:has(input:disabled){color:var(--muted);opacity:.65;cursor:default}#settingsPage .settings-switch input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}#settingsPage .settings-reset{width:100%;display:flex;align-items:center;justify-content:center;gap:8px}#settingsPage .settings-reset svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2} .profile-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}.profile-actions .btn{width:100%;min-height:44px;margin:0!important}.profile-actions .primary:disabled{background:var(--panel2);border-color:var(--line);color:var(--muted)}#settingsError:empty,#profileError:empty{display:none}#settingsError{font-size:13px;color:var(--muted);margin:0}
 #weightEvolution{background:#202923;border:1px solid #40564a;border-radius:10px;padding:12px}#weightEvolution summary{cursor:pointer;font-weight:700;font-size:13px}.weight-content{display:grid;gap:12px;margin-top:12px}.weight-periods{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}.weight-periods .btn{min-width:0;padding:8px 1px;font-size:10px;white-space:nowrap}.weight-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.weight-metrics>div{display:grid;align-content:center;gap:4px;text-align:center;min-height:70px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:6px}.weight-metrics strong{color:var(--text);font-size:18px;font-variant-numeric:tabular-nums}.weight-plot svg{width:100%;display:block}.weight-plot svg text{font-size:10px;fill:var(--muted)}.weight-hit{cursor:pointer}.weight-hit:focus{stroke:var(--accent);outline:none}#weightTip{background:var(--panel2);padding:8px;border:1px solid var(--line);border-radius:8px;font-size:12px}#weightHistoryButton{width:100%}.weight-dialog{z-index:12010}.weight-dialog .confirm-dialog{max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain}.weight-dialog h2{color:var(--text)!important;text-align:center}.weight-count{text-align:center;color:var(--muted);font-size:12px}.weight-add{width:100%}.weight-add span,.weight-current{color:var(--accent)!important}.weight-list{display:grid;margin:12px 0}.weight-row{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding:10px 0}.weight-row>div{flex:1;display:grid;gap:3px}.weight-row small,.weight-dialog small{font-size:11px;color:var(--muted)}.weight-icon{width:30px;height:30px;min-height:30px!important;padding:4px!important;display:grid;place-items:center}.weight-icon svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8}.weight-icon:disabled{opacity:.35}.weight-dialog .profile-error{color:var(--danger)}
 
 /* Match the final IMC disclosure style, not its superseded base CSS. */
@@ -14660,6 +14712,8 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
 
 #ruleConfirmation.dialog-warning[data-settings-weight]>.confirm-dialog{--dialog-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23d7ff00' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3 2 21h20L12 3zM12 9v5m0 3h.01'/%3E%3C/svg%3E");}
 .weight-dialog .confirm-actions>.btn.primary:disabled{background:var(--panel2);border-color:var(--line);color:var(--muted)}
+
+#settingsPage .profile-actions{margin-top:0}
 </style>
 <div id="mtSessionGate"><section role="status" aria-live="polite"><h1 id="mtSessionTitle">MEU TREINO</h1><p id="mtSessionMessage">Verificando a proteção dos dados...</p><button type="button" id="mtSessionRetry" hidden>Tentar novamente</button></section></div>
 <script id="mt-session-bootstrap">/* Meu Treino — camada IndexedDB em auditoria. Ainda não ligada à aplicação.
@@ -14860,7 +14914,7 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
    storage.removeItem(k);
    if(storage.getItem(k)!==null)throw new MigrationError('RESET_LEGACY_INCOMPLETE');
   }
-  for(const k of ['meuTreinoLocalSettingsV1','meuTreinoLastPageLocalV1','meuTreinoRestTimerLocalV1']){storage.removeItem(k);if(storage.getItem(k)!==null)throw new MigrationError('RESET_LOCAL_PREFERENCES_INCOMPLETE');}
+  for(const k of ['meuTreinoLocalSettingsV1','meuTreinoLastPageLocalV1','meuTreinoRestTimerLocalV1','meuTreinoRestTimerRuntimeV1']){storage.removeItem(k);if(storage.getItem(k)!==null)throw new MigrationError('RESET_LOCAL_PREFERENCES_INCOMPLETE');}
   const empty=capture(storage);
   if(KEYS.some(k=>empty[k]!==null))throw new MigrationError('RESET_LEGACY_INCOMPLETE');
   const hash=await fingerprint(empty);
@@ -15833,6 +15887,7 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
       retain=true;globalThis.MeuTreinoStartupPending=false;
       openTodayWorkoutOnStartup();
       gate.hidden=true;root.classList.remove('mt-session-pending');
+      refreshHistoryReferences114();globalThis.MeuTreinoRestUI?.sync();
       void MeuTreinoMigration.requestPersistence(localStorage,navigator.storage);
       auditScheduleStartupResume(true);
       auditCheckForgottenWorkouts();

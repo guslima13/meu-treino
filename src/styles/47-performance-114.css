@@ -1,12 +1,18 @@
 
 /* Meu Desempenho: shared page, tabs, filters, cards and dialog; only new layout scoped. */
-#performancePage114 h1{margin-bottom:12px}
+#performancePage114 h1,#settingsPage h1{font-size:clamp(23px,6.4vw,27px)!important;line-height:1.15!important;font-weight:800!important;letter-spacing:0!important;margin:-1px 0 12px!important;text-align:left!important;overflow-wrap:break-word}
+:is(#performancePage114,#settingsPage) .summary-page-topline .eyebrow{color:var(--accent)!important;min-width:0;overflow-wrap:break-word}
+:is(#performancePage114,#settingsPage) .summary-page-topline .summary-back-btn{flex-shrink:0}
+:is(#performancePage114,#settingsPage) .styled-select-trigger{min-height:48px;height:auto;padding:10px 12px!important;border:1px solid #829b39!important;border-radius:10px!important;background:#1c241d!important;color:#e9eee7!important;box-shadow:none!important}
+:is(#performancePage114,#settingsPage) .styled-select-label{font-weight:600;color:#e9eee7}
+:is(#performancePage114,#settingsPage) .styled-select-arrow{color:#d7ff00}
+:is(#performancePage114,#settingsPage) .styled-select-trigger:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 #performancePage114 .performance-period-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:0;margin:0 0 12px}
 #performancePage114 .performance-period-tabs .summary-tab{min-height:36px;border-radius:9px;padding:7px 4px}
 #performancePage114 .performance-picker{margin-bottom:12px}
 #performancePage114 .performance-picker[hidden]{display:none!important}
 #performancePage114 .summary-overview-cards{gap:6px;margin:0 0 12px}
-#performancePage114 .summary-overview-card{flex-direction:column;min-height:65px!important;padding:7px 3px!important;gap:3px!important;white-space:normal;min-width:0}
+#performancePage114 .summary-overview-card{flex-direction:column;height:auto!important;min-height:48px!important;padding:5px 3px!important;gap:2px!important;white-space:normal;min-width:0}
 #performancePage114 .summary-overview-card strong{font-size:clamp(14px,4vw,18px);color:var(--accent);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;max-width:100%}
 #performancePage114 .summary-overview-card span{font-size:10px;white-space:normal;overflow-wrap:anywhere}
 #performancePage114 .performance-panel{padding:12px;margin-bottom:12px;background:#171c19;border-color:#3e4941}
@@ -58,3 +64,9 @@
 /* Balance inherits the approved details/Variations geometry. */
 #workoutBalance114 .balance-progress114{margin-top:3px;height:8px;background:#303636}
 #workoutBalance114 .balance-progress114 i{background:var(--accent)}
+
+#performancePage114 .evolution-info summary{min-height:44px;line-height:18px;padding:4px 0}
+#performancePage114 .evolution-info .summary-page-footnote{font-size:12px;line-height:18px;margin-bottom:10px}
+#performanceUndated114:not([hidden]){display:grid;gap:8px;margin-top:12px}
+#performanceUndatedButton114{width:100%;min-height:44px}
+#performanceDetails114 .performance-reference-time{font-size:11px;color:var(--muted)}
