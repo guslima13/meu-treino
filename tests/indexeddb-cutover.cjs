@@ -328,7 +328,7 @@ const server=http.createServer((req,res)=>{
   await safetyUpdateCtx.setOffline(true);
   await page.reload({waitUntil:'domcontentloaded'});await assertReady(page);
   assert.deepEqual(await rawRead(page),original);
-  assert.equal(await page.evaluate(async()=>{const r=await caches.open('meu-treino-v60');return !!await r.match(new URL('./index.html',location.href).href);}),true);
+  assert.equal(await page.evaluate(async()=>{const r=await caches.open('meu-treino-v61');return !!await r.match(new URL('./index.html',location.href).href);}),true);
   assert.deepEqual(await sourceRead(page),source);
   console.log(JSON.stringify({engine,failedInstallationPreservesActive:true,offlineAfterFailure:true,legacyUntouched:true}));
  }finally{simulateFailedUpdate=false;await safetyUpdateCtx.setOffline(false);await safetyUpdateCtx.close();}
@@ -455,14 +455,14 @@ const server=http.createServer((req,res)=>{
   await page.locator('#safeUpdateDialog').getByRole('button',{name:'Atualizar',exact:true}).click();
   await page.waitForFunction(()=>window.updateDocumentMarker===undefined&&document.getElementById('mtSessionGate')?.hidden&&globalThis.MeuTreinoWorkoutUI?.active,{},{timeout:20000});
   await assertReady(page);
-  assert.equal(await page.evaluate(async()=>{const keys=await caches.keys();return keys.includes('meu-treino-v999')&&!keys.includes('meu-treino-v60');}),true);
+  assert.equal(await page.evaluate(async()=>{const keys=await caches.keys();return keys.includes('meu-treino-v999')&&!keys.includes('meu-treino-v61');}),true);
   assert.deepEqual(await rawRead(page),saved);assert.deepEqual(await sourceRead(page),before);
   await page.evaluate(()=>openFuturePage());
   await page.locator('#futureEditor').waitFor({state:'visible'});
   assert.equal(await page.locator('#futureEditorText').inputValue(),'Rascunho após nova tentativa');
   console.log(JSON.stringify({engine,waitingWorker:true,openEditorDeferred:true,pendingWriteDeferred:true,unconfirmedDraftDeferred:true,confirmedDraftUpdate:true,draftRecovered:true,legacyUntouched:true}));
  }finally{simulateUpdate=false;await updateCtx.close();}
- // Actual official 1.1.41/v51 → candidate 1.1.49/v60, in each engine.
+ // Actual official 1.1.41/v51 → candidate 1.1.50/v61, in each engine.
  // Serve immutable historical HTML/worker on the same disposable origin;
  // no simulated legacy runtime and no fabricated Service Worker activation.
  const releaseCtx=await browser.newContext({serviceWorkers:'allow',timezoneId:'UTC'});
@@ -475,7 +475,7 @@ const server=http.createServer((req,res)=>{
   await page.goto(url);await page.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
   assert.match(await page.locator('.menu-version').textContent(),/1\.1\.41/);
   await page.waitForFunction(()=>!!navigator.serviceWorker.controller,null,{timeout:20000});
-  assert.equal(await page.evaluate(async()=>{const keys=await caches.keys();return keys.includes('meu-treino-v51')&&!keys.includes('meu-treino-v60');}),true);
+  assert.equal(await page.evaluate(async()=>{const keys=await caches.keys();return keys.includes('meu-treino-v51')&&!keys.includes('meu-treino-v61');}),true);
   await page.evaluate(async()=>{const c=await caches.open('outro-app-cache');await c.put(new URL('other',location.href),new Response('preservar'));});
   const entry=await sourceRead(page);
   const previous=await page.evaluate(()=>JSON.parse(localStorage.getItem('smartWorkoutData')));
@@ -486,7 +486,7 @@ const server=http.createServer((req,res)=>{
   await page.waitForFunction(()=>!auditBusy(document.getElementById('safeUpdateDialog'))&&!pendingImportedBackup&&!window.meuTreinoReadingBackup&&!storageRollbackPending&&!futureEditor&&!state.futureDraft&&!document.querySelector('#headerMenu:not([hidden]),.replace-modal-backdrop'),null,{timeout:20000});
   await page.locator('#safeUpdateDialog').waitFor({state:'visible',timeout:20000});
   await page.locator('#safeUpdateDialog').getByRole('button',{name:'Atualizar',exact:true}).click();
-  await page.waitForFunction(()=>document.querySelector('.menu-version')?.textContent.includes('1.1.49')&&document.getElementById('mtSessionGate')?.hidden&&globalThis.MeuTreinoWorkoutUI?.active,null,{timeout:20000});
+  await page.waitForFunction(()=>document.querySelector('.menu-version')?.textContent.includes('1.1.50')&&document.getElementById('mtSessionGate')?.hidden&&globalThis.MeuTreinoWorkoutUI?.active,null,{timeout:20000});
   await assertReady(page);
   const snapshot=await rawRead(page);
   assert.deepEqual(await sourceRead(page),entry);
@@ -495,13 +495,13 @@ const server=http.createServer((req,res)=>{
   assert.deepEqual(finalLegacy,{...previous,selectedDay:finalLegacy.selectedDay,auditDraftGeneration138:finalLegacy.auditDraftGeneration138});
   const legacyProfile=JSON.parse(entry.smartWorkoutProfileV1??'null');const migratedProfile=JSON.parse(snapshot.values.smartWorkoutProfileV1??'null');assert.deepEqual(migratedProfile,legacyProfile&&!legacyProfile.weightHistoryV1?{...legacyProfile,weightHistoryV1:[{date:'2026-12-03',w:Number(legacyProfile.profileWeight.replace(',','.'))}]}:legacyProfile);
   assert.equal(JSON.parse(snapshot.values[K]).futureAdjustments[0].text,'Preservar atualização oficial');
-  assert.equal(await page.evaluate(async()=>{const keys=await caches.keys();const other=await caches.open('outro-app-cache');return keys.includes('meu-treino-v60')&&!keys.includes('meu-treino-v51')&&await (await other.match(new URL('other',location.href)))?.text()==='preservar';}),true);
+  assert.equal(await page.evaluate(async()=>{const keys=await caches.keys();const other=await caches.open('outro-app-cache');return keys.includes('meu-treino-v61')&&!keys.includes('meu-treino-v51')&&await (await other.match(new URL('other',location.href)))?.text()==='preservar';}),true);
   await page.close();await releaseCtx.setOffline(true);
   const reopened=await releaseCtx.newPage();await reopened.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));
   await reopened.goto(url,{waitUntil:'domcontentloaded'});await assertReady(reopened);
-  assert.match(await reopened.locator('.menu-version').textContent(),/1\.1\.49/);
+  assert.match(await reopened.locator('.menu-version').textContent(),/1\.1\.50/);
   assert.deepEqual(await rawRead(reopened),snapshot);assert.deepEqual(await sourceRead(reopened),entry);
-  console.log(JSON.stringify({engine,officialToCandidate:'1.1.41/v51 → 1.1.49/v60',explicitUpdate:true,atomicMigration:true,profile:true,historyPreserved:true,legacyUntouched:true,unrelatedCachePreserved:true,offlineReopen:true}));
+  console.log(JSON.stringify({engine,officialToCandidate:'1.1.41/v51 → 1.1.50/v61',explicitUpdate:true,atomicMigration:true,profile:true,historyPreserved:true,legacyUntouched:true,unrelatedCachePreserved:true,offlineReopen:true}));
  }finally{officialFiles=null;await releaseCtx.setOffline(false);await releaseCtx.close();}
  // Published IndexedDB runtime -> current development HTML on a
  // disposable origin. Actual candidate worker and HTML, no cache simulation.
@@ -528,14 +528,14 @@ const server=http.createServer((req,res)=>{
   await page.waitForFunction(()=>window.currentUpdateMarker===undefined&&document.getElementById('mtSessionGate')?.hidden&&globalThis.MeuTreinoWorkoutUI?.active,null,{timeout:20000});
   await assertReady(page);
   assert.equal(await page.locator('#storageDetails').count(),1);
-  assert.match(await page.locator('.menu-version').textContent(),/1\.1\.49/);
+  assert.match(await page.locator('.menu-version').textContent(),/1\.1\.50/);
   const upgraded=assertFeatureUpgrade(before,await rawRead(page),'2026-12-03T15:00:00Z');assert.deepEqual(await sourceRead(page),legacyBefore);
-  assert.equal(await page.evaluate(async()=>{const keys=await caches.keys();const other=await caches.open('outro-app-cache');return keys.includes('meu-treino-v60')&&!keys.includes('meu-treino-v53')&&await (await other.match(new URL('other',location.href)))?.text()==='preservar';}),true);
+  assert.equal(await page.evaluate(async()=>{const keys=await caches.keys();const other=await caches.open('outro-app-cache');return keys.includes('meu-treino-v61')&&!keys.includes('meu-treino-v53')&&await (await other.match(new URL('other',location.href)))?.text()==='preservar';}),true);
   await page.close();await currentUpdateCtx.setOffline(true);
   const reopened=await currentUpdateCtx.newPage();await reopened.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));
   await reopened.goto(url,{waitUntil:'domcontentloaded'});await assertReady(reopened);
-  assert.deepEqual(await rawRead(reopened),upgraded);assert.deepEqual(await sourceRead(reopened),legacyBefore);assert.equal(await reopened.locator('#storageDetails').count(),1);assert.match(await reopened.locator('.menu-version').textContent(),/1\.1\.49/);
-  console.log(JSON.stringify({engine,officialIndexedDBToDevelopment:true,candidateVersion:'1.1.49',candidateCache:'v60',explicitUpdate:true,approvedMigrationOnly:true,offlineSnapshotEqual:true,legacyUntouched:true,unrelatedCachePreserved:true,offlineReopen:true}));
+  assert.deepEqual(await rawRead(reopened),upgraded);assert.deepEqual(await sourceRead(reopened),legacyBefore);assert.equal(await reopened.locator('#storageDetails').count(),1);assert.match(await reopened.locator('.menu-version').textContent(),/1\.1\.50/);
+  console.log(JSON.stringify({engine,officialIndexedDBToDevelopment:true,candidateVersion:'1.1.50',candidateCache:'v61',explicitUpdate:true,approvedMigrationOnly:true,offlineSnapshotEqual:true,legacyUntouched:true,unrelatedCachePreserved:true,offlineReopen:true}));
  }finally{officialFiles=null;simulateUpdate=false;await currentUpdateCtx.setOffline(false);await currentUpdateCtx.close();}
  // Published IndexedDB runtime -> current development HTML on a
  // disposable origin. Actual candidate worker and HTML, no cache simulation.
@@ -562,16 +562,16 @@ const server=http.createServer((req,res)=>{
   await page.waitForFunction(()=>window.currentUpdateMarker===undefined&&document.getElementById('mtSessionGate')?.hidden&&globalThis.MeuTreinoWorkoutUI?.active,null,{timeout:20000});
   await assertReady(page);
   assert.equal(await page.locator('#storageDetails.summary-page').count(),1);
-  assert.match(await page.locator('.menu-version').textContent(),/1\.1\.49/);
+  assert.match(await page.locator('.menu-version').textContent(),/1\.1\.50/);
   const upgraded=assertFeatureUpgrade(before,await rawRead(page),'2026-12-03T15:00:00Z');assert.deepEqual(await sourceRead(page),legacyBefore);
-  assert.equal(await page.evaluate(async()=>{const keys=await caches.keys();const other=await caches.open('outro-app-cache');return keys.includes('meu-treino-v60')&&!keys.includes('meu-treino-v54')&&await (await other.match(new URL('other',location.href)))?.text()==='preservar';}),true);
+  assert.equal(await page.evaluate(async()=>{const keys=await caches.keys();const other=await caches.open('outro-app-cache');return keys.includes('meu-treino-v61')&&!keys.includes('meu-treino-v54')&&await (await other.match(new URL('other',location.href)))?.text()==='preservar';}),true);
   await page.close();await current143UpdateCtx.setOffline(true);
   const reopened=await current143UpdateCtx.newPage();await reopened.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));
   await reopened.goto(url,{waitUntil:'domcontentloaded'});await assertReady(reopened);
-  assert.deepEqual(await rawRead(reopened),upgraded);assert.deepEqual(await sourceRead(reopened),legacyBefore);assert.equal(await reopened.locator('#storageDetails.summary-page').count(),1);assert.match(await reopened.locator('.menu-version').textContent(),/1\.1\.49/);
-  console.log(JSON.stringify({engine,official143ToCandidate149:true,candidateVersion:'1.1.49',candidateCache:'v60',explicitUpdate:true,approvedMigrationOnly:true,offlineSnapshotEqual:true,legacyUntouched:true,unrelatedCachePreserved:true,offlineReopen:true}));
+  assert.deepEqual(await rawRead(reopened),upgraded);assert.deepEqual(await sourceRead(reopened),legacyBefore);assert.equal(await reopened.locator('#storageDetails.summary-page').count(),1);assert.match(await reopened.locator('.menu-version').textContent(),/1\.1\.50/);
+  console.log(JSON.stringify({engine,official143ToCandidate150:true,candidateVersion:'1.1.50',candidateCache:'v61',explicitUpdate:true,approvedMigrationOnly:true,offlineSnapshotEqual:true,legacyUntouched:true,unrelatedCachePreserved:true,offlineReopen:true}));
  }finally{officialFiles=null;simulateUpdate=false;await current143UpdateCtx.setOffline(false);await current143UpdateCtx.close();}
- // Actual current public 1.1.44/v55 -> 1.1.49/v60; verify marker adoption without rewriting snapshot.
+ // Actual current public 1.1.44/v55 -> 1.1.50/v61; verify marker adoption without rewriting snapshot.
  const current144UpdateCtx=await browser.newContext({serviceWorkers:'allow',timezoneId:'UTC'});
  try{
   const stable='59a68ce9fb734351185f6ff1c467ee1f34d3500b';
@@ -596,16 +596,16 @@ const server=http.createServer((req,res)=>{
   await assertReady(page);
   assert.ok(await page.evaluate(()=>localStorage.getItem('meuTreinoMigrationGuardV1')));
   assert.equal(await page.locator('#storageDetails.summary-page').count(),1);
-  assert.match(await page.locator('.menu-version').textContent(),/1\.1\.49/);
+  assert.match(await page.locator('.menu-version').textContent(),/1\.1\.50/);
   const upgraded=assertFeatureUpgrade(before,await rawRead(page),'2026-12-03T15:00:00Z');assert.deepEqual(await sourceRead(page),legacyBefore);
-  assert.equal(await page.evaluate(async()=>{const keys=await caches.keys();const other=await caches.open('outro-app-cache');return keys.includes('meu-treino-v60')&&!keys.includes('meu-treino-v55')&&await (await other.match(new URL('other',location.href)))?.text()==='preservar';}),true);
+  assert.equal(await page.evaluate(async()=>{const keys=await caches.keys();const other=await caches.open('outro-app-cache');return keys.includes('meu-treino-v61')&&!keys.includes('meu-treino-v55')&&await (await other.match(new URL('other',location.href)))?.text()==='preservar';}),true);
   await page.close();await current144UpdateCtx.setOffline(true);
   const reopened=await current144UpdateCtx.newPage();await reopened.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));
   await reopened.goto(url,{waitUntil:'domcontentloaded'});await assertReady(reopened);
-  assert.deepEqual(await rawRead(reopened),upgraded);assert.deepEqual(await sourceRead(reopened),legacyBefore);assert.equal(await reopened.locator('#storageDetails.summary-page').count(),1);assert.match(await reopened.locator('.menu-version').textContent(),/1\.1\.49/);
-  console.log(JSON.stringify({engine,official144ToCandidate149:true,candidateVersion:'1.1.49',candidateCache:'v60',explicitUpdate:true,approvedMigrationOnly:true,offlineSnapshotEqual:true,legacyUntouched:true,unrelatedCachePreserved:true,offlineReopen:true}));
+  assert.deepEqual(await rawRead(reopened),upgraded);assert.deepEqual(await sourceRead(reopened),legacyBefore);assert.equal(await reopened.locator('#storageDetails.summary-page').count(),1);assert.match(await reopened.locator('.menu-version').textContent(),/1\.1\.50/);
+  console.log(JSON.stringify({engine,official144ToCandidate150:true,candidateVersion:'1.1.50',candidateCache:'v61',explicitUpdate:true,approvedMigrationOnly:true,offlineSnapshotEqual:true,legacyUntouched:true,unrelatedCachePreserved:true,offlineReopen:true}));
  }finally{officialFiles=null;simulateUpdate=false;await current144UpdateCtx.setOffline(false);await current144UpdateCtx.close();}
- // Actual current public 1.1.45/v56 -> 1.1.49/v60; verify preservation of the existing marker and exact snapshot.
+ // Actual current public 1.1.45/v56 -> 1.1.50/v61; verify preservation of the existing marker and exact snapshot.
  const current145UpdateCtx=await browser.newContext({serviceWorkers:'allow',timezoneId:'UTC'});
  try{
   const stable='a34c797a46d52d954adc4d84ff948c059d480eb9';
@@ -630,17 +630,17 @@ const server=http.createServer((req,res)=>{
   await assertReady(page);
   assert.equal(await page.evaluate(()=>localStorage.getItem('meuTreinoMigrationGuardV1')),guardBefore);
   assert.equal(await page.locator('#storageDetails.summary-page').count(),1);
-  assert.match(await page.locator('.menu-version').textContent(),/1\.1\.49/);
+  assert.match(await page.locator('.menu-version').textContent(),/1\.1\.50/);
   const upgraded=assertFeatureUpgrade(before,await rawRead(page),'2026-12-03T15:00:00Z');assert.deepEqual(await sourceRead(page),legacyBefore);
-  assert.equal(await page.evaluate(async()=>{const keys=await caches.keys();const other=await caches.open('outro-app-cache');return keys.includes('meu-treino-v60')&&!keys.includes('meu-treino-v56')&&await (await other.match(new URL('other',location.href)))?.text()==='preservar';}),true);
+  assert.equal(await page.evaluate(async()=>{const keys=await caches.keys();const other=await caches.open('outro-app-cache');return keys.includes('meu-treino-v61')&&!keys.includes('meu-treino-v56')&&await (await other.match(new URL('other',location.href)))?.text()==='preservar';}),true);
   await page.close();await current145UpdateCtx.setOffline(true);
   const reopened=await current145UpdateCtx.newPage();await reopened.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));
   await reopened.goto(url,{waitUntil:'domcontentloaded'});await assertReady(reopened);
-  assert.deepEqual(await rawRead(reopened),upgraded);assert.deepEqual(await sourceRead(reopened),legacyBefore);assert.equal(await reopened.locator('#storageDetails.summary-page').count(),1);assert.match(await reopened.locator('.menu-version').textContent(),/1\.1\.49/);
+  assert.deepEqual(await rawRead(reopened),upgraded);assert.deepEqual(await sourceRead(reopened),legacyBefore);assert.equal(await reopened.locator('#storageDetails.summary-page').count(),1);assert.match(await reopened.locator('.menu-version').textContent(),/1\.1\.50/);
   assert.equal(await reopened.evaluate(()=>localStorage.getItem('meuTreinoMigrationGuardV1')),guardBefore);
-  console.log(JSON.stringify({engine,official145ToCandidate149:true,guardPreserved:true,candidateVersion:'1.1.49',candidateCache:'v60',explicitUpdate:true,approvedMigrationOnly:true,offlineSnapshotEqual:true,legacyUntouched:true,unrelatedCachePreserved:true,offlineReopen:true}));
+  console.log(JSON.stringify({engine,official145ToCandidate150:true,guardPreserved:true,candidateVersion:'1.1.50',candidateCache:'v61',explicitUpdate:true,approvedMigrationOnly:true,offlineSnapshotEqual:true,legacyUntouched:true,unrelatedCachePreserved:true,offlineReopen:true}));
  }finally{officialFiles=null;simulateUpdate=false;await current145UpdateCtx.setOffline(false);await current145UpdateCtx.close();}
- // Actual current public 1.1.46/v57 -> 1.1.49/v60; verify preservation of the existing marker and exact snapshot.
+ // Actual current public 1.1.46/v57 -> 1.1.50/v61; verify preservation of the existing marker and exact snapshot.
  const current146UpdateCtx=await browser.newContext({serviceWorkers:'allow',timezoneId:'UTC'});
  try{
   const stable='4a79cb16ac0d76f125a71483815e7066598c7611';
@@ -665,17 +665,17 @@ const server=http.createServer((req,res)=>{
   await assertReady(page);
   assert.equal(await page.evaluate(()=>localStorage.getItem('meuTreinoMigrationGuardV1')),guardBefore);
   assert.equal(await page.locator('#storageDetails.summary-page').count(),1);
-  assert.match(await page.locator('.menu-version').textContent(),/1\.1\.49/);
+  assert.match(await page.locator('.menu-version').textContent(),/1\.1\.50/);
   const upgraded=assertFeatureUpgrade(before,await rawRead(page),'2026-12-03T15:00:00Z');assert.deepEqual(await sourceRead(page),legacyBefore);
-  assert.equal(await page.evaluate(async()=>{const keys=await caches.keys();const other=await caches.open('outro-app-cache');return keys.includes('meu-treino-v60')&&!keys.includes('meu-treino-v57')&&await (await other.match(new URL('other',location.href)))?.text()==='preservar';}),true);
+  assert.equal(await page.evaluate(async()=>{const keys=await caches.keys();const other=await caches.open('outro-app-cache');return keys.includes('meu-treino-v61')&&!keys.includes('meu-treino-v57')&&await (await other.match(new URL('other',location.href)))?.text()==='preservar';}),true);
   await page.close();await current146UpdateCtx.setOffline(true);
   const reopened=await current146UpdateCtx.newPage();await reopened.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));
   await reopened.goto(url,{waitUntil:'domcontentloaded'});await assertReady(reopened);
-  assert.deepEqual(await rawRead(reopened),upgraded);assert.deepEqual(await sourceRead(reopened),legacyBefore);assert.equal(await reopened.locator('#storageDetails.summary-page').count(),1);assert.match(await reopened.locator('.menu-version').textContent(),/1\.1\.49/);
+  assert.deepEqual(await rawRead(reopened),upgraded);assert.deepEqual(await sourceRead(reopened),legacyBefore);assert.equal(await reopened.locator('#storageDetails.summary-page').count(),1);assert.match(await reopened.locator('.menu-version').textContent(),/1\.1\.50/);
   assert.equal(await reopened.evaluate(()=>localStorage.getItem('meuTreinoMigrationGuardV1')),guardBefore);
-  console.log(JSON.stringify({engine,official146ToCandidate149:true,guardPreserved:true,candidateVersion:'1.1.49',candidateCache:'v60',explicitUpdate:true,approvedMigrationOnly:true,offlineSnapshotEqual:true,legacyUntouched:true,unrelatedCachePreserved:true,offlineReopen:true}));
+  console.log(JSON.stringify({engine,official146ToCandidate150:true,guardPreserved:true,candidateVersion:'1.1.50',candidateCache:'v61',explicitUpdate:true,approvedMigrationOnly:true,offlineSnapshotEqual:true,legacyUntouched:true,unrelatedCachePreserved:true,offlineReopen:true}));
  }finally{officialFiles=null;simulateUpdate=false;await current146UpdateCtx.setOffline(false);await current146UpdateCtx.close();}
- // Actual current public 1.1.47/v58 -> 1.1.49/v60; verify preservation of the existing marker and exact snapshot.
+ // Actual current public 1.1.47/v58 -> 1.1.50/v61; verify preservation of the existing marker and exact snapshot.
  const current147UpdateCtx=await browser.newContext({serviceWorkers:'allow',timezoneId:'UTC'});
  try{
   const stable='398748f2b1eb70cac943817c68acbab54cb7a1b3';
@@ -706,17 +706,17 @@ const server=http.createServer((req,res)=>{
   await assertReady(page);
   assert.equal(await page.evaluate(()=>localStorage.getItem('meuTreinoMigrationGuardV1')),guardBefore);
   assert.equal(await page.locator('#storageDetails.summary-page').count(),1);
-  assert.match(await page.locator('.menu-version').textContent(),/1\.1\.49/);
+  assert.match(await page.locator('.menu-version').textContent(),/1\.1\.50/);
   const upgraded=assertFeatureUpgrade(before,await rawRead(page),'2026-12-04T08:00:00Z',{legacyConfirmedWorkout:true});assert.deepEqual(await sourceRead(page),legacyBefore);
-  assert.equal(await page.evaluate(async()=>{const keys=await caches.keys();const other=await caches.open('outro-app-cache');return keys.includes('meu-treino-v60')&&!keys.includes('meu-treino-v58')&&await (await other.match(new URL('other',location.href)))?.text()==='preservar';}),true);
+  assert.equal(await page.evaluate(async()=>{const keys=await caches.keys();const other=await caches.open('outro-app-cache');return keys.includes('meu-treino-v61')&&!keys.includes('meu-treino-v58')&&await (await other.match(new URL('other',location.href)))?.text()==='preservar';}),true);
   await page.close();await current147UpdateCtx.setOffline(true);
   const reopened=await current147UpdateCtx.newPage();await reopened.clock.setFixedTime(new Date('2026-12-04T08:00:00Z'));
   await reopened.goto(url,{waitUntil:'domcontentloaded'});await assertReady(reopened);
-  assert.deepEqual(await rawRead(reopened),upgraded);assert.deepEqual(await sourceRead(reopened),legacyBefore);assert.equal(await reopened.locator('#storageDetails.summary-page').count(),1);assert.match(await reopened.locator('.menu-version').textContent(),/1\.1\.49/);
+  assert.deepEqual(await rawRead(reopened),upgraded);assert.deepEqual(await sourceRead(reopened),legacyBefore);assert.equal(await reopened.locator('#storageDetails.summary-page').count(),1);assert.match(await reopened.locator('.menu-version').textContent(),/1\.1\.50/);
   assert.equal(await reopened.evaluate(()=>localStorage.getItem('meuTreinoMigrationGuardV1')),guardBefore);
-  console.log(JSON.stringify({engine,official147ToCandidate149:true,guardPreserved:true,candidateVersion:'1.1.49',candidateCache:'v60',explicitUpdate:true,approvedMigrationOnly:true,offlineSnapshotEqual:true,legacyUntouched:true,unrelatedCachePreserved:true,offlineReopen:true}));
+  console.log(JSON.stringify({engine,official147ToCandidate150:true,guardPreserved:true,candidateVersion:'1.1.50',candidateCache:'v61',explicitUpdate:true,approvedMigrationOnly:true,offlineSnapshotEqual:true,legacyUntouched:true,unrelatedCachePreserved:true,offlineReopen:true}));
  }finally{officialFiles=null;simulateUpdate=false;await current147UpdateCtx.setOffline(false);await current147UpdateCtx.close();}
- // Actual current public 1.1.48/v59 -> 1.1.49/v60; verify preservation of the existing marker and exact snapshot.
+ // Actual current public 1.1.48/v59 -> 1.1.50/v61; verify preservation of the existing marker and exact snapshot.
  const current148UpdateCtx=await browser.newContext({serviceWorkers:'allow',timezoneId:'UTC'});
  try{
   const stable='7800a484559bcba647503761b6160db5a01aa5a3';
@@ -725,7 +725,7 @@ const server=http.createServer((req,res)=>{
   await page.goto(base+'startup-fixture.html');await page.evaluate(entries=>{for(const [k,v] of Object.entries(entries))if(v!==null)localStorage.setItem(k,v);localStorage.setItem('otherAppKey','preservar');},releaseFixture);
   await page.goto(url);await assertReady(page);await page.waitForFunction(()=>!!navigator.serviceWorker.controller,null,{timeout:20000});
   assert.match(await page.locator('.menu-version').textContent(),/1\.1\.48/);
-  assert.equal(await page.evaluate(async()=>{const keys=await caches.keys();return keys.includes('meu-treino-v59')&&!keys.includes('meu-treino-v60');}),true);
+  assert.equal(await page.evaluate(async()=>{const keys=await caches.keys();return keys.includes('meu-treino-v59')&&!keys.includes('meu-treino-v61');}),true);
   await page.evaluate(()=>MeuTreinoWorkoutUI.route('renameFicha',{id:state.trainingLibrary.current.id,name:'Ficha IndexedDB preservada'}));
   await page.waitForFunction(()=>!MeuTreinoWorkoutUI.busy&&state.trainingLibrary.current.name==='Ficha IndexedDB preservada',null,{timeout:20000});
   await page.evaluate(async()=>{const c=await caches.open('outro-app-cache');await c.put(new URL('other',location.href),new Response('preservar'));});
@@ -750,21 +750,64 @@ const server=http.createServer((req,res)=>{
   await assertReady(page);
   assert.equal(await page.evaluate(()=>localStorage.getItem('meuTreinoMigrationGuardV1')),guardBefore);
   assert.equal(await page.locator('#storageDetails.summary-page').count(),1);
-  assert.match(await page.locator('.menu-version').textContent(),/1\.1\.49/);
+  assert.match(await page.locator('.menu-version').textContent(),/1\.1\.50/);
   const upgraded=assertFeatureUpgrade(before,await rawRead(page),'2026-12-04T08:00:00Z',{legacyConfirmedWorkout:true});assert.deepEqual(await sourceRead(page),legacyBefore);
   const expectedHistory=structuredClone(oldHistory);
   expectedHistory[0].exercises[0].evolutionAttributesSnapshot={equipment:'Barra',execution:'Bilateral',muscle:'Peitoral'};
   assert.deepEqual(await page.evaluate(()=>state.completedWorkouts),expectedHistory);
   assert.equal(await page.locator('#settingsPage').count(),1);
   assert.equal(await page.locator('#weightEvolution').count(),1);
-  assert.equal(await page.evaluate(async()=>{const keys=await caches.keys();const other=await caches.open('outro-app-cache');return keys.includes('meu-treino-v60')&&!keys.includes('meu-treino-v59')&&await (await other.match(new URL('other',location.href)))?.text()==='preservar';}),true);
+  assert.equal(await page.evaluate(async()=>{const keys=await caches.keys();const other=await caches.open('outro-app-cache');return keys.includes('meu-treino-v61')&&!keys.includes('meu-treino-v59')&&await (await other.match(new URL('other',location.href)))?.text()==='preservar';}),true);
   await page.close();await current148UpdateCtx.setOffline(true);
   const reopened=await current148UpdateCtx.newPage();await reopened.clock.setFixedTime(new Date('2026-12-04T08:00:00Z'));
   await reopened.goto(url,{waitUntil:'domcontentloaded'});await assertReady(reopened);
-  assert.deepEqual(await rawRead(reopened),upgraded);assert.deepEqual(await sourceRead(reopened),legacyBefore);assert.equal(await reopened.locator('#storageDetails.summary-page').count(),1);assert.match(await reopened.locator('.menu-version').textContent(),/1\.1\.49/);
+  assert.deepEqual(await rawRead(reopened),upgraded);assert.deepEqual(await sourceRead(reopened),legacyBefore);assert.equal(await reopened.locator('#storageDetails.summary-page').count(),1);assert.match(await reopened.locator('.menu-version').textContent(),/1\.1\.50/);
   assert.equal(await reopened.evaluate(()=>localStorage.getItem('meuTreinoMigrationGuardV1')),guardBefore);
-  console.log(JSON.stringify({engine,official148ToCandidate149:true,guardPreserved:true,candidateVersion:'1.1.49',candidateCache:'v60',explicitUpdate:true,approvedMigrationOnly:true,offlineSnapshotEqual:true,legacyUntouched:true,unrelatedCachePreserved:true,offlineReopen:true}));
+  console.log(JSON.stringify({engine,official148ToCandidate150:true,guardPreserved:true,candidateVersion:'1.1.50',candidateCache:'v61',explicitUpdate:true,approvedMigrationOnly:true,offlineSnapshotEqual:true,legacyUntouched:true,unrelatedCachePreserved:true,offlineReopen:true}));
  }finally{officialFiles=null;simulateUpdate=false;await current148UpdateCtx.setOffline(false);await current148UpdateCtx.close();}
+ // Direct official 1.1.49/v60 -> candidate 1.1.50/v61.
+ // No schema or backup-format change is authorized; compare the complete raw
+ // IndexedDB envelope, not merely counts or selected historical fields.
+ const current149UpdateCtx=await browser.newContext({serviceWorkers:'allow',timezoneId:'UTC'});
+ try{
+  const stable='a36cd2efba3219e1ef032b385c5c21e0d06eca7b';
+  officialFiles=Object.fromEntries(['index.html','service-worker.js','sw.js'].map(f=>[f,execFileSync('git',['show',stable+':'+f],{cwd:root,maxBuffer:4*1024*1024})]));
+  const page=await current149UpdateCtx.newPage();await page.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));
+  await page.goto(base+'startup-fixture.html');await page.evaluate(entries=>{for(const [k,v] of Object.entries(entries))if(v!==null)localStorage.setItem(k,v);localStorage.setItem('otherAppKey','preservar');},releaseFixture);
+  await page.goto(url);await assertReady(page);await page.waitForFunction(()=>!!navigator.serviceWorker.controller,null,{timeout:20000});
+  assert.match(await page.locator('.menu-version').textContent(),/1\.1\.49/);
+  assert.equal(await page.evaluate(async()=>{const keys=await caches.keys();return keys.includes('meu-treino-v60')&&!keys.includes('meu-treino-v61');}),true);
+  await page.evaluate(()=>MeuTreinoWorkoutUI.route('renameFicha',{id:state.trainingLibrary.current.id,name:'Ficha oficial preservada'}));await page.waitForFunction(()=>!MeuTreinoWorkoutUI.busy&&state.trainingLibrary.current.name==='Ficha oficial preservada');
+  await page.evaluate(async()=>{const c=await caches.open('outro-app-cache');await c.put(new URL('other',location.href),new Response('preservar'));});
+  await page.locator('#startWorkoutBtn').click();await page.waitForFunction(()=>!MeuTreinoWorkoutUI.busy&&state.sessions.Quinta.status==='active');
+  await page.evaluate(()=>document.querySelector('#exerciseList .set-done-btn').click());await page.waitForFunction(()=>!MeuTreinoWorkoutUI.busy);
+  const active=await rawRead(page);
+  officialFiles=null;
+  await page.evaluate(async()=>{const r=await navigator.serviceWorker.ready;await r.update();});
+  await page.waitForFunction(async()=>!!(await navigator.serviceWorker.getRegistration())?.waiting,null,{timeout:20000});
+  await page.locator('#reviewUpdateNotice').waitFor({state:'visible',timeout:20000});
+  assert.equal(await page.locator('#safeUpdateDialog').count(),0);
+  assert.deepEqual(await rawRead(page),active);
+  assert.match(await page.locator('.menu-version').textContent(),/1\.1\.49/);
+  await page.locator('#finishWorkoutBtn').click();await page.waitForFunction(()=>!MeuTreinoWorkoutUI.busy&&state.sessions.Quinta.status==='finished');
+  const balance=page.locator('#workoutBalance114');await balance.waitFor({state:'visible'});await balance.getByRole('button',{name:'Fechar',exact:true}).click();
+  await page.clock.setFixedTime(new Date('2026-12-03T15:11:00Z'));
+  assert.equal(await page.evaluate(()=>!!protectedWorkoutDay()),false);
+  await page.locator('#safeUpdateDialog').waitFor({state:'visible',timeout:20000});
+  const before=await rawRead(page),legacyBefore=await sourceRead(page),guardBefore=await page.evaluate(()=>localStorage.getItem('meuTreinoMigrationGuardV1'));assert.ok(guardBefore);
+  const original=JSON.parse(before.values[K]);assert.equal(original.appSchema,114);assert.equal(original.completedWorkouts.length,1);assert.deepEqual(original.completedWorkouts[0].exercises[0].completedSets,[true,false]);
+  await page.evaluate(()=>window.currentUpdateMarker=true);
+  await page.locator('#safeUpdateDialog').getByRole('button',{name:'Atualizar',exact:true}).click();
+  await page.waitForFunction(()=>window.currentUpdateMarker===undefined&&document.getElementById('mtSessionGate')?.hidden&&globalThis.MeuTreinoWorkoutUI?.active,null,{timeout:20000});await assertReady(page);
+  assert.match(await page.locator('.menu-version').textContent(),/1\.1\.50/);
+  assert.deepEqual(await rawRead(page),before,'Atualização direta não deve reescrever a base confirmada');
+  assert.deepEqual(await sourceRead(page),legacyBefore);assert.equal(await page.evaluate(()=>localStorage.getItem('meuTreinoMigrationGuardV1')),guardBefore);
+  assert.equal(await page.evaluate(async()=>{const keys=await caches.keys();const other=await caches.open('outro-app-cache');return keys.includes('meu-treino-v61')&&!keys.includes('meu-treino-v60')&&await (await other.match(new URL('other',location.href)))?.text()==='preservar';}),true);
+  await page.close();await current149UpdateCtx.setOffline(true);
+  const reopened=await current149UpdateCtx.newPage();await reopened.clock.setFixedTime(new Date('2026-12-03T15:11:00Z'));await reopened.goto(url,{waitUntil:'domcontentloaded'});await assertReady(reopened);
+  assert.match(await reopened.locator('.menu-version').textContent(),/1\.1\.50/);assert.deepEqual(await rawRead(reopened),before);assert.deepEqual(await sourceRead(reopened),legacyBefore);assert.equal(await reopened.evaluate(()=>localStorage.getItem('meuTreinoMigrationGuardV1')),guardBefore);
+  console.log(JSON.stringify({engine,official149ToCandidate150:true,officialCommit:stable,candidateVersion:'1.1.50',candidateCache:'v61',activeUpdateBlocked:true,explicitUpdate:true,rawSnapshotEqual:true,offlineSnapshotEqual:true,guardPreserved:true,legacyUntouched:true,unrelatedCachePreserved:true,offlineReopen:true}));
+ }finally{officialFiles=null;simulateUpdate=false;await current149UpdateCtx.setOffline(false);await current149UpdateCtx.close();}
  // Real PWA cache and IndexedDB must coexist. Use a separate context with
  // service workers enabled, a warm shell, and actual offline emulation.
  const offlineCtx=await browser.newContext({serviceWorkers:'allow',timezoneId:'UTC'});

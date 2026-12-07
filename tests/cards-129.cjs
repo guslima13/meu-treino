@@ -16,7 +16,7 @@ const path = require('node:path');
    const errors=[];page.on('pageerror',e=>errors.push(String(e)));
    await page.goto('http://127.0.0.1:'+server.address().port+'/?auditoria-legado=1');
    await page.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
-   assert.match(await page.locator('.menu-version').textContent(),/1\.1\.49/);
+   assert.match(await page.locator('.menu-version').textContent(),/1\.1\.50/);
    const ids=await page.locator('.confirm-backdrop[id]').evaluateAll(ns=>ns.map(n=>n.id));
    for(const id of ids){
     const overlay=page.locator('#'+id);

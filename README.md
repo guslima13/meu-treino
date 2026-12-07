@@ -2,9 +2,9 @@
 
 Aplicativo PWA de treino com fichas, planejamento, execução, histórico, evolução, ajustes e backup, com dados locais ao navegador/dispositivo.
 
-**Versão anterior à publicação controlada: 1.1.41. Versão autorizada para publicação: 1.1.42/cache v53.** Endereço: https://guslima13.github.io/meu-treino/
+**Oficial: 1.1.49/cache v60 (main `a36cd2efba3219e1ef032b385c5c21e0d06eca7b`). Candidata: 1.1.50/cache v61, sem autorização de publicação.** Endereço: https://guslima13.github.io/meu-treino/
 
-**Consolidação em auditoria:** `audit/consolidacao-1.1.41`. A candidata 1.1.42/cache v53 utiliza IndexedDB por padrão; a versão anterior permanece preservada no histórico. A publicação depende do PR e do workflow de GitHub Pages. A aprovação dos testes automatizados não equivale a autorização de publicação ou homologação física.
+**Revisão em auditoria:** `audit/revisao-pos-149`. A candidata preserva IndexedDB v1, schema 114, backup formato 2, identidade e endereço do aplicativo. A publicação depende de autorização expressa, PR e workflow de GitHub Pages. Os registros datados abaixo são históricos; aprovação automatizada não equivale à autorização nem à homologação física.
 
 ## Manual e evidências
 - [Manual Oficial — 44 decisões aprovadas e regras anteriores auditadas](MANUAL_OFICIAL.md).
@@ -53,3 +53,6 @@ Recomendar backup JSON antes de aceitar a atualização, verificar o arquivo efe
 
 ## Candidata 1.1.44/v55 — sete refinamentos (05/12/2026)
 Oficial 1.1.43/v54: main `01febe64643575fb9798dd936156b3367dffa071`, PR #16, publicação 47556751025 aprovada (7/7 jobs); conferência externa independente do endereço público não demonstrada. Candidata isolada em `feature/armazenamento-pagina`, sem autorização para publicar. [Relatório da candidata](docs/CANDIDATA_1.1.44.md). Os sete ajustes específicos passaram nos três motores no commit daee32bc931c2db1df14488408e2640107b1ae98 (47559068973). A identificação 1.1.44/v55 e regressão geral ainda requerem aprovação automatizada; nenhuma dispensa física anterior se estende automaticamente a esta versão. Mantidas regras de dados e classificação histórica 35 E/8 P/1 N.
+
+## Candidata 1.1.50/v61 — revisão pós-1.1.49 (07/12/2026)
+Base funcional e visual validada: `26581b9df3a24bf8c532b1c7deca306ec964dc2a` ([homologação 14/14](https://github.com/guslima13/meu-treino/actions/runs/47849906622), [regressão 5/5](https://github.com/guslima13/meu-treino/actions/runs/47849906600)). Inclui os onze ajustes de interface, histórico e cronômetro, mais a validação da consulta Último Treino em treino ativo, edição e construção. A nova identificação 1.1.50/cache v61 exige nova regressão e homologação, inclusive transição direta da oficial 1.1.49/cache v60 no mesmo origin, com comparação integral do banco e reabertura offline nos três motores. Nenhuma mudança de schema, formato de backup, nome do banco ou URL. Não apagar dados locais para atualizar; exportar e conferir backup JSON antes da atualização. Não publicar nem integrar sem autorização expressa. Resultados desta nova candidata ainda pendentes nesta preparação; validação física não demonstrada.
