@@ -11363,7 +11363,7 @@ function performanceCalendar114(snapshot,records){
   const date=performanceDateKey114(y,m,i),d=MeuTreinoTrainingHistory.dayStatus(snapshot,date,records,performance114.ficha,now,today);
   const enabled=d.finalized.length||d.running.length||['missed','rest'].includes(d.status);
   const count=d.finalized.length,extra=d.running.length&&d.status!=='running'?' · Em andamento também':'';
-  const label=performanceDate114(date)+' · '+performanceStatus114[d.status]+(count?' · '+count+' treino(s)':'')+extra;
+  const label=i+' de '+performanceMonths114[m-1]+' de '+y+' · '+performanceStatus114[d.status]+(count?' · '+count+' treino(s)':'')+extra;
   markup+='<button type="button" class="performance-day '+d.status+(date===today?' today':'')+'" data-performance-date="'+date+'" aria-label="'+esc(label)+'" title="'+esc(label)+'" '+(date===today?'aria-current="date" ':'')+(enabled?'':'disabled')+'><span>'+i+'</span><small aria-hidden="true">'+performanceGlyph114[d.status]+(count>1?' '+count:'')+(extra?' ◷':'')+'</small></button>';
  }
  markup+='</div><div class="performance-legend">'+['complete','partial','missed','rest','running','unknown'].map(k=>'<span class="'+k+'"><b aria-hidden="true">'+performanceGlyph114[k]+'</b> '+performanceStatus114[k]+'</span>').join('')+'</div>';
@@ -11405,7 +11405,7 @@ function openPerformance114(){
  const main=document.querySelector('main');
  // The fixed page itself lives inside main. Disable only sibling branches,
  // not an ancestor of the interactive page or a newly appended modal.
- const block=el=>{performance114.background.push([el,el.inert]);el.inert=true;};
+ const block=el=>{if(el.hidden||el.matches('.confirm-backdrop,.modal,.replace-modal-backdrop'))return;performance114.background.push([el,el.inert]);el.inert=true;};
  if(main?.contains(page)){for(let node=page;node&&node!==main;node=node.parentElement)for(const sibling of node.parentElement.children)if(sibling!==node)block(sibling);}else if(main)block(main);
  page.hidden=false;document.body.classList.add('summary-page-open');
  renderPerformance114();page.scrollTop=0;performanceEl114('performanceBack114').focus({preventScroll:true});
