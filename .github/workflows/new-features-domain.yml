@@ -11,6 +11,11 @@ on:
       - 'tests/indexeddb-active-workout.cjs'
       - 'tests/indexeddb-backup.cjs'
       - 'tests/training-history-features.cjs'
+      - 'tests/performance-ui-114.cjs'
+      - 'tests/workout-balance-114.cjs'
+      - 'tests/indexeddb-history-cleanup.cjs'
+      - 'src/styles/4[567]-*.css'
+      - 'src/index.template.html'
       - '.github/workflows/new-features-domain.yml'
 permissions:
   contents: read
