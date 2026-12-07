@@ -39,6 +39,9 @@ function showWorkoutBalance114(receipt){
  function dismiss(){
   if(!overlay.isConnected)return;
   overlay.remove();
+  // Re-evaluate the original deadline even if the interval was suspended.
+  // This only updates the controls; never reopens or extends a session.
+  renderWorkoutButtons();
   const available=el=>el?.isConnected&&!el.disabled&&!el.closest('[hidden],[inert]')&&el.getClientRects().length>0&&getComputedStyle(el).visibility!=='hidden';
   const currentModal=[...document.querySelectorAll('.confirm-backdrop:not([hidden])')].filter(available).sort((a,b)=>(Number(getComputedStyle(b).zIndex)||0)-(Number(getComputedStyle(a).zIndex)||0))[0];
   const visiblePage=[...document.querySelectorAll('.summary-page:not([hidden]),.catalog-page:not([hidden])')].filter(available).at(-1);

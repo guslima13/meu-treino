@@ -63,7 +63,7 @@ const server=http.createServer((req,res)=>{const p=path.resolve(root,'.'+(new UR
    await at('16:05:00');await reopen('restart');await finish();await page.locator('#ruleConfirmation .confirm-actions .primary').click();await finished();assert.equal(await modal.count(),0);assert.deepEqual(await record(),updated);
    // A successful subsequent return still yields a new balance, not a duplicate.
    await at('16:06:00');await reopen('return');await at('16:07:00');await finish();await finished();await check(4,4,2,100,'1h 3min','completo');
-   const lastDeadline=await page.evaluate(()=>state.sessions.Quinta.returnExpiresAt);await at('16:18:00');await page.evaluate(()=>updateWorkoutActionClock());assert.equal(await page.evaluate(()=>state.sessions.Quinta.returnExpiresAt),lastDeadline);
+   const lastDeadline=await page.evaluate(()=>state.sessions.Quinta.returnExpiresAt);await at('16:18:00');await page.evaluate(()=>updateWorkoutActionClock());assert.equal(await page.evaluate(()=>state.sessions.Quinta.returnExpiresAt),lastDeadline);assert.ok(await page.evaluate(()=>actionDeadline(state.sessions.Quinta)<=Date.now()),'Original deadline expired');
    await close();assert.equal(await page.locator('#pauseWorkoutBtn').isEnabled(),false);
    await page.reload();await page.locator('#mtSessionGate').waitFor({state:'hidden',timeout:20000});await idle();assert.equal(await modal.count(),0);assert.equal((await record()).length,1);
    console.log(JSON.stringify({engine,viewport,partial:true,complete:true,return:true,restartCancellation:true,deadline:true,reload:true,modal:true,accessibility:true}));
