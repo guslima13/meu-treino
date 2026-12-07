@@ -159,6 +159,9 @@
       await session.refreshWeeklyPlan();
       if(!clockUnsafe110())await session.refreshWeeklyPlan();
       await session.initializeBackupReminder();
+      const profileRaw=session.storage.readValue('smartWorkoutProfileV1');
+      if(profileRaw){const old=JSON.parse(profileRaw),seed=MeuTreinoWeightHistory.seed(old);if(JSON.stringify(old)!==JSON.stringify(seed))await session.saveProfile(seed);}
+
       clockLastWrite110=Number(session.storage.readValue('meuTreinoLastWriteAt'))||0;
       MeuTreinoWorkoutUI.attachForAudit(session);
       retain=true;globalThis.MeuTreinoStartupPending=false;

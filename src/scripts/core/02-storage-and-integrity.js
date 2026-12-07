@@ -6,7 +6,7 @@ const days=['Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
 
 let day=null;
 // O estado do controle geral é independente para cada dia da semana.
-const allExercisesCollapsedByDay=Object.fromEntries(days.map(workoutDay=>[workoutDay,true]));
+const allExercisesCollapsedByDay=Object.fromEntries(days.map(workoutDay=>[workoutDay,MeuTreinoLocalSettings.safe(localStorage).cards==='closed']));
 let allExercisesCollapsed=true;
 const exerciseCollapseOverrides=new Map();
 let editIndex=null;

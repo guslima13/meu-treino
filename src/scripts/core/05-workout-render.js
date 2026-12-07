@@ -24,7 +24,7 @@ function toggleProgressOverview(){
 
 
 (function initializeProgressOverviewCollapsed(){
-  const init=()=>syncProgressOverviewToggle(false);
+  const init=()=>syncProgressOverviewToggle(MeuTreinoLocalSettings.safe(localStorage).progress==='open');
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',init,{once:true});
   else init();
 })();

@@ -28,6 +28,7 @@ function performanceSummaryMarkup114(r){
 }
 // Balance uses the same summary markup and metric definitions as day details.
 function showWorkoutBalance114(receipt){
+ if(!globalThis.MeuTreinoLocalSettings.safe(localStorage).balance)return;
  if(globalThis.MeuTreinoStartupPending||tabConflict||workoutStorageReadBlocked||document.getElementById('workoutBalance114'))return;
  const r=MeuTreinoTrainingHistory.manualFinishSummary(state,receipt);
  if(!r)return;

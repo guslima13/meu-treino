@@ -424,6 +424,7 @@ if(editingWorkout&&actions)actions.hidden=true;
 addBtn.hidden=true;
 addBtn.disabled=anyOpen;
  syncProtectedControls();
+ globalThis.MeuTreinoRestUI?.sync();
 // Só permite marcar séries e exercícios enquanto o treino estiver ativo.
 const canMarkProgress=isWorkoutOpenStatus(session.status);
  syncFinalExerciseVisual(session);

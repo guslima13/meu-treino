@@ -283,6 +283,8 @@
    if(local.buildMode||local.editRollback||Object.values(local.sessions||{}).some(s=>this.rules.isOpen(s?.status)||this.rules.protectedSession(s)))throw Error('Conclua o treino ou a edição antes de importar');
    // Validate again at confirmation; no editable preview is trusted.
    const preview=this.previewBackup(raw);
+   const existing=JSON.parse(this.storage.readValue('smartWorkoutProfileV1')??'null');
+   if(choices.profile===true&&preview.hasProfile&&existing?.weightHistoryV1?.length&&!preview.profile?.weightHistoryV1&&choices.weightHistoryLoss!==true)throw Error('Confirme a substituição do histórico de peso');
    const {imported,metadata}=this.rules.backupRestore(preview,local,choices);
    if(this.rules.validateMetadata({...this.storage.snapshot().values,...metadata,smartWorkoutData:JSON.stringify(imported),smartWorkoutFutureDraftV1:null})!==true)throw Error('Configuração inválida');
    await this.storage.commitRestore(imported,metadata);

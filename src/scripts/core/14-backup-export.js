@@ -14,6 +14,7 @@ function validateBackupProfile(profile){
   const number=v=>/^\d+(?:[,.]\d+)?$/.test(v.trim())?Number(v.trim().replace(',','.')):NaN;
   let h=number(profile.profileHeight);if(h>=50&&h<=250){h/=100;profile.profileHeight=String(h).replace('.',',');}const w=number(profile.profileWeight),b=w/(h*h);
   if(!(h>0&&w>0&&b>0&&Number.isFinite(b)))throw new Error('Altura ou peso inválido');
+  MeuTreinoWeightHistory.validate(profile);
 }
 function prepareBackupPayload(source,profile,settings,now=new Date()){
  const x=structuredClone(source),p=structuredClone(profile);

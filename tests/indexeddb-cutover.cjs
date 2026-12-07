@@ -438,7 +438,7 @@ const server=http.createServer((req,res)=>{
   assert.equal(snapshot.values[K],entry[K]);assert.ok(snapshot.values[F]);
   const finalLegacy=JSON.parse(entry[K]);
   assert.deepEqual(finalLegacy,{...previous,selectedDay:finalLegacy.selectedDay,auditDraftGeneration138:finalLegacy.auditDraftGeneration138});
-  assert.equal(snapshot.values.smartWorkoutProfileV1,entry.smartWorkoutProfileV1);
+  const legacyProfile=JSON.parse(entry.smartWorkoutProfileV1??'null');const migratedProfile=JSON.parse(snapshot.values.smartWorkoutProfileV1??'null');assert.deepEqual(migratedProfile,legacyProfile&&!legacyProfile.weightHistoryV1?{...legacyProfile,weightHistoryV1:[{date:'2026-12-03',w:Number(legacyProfile.profileWeight.replace(',','.'))}]}:legacyProfile);
   assert.equal(JSON.parse(snapshot.values[K]).futureAdjustments[0].text,'Preservar atualização oficial');
   assert.equal(await page.evaluate(async()=>{const keys=await caches.keys();const other=await caches.open('outro-app-cache');return keys.includes('meu-treino-v59')&&!keys.includes('meu-treino-v51')&&await (await other.match(new URL('other',location.href)))?.text()==='preservar';}),true);
   await page.close();await releaseCtx.setOffline(true);
