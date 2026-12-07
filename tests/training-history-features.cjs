@@ -46,8 +46,8 @@ test('variação e unidade exatas; séries e cargas atuais não interferem',()=>
 });
 test('consulta não recria dados antigos; mantém marcação sem carga',()=>{
  const legacy=ex({loads:['0','',''],completedSets:[true,true,false]});delete legacy.plannedLoads;
- const w=rec('old','2026-11-30',[legacy]);delete w.calendar;
- const r=H.reference(state(w),current,'kg');assert.equal(r.date,null);assert.deepEqual(r.series.map(s=>[s.done,s.value]),[[true,'0'],[true,null],[false,null]]);
+ const w=rec('old','2026-11-30',[legacy]);
+ const r=H.reference(state(w),current,'kg');assert.equal(r.date,'2026-11-30');assert.deepEqual(r.series.map(s=>[s.done,s.value]),[[true,'0'],[true,null],[false,null]]);
 });
 test('consulta usa quantidade de séries registrada; limpeza recalcula',()=>{
  const old=rec('a','2026-11-23'),four=rec('b','2026-11-30',[ex({loads:['20','25','30',''],completedSets:[true,true,true,false],plannedLoads:[null,null,null,'35']})]);
@@ -88,4 +88,20 @@ test('sessão cancelada vazia não conta; histórico incompleto não inventa den
 test('sem registros: zero contagens e ausência de médias/percentual',()=>{
  const s=H.query(state());assert.equal(s.sessions,0);assert.equal(s.days,0);assert.equal(s.percent,null);assert.equal(s.averageDurationMs,null);
  assert.throws(()=>H.query(state(),{month:11}));assert.throws(()=>H.query(state(),{year:2026,month:13}));
+});
+
+test('reabertura mantém referência confirmada até substituição',()=>{
+ const w=rec('a','2026-11-30'),s={completedWorkouts:[],sessions:{Segunda:{status:'active',actionRecovery:{record:w}}}};
+ assert.equal(H.reference(s,current,'kg').workoutId,'a');
+ s.completedWorkouts=[rec('b','2026-12-01')];s.sessions.Segunda={status:'finished'};
+ assert.equal(H.reference(s,current,'kg').workoutId,'b');
+});
+test('legado com unidade incerta não se torna compatível por normalização',()=>{
+ const e=ex({measureUnit123:undefined});delete e.plannedLoads;const w=rec('a','2026-11-30',[e]);delete w.calendar;
+ const s=state(w);H.markUnknownHistoricalUnits(s);e.measureUnit123='kg';
+ assert.equal(e.referenceUnitUncertain,true);assert.equal(H.reference(s,current,'kg'),null);assert.equal(H.query(s).sessions,1);
+});
+test('legado numérico sem evidência da unidade original não é confundido',()=>{
+ const e=ex();delete e.plannedLoads;const w=rec('a','2026-11-30',[e]);delete w.calendar;
+ assert.equal(H.reference(state(w),current,'kg'),null);
 });

@@ -5490,14 +5490,40 @@ Salvar
         return typeof done==='boolean'&&(v===null||(done===false&&typeof v==='string'&&v.length>0&&v===v.trim()&&validate(v,e.measureUnit123)));
       });
   }
+  function historicalRecords(snapshot){
+    const result=[...(snapshot?.completedWorkouts||[])],ids=new Set(result.map(w=>w.id).filter(Boolean));
+    for(const s of Object.values(snapshot?.sessions||{})){
+      const w=s?.actionRecovery?.record;
+      if(['active','paused'].includes(s?.status)&&w&&(!w.id||!ids.has(w.id))){result.push(w);if(w.id)ids.add(w.id);}
+    }
+    return result;
+  }
+  function markUnknownHistoricalUnits(snapshot){
+    const snaps=[snapshot,...(Array.isArray(snapshot.trainingLibrary?.archived)?snapshot.trainingLibrary.archived.map(t=>t?.snapshot):[]),snapshot.editRollback?.snapshot,snapshot.buildRollback?.snapshot];
+    const records=[...(snapshot.completedWorkouts||[])];
+    for(const s of snaps)for(const v of Object.values(s?.sessions||{}))for(const w of [v?.actionRecovery?.record,v?.preStartSnapshot?.sessionBefore?.actionRecovery?.record])if(w)records.push(w);
+    for(const w of records)for(const e of w?.exercises||[])if(!units.has(e.measureUnit123))e.referenceUnitUncertain=true;
+  }
+  function compatibleHistorical(e,w,target){
+    if(e.referenceUnitUncertain===true||signature(e,true,e.measureUnit123)!==target)return false;
+    // Older normalizers could stamp a unit from the current catalog.
+    // Accept the newer recording path, or explicit historic unit evidence.
+    if(!w.calendar&&!Object.hasOwn(e,'plannedLoads')){
+      const values=(e.loads||[]).map(v=>String(v??'').trim());
+      if(e.measureUnit123==='mixed'&&!values.some(v=>key(v)==='corpo'))return false;
+      if(e.measureUnit123==='kg')return false;
+      if(e.measureUnit123==='time'&&!values.some(v=>/\d\s*(?::|h|m)/i.test(v)))return false;
+    }
+    return true;
+  }
   function reference(snapshot,exercise,unit){
     const target=signature(exercise,false,unit);
     if(!target)return null;
     let latest=null,latestTime=-Infinity,ambiguous=false;
-    for(const w of snapshot?.completedWorkouts||[]){
+    for(const w of historicalRecords(snapshot)){
       const time=finishedTime(w);
       if(time===null||time<latestTime)continue;
-      const matches=(w.exercises||[]).filter(e=>signature(e,true,e.measureUnit123)===target);
+      const matches=(w.exercises||[]).filter(e=>compatibleHistorical(e,w,target));
       if(!matches.length)continue;
       // No arbitrary choice between distinct sessions with equal timestamps
       // or multiple matching rows within the same session.
@@ -5508,7 +5534,7 @@ Salvar
       if(!series){ambiguous=true;continue;}
       const done=series.filter(s=>s.done).length;
       latest={workoutId:w.id??null,trainingId:w.trainingId??null,trainingName:w.trainingName??null,
-        exerciseName:matches[0].exerciseName,date:recordedDate(w),finishedAt:w.finishedAt,unit,
+        exerciseName:matches[0].exerciseName,date:recordedDate(w),day:w.day??null,finishedAt:w.finishedAt,unit,
         status:done===series.length?'complete':done?'partial':'missed',done,planned:series.length,series};
     }
     return ambiguous?null:latest;
@@ -5549,7 +5575,7 @@ Salvar
       undated,missingDuration,missingSets,excludedUndated:prefix===null?0:undated,
       firstDate:dates[0]??null,lastDate:dates.at(-1)??null,records:selected};
   }
-  return {civilDate,recordedDate,capturePlannedLoads,validPlannedLoads,reference,summarize,query};
+  return {civilDate,recordedDate,capturePlannedLoads,validPlannedLoads,markUnknownHistoricalUnits,reference,summarize,query};
 });
 
 
@@ -6054,6 +6080,7 @@ if(!lib.current||!Array.isArray(lib.archived)||!Number.isSafeInteger(lib.next)||
 for(const t of [lib.current,...lib.archived]) libraryEnsurePeriods(t,t===lib.current);
 reconcileIdentities(x,legacyCatalogMigration);
 if(x.buildMode&&x.buildRollback&&x.buildRollback.cardCatalogDrafts===undefined)x.buildRollback.cardCatalogDrafts=[];
+MeuTreinoTrainingHistory.markUnknownHistoricalUnits(x);
 ensureUnits123(x);
 x.appSchema=114;
 recordEvolutionVersions(x);
@@ -6180,7 +6207,7 @@ function isValidWorkoutData(raw){
  const session=v=>obj(v)&&['idle','active','paused','finished'].includes(v.status)&&(!isWorkoutOpenStatus(v.status)||(typeof v.startedAt==='string'&&Number.isFinite(Date.parse(v.startedAt))));
  if(!obj(raw)||!workouts(raw.workouts)||Number(raw.appSchema||0)>114)return false;
  // Validate new history fields before normalization, including restart recovery.
- const historyFieldsValid=w=>w==null||Array.isArray(w.exercises)&&w.exercises.every(e=>MeuTreinoTrainingHistory.validPlannedLoads(e,validUnitValue123));
+ const historyFieldsValid=w=>w==null||Array.isArray(w.exercises)&&w.exercises.every(e=>e&&(e.referenceUnitUncertain===undefined||e.referenceUnitUncertain===true)&&MeuTreinoTrainingHistory.validPlannedLoads(e,validUnitValue123));
  if(Array.isArray(raw.completedWorkouts)&&!raw.completedWorkouts.every(historyFieldsValid))return false;
  const historySnapshots=[raw,...(Array.isArray(raw.trainingLibrary?.archived)?raw.trainingLibrary.archived.map(t=>t?.snapshot):[]),raw.editRollback?.snapshot,raw.buildRollback?.snapshot];
  for(const snap of historySnapshots)for(const v of Object.values(snap?.sessions||{})){
@@ -6976,6 +7003,41 @@ window.addEventListener('resize',closeDayWorkoutPreview);
 window.addEventListener('blur',closeDayWorkoutPreview);
 
 
+
+/* Read-only reference from the confirmed UI snapshot; never writes history. */
+function historyReference114(e){
+ if(!e||workoutStorageReadBlocked||tabConflict||unsaved110||globalThis.MeuTreinoStartupPending)return null;
+ return MeuTreinoTrainingHistory.reference(state,e,exerciseUnit123(e,state));
+}
+function historyMeta114(label,value,path){
+ return '<span title="'+esc(label+': '+String(value??''))+'"><b class="history-meta-label">'+esc(label)+': </b><svg class="history-meta-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="'+path+'"/></svg>'+esc(String(value??''))+'</span>';
+}
+function closeLastWorkout114(){
+ const overlay=document.getElementById('lastWorkoutDialog114');if(!overlay)return;
+ const previous=overlay._referenceAnchor;overlay.remove();
+ if(previous?.isConnected&&!previous.disabled)previous.focus({preventScroll:true});
+}
+function openLastWorkout114(index,anchor){
+ if(document.getElementById('lastWorkoutDialog114')||!anchor?.isConnected||anchor.disabled)return;
+ const e=state.workouts[day]?.[index],r=historyReference114(e);if(!r)return;
+ const overlay=document.createElement('div');overlay.id='lastWorkoutDialog114';overlay.className='confirm-backdrop';overlay._referenceAnchor=anchor;
+ const status={complete:'Realizado',partial:'Parcialmente realizado',missed:'Não realizado'}[r.status];
+ const date=r.date?r.date.split('-').reverse().join('/'):'Data original não registrada';
+ const value=s=>s.value===null?'—':r.unit==='time'?formatTimeValue(s.value):s.value+(weeklyNumber(s.value)!==null?' kg':'');
+ const check='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5 9.2 18 20 6"/></svg>';
+ const cross='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+ overlay.innerHTML='<section class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="lastWorkoutTitle114"><h2 id="lastWorkoutTitle114">ÚLTIMO TREINO</h2><div class="history-reference-context"><strong>'+esc(r.exerciseName)+'</strong><span>Ficha: '+esc(r.trainingName||'Não registrada')+'</span><span>'+esc(date)+'</span>'+(r.day?'<span>Dia da ficha: '+esc(r.day)+'</span>':'')+'</div><div class="history-reference-status '+r.status+'"><span>'+status+'</span><span>'+r.done+'/'+r.planned+' séries</span></div><div class="history-reference-series" style="--history-columns:'+Math.min(5,r.planned)+'">'+r.series.map(s=>'<div class="history-reference-series-item"><small>Série '+s.number+'</small><b>'+esc(value(s))+'</b><span class="history-series-mark '+(s.done?'complete':'missed')+'">'+(s.done?check:cross)+'</span><span class="history-series-caption '+(s.done?'complete':'missed')+'">'+(s.done?'Realizada':'Não realizada')+(s.value===null?' · valor não registrado':s.done?'':' · carga/tempo planejado')+'</span></div>').join('')+'</div>'+(r.series.some(s=>s.value===null)?'<p class="history-reference-note">— Valor histórico não registrado.</p>':'')+'<div class="confirm-actions"><button type="button" class="btn primary">Fechar</button></div></section>';
+ const close=overlay.querySelector('.confirm-actions button');close.onclick=closeLastWorkout114;
+ overlay.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();closeLastWorkout114();}else if(event.key==='Tab'){event.preventDefault();close.focus();}});
+ // Shared modal guard suppresses backdrop clicks; only close after a stationary
+ // pointer down/up, never on down or drag. Keep the backdrop through the click.
+ let start=null;
+ overlay.addEventListener('pointerdown',event=>{start=event.target===overlay?[event.pointerId,event.clientX,event.clientY]:null;});
+ overlay.addEventListener('pointercancel',()=>{start=null;});
+ overlay.addEventListener('pointerup',event=>{const tap=start&&start[0]===event.pointerId&&event.target===overlay&&Math.hypot(event.clientX-start[1],event.clientY-start[2])<8;start=null;if(tap){event.preventDefault();setTimeout(()=>{if(overlay.isConnected)closeLastWorkout114();},0);}});
+ document.body.append(overlay);close.focus({preventScroll:true});
+}
+
 function render(){
 
 allExercisesCollapsed=allExercisesCollapsedByDay[day]??true;
@@ -7156,6 +7218,7 @@ list.length
 
 ?list.map((e,i)=>{
 
+const historyAvailable114=!!historyReference114(e);
 const checks=checksFor(day,i);
 const completion126=exerciseCompletion124(checks,+e.sets||1);
 const collapseKey=`${day}_${i}`;
@@ -7181,9 +7244,9 @@ Exerc. ${String(i+1).padStart(2,'0')} · ${esc(e.muscle)}
 
 <div class="meta exercise-meta"
 title="Equipamento: ${esc(e.equipment)} · Pegada: ${esc(e.grip)} · Execução: ${esc(e.execution)}${e.note?' · '+esc(e.note):''}">
-  <span><b>Equipamento:</b> ${esc(e.equipment)}</span>
-  <span><b>Pegada:</b> ${esc(e.grip)}</span>
-  <span><b>Execução:</b> ${esc(e.execution)}</span>
+  ${historyMeta114('Equipamento',e.equipment,'M6 3v18 M3 7v10 M18 3v18 M21 7v10 M6 12h12')}
+  ${historyMeta114('Pegada',e.grip,'M8 12V5a2 2 0 0 1 4 0v5-7a2 2 0 0 1 4 0v7-4a2 2 0 0 1 4 0v9c0 5-3 7-7 7h-2c-2 0-4-1-5-3l-3-6a2 2 0 0 1 3-2l2 3')}
+  ${historyMeta114('Execução',e.execution,'M3 12h18 M7 8l-4 4 4 4 M17 8l4 4-4 4')}
   ${e.note?`<span><b>Observação:</b> ${esc(e.note)}</span>`:''}
 </div>
 
@@ -7192,6 +7255,7 @@ title="Equipamento: ${esc(e.equipment)} · Pegada: ${esc(e.grip)} · Execução:
 
 <button type="button" class="iconbtn" onclick="editExercise(${i})" title="Editar" aria-label="Editar">✎</button>
 <button type="button" class="iconbtn replace-exercise-icon" onclick="replaceExercise(${i})" ${!structuralEditAllowed()?'disabled aria-disabled="true"':''} title="Substituir exercício" aria-label="Substituir exercício"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7h-9a4 4 0 0 0-4 4v2"/><path d="m4 10 3 3 3-3"/><path d="M4 17h9a4 4 0 0 0 4-4v-2"/><path d="m20 14-3-3-3 3"/></svg></button>
+<button type="button" class="iconbtn history-reference-btn" onclick="openLastWorkout114(${i},this)" ${historyAvailable114?'':'disabled aria-disabled="true"'} title="Último treino" aria-label="Consultar último treino" aria-haspopup="dialog" aria-controls="lastWorkoutDialog114"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2v10 M2 4v6 M19 2v10 M22 4v6 M5 7h14 M7 18l-3 3 3 3 M4 21h11a4 4 0 0 0 0-8h-2"/></svg></button>
 <button type="button" class="iconbtn" onclick="deleteExercise(${i})" ${(!structuralEditAllowed()||lastExerciseProtected())?'disabled aria-disabled="true"':''} title="Excluir exercício" aria-label="Excluir exercício"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg></button>
 
 </div>
@@ -9896,7 +9960,7 @@ function closeImportBackupDialog(){
   document.getElementById('importBackupConfirm').hidden=true;
 }
 function prepareBackupImport(raw,fallbackMarkers=[]){
- const parsed=JSON.parse(raw);const format=parsed?.backupFormat;const currentFormat=format===2||Number(parsed?.appSchema||0)>=113;if(format!==undefined&&format!==2)throw Error('Versão incompatível');if(Number(parsed?.appSchema||0)>114)throw Error('Versão incompatível');if(!parsed||typeof parsed!=='object'||!parsed.workouts)throw Error('Arquivo incompatível');if(!isValidWorkoutData(parsed))throw Error('Dados inconsistentes');const dupNames=(parsed.exerciseCatalog||[]).filter((e,i,a)=>a.findIndex(v=>exerciseVariationSignature(v)===exerciseVariationSignature(e))<i).map(e=>e.name);const dupLinks=duplicateLinks(parsed.workouts);if(dupNames.length||dupLinks.length)throw Error('Duplicidades: '+[...new Set([...dupNames,...dupLinks.map(v=>typeof v==='string'?v:v.exercise?.name||'vínculo repetido')])].join(', '));const hasProfile=Object.prototype.hasOwnProperty.call(parsed,'backupProfile');const profile=parsed.backupProfile;if(hasProfile)validateBackupProfile(profile);const settings=validateBackupSettings(parsed.backupSettings);const ignoredSettings=Object.keys(parsed.backupSettings||{}).filter(k=>!backupSettingKeys().includes(k));if(currentFormat&&ignoredSettings.length)throw Error('Versão incompatível');delete parsed.backupFormat;delete parsed.backupProfile;delete parsed.backupSettings;const overview=structuredClone({...parsed,...(hasProfile?{backupProfile:profile}:{})});delete parsed.backupExportedAt;if(Number(parsed.appSchema||0)>114)throw Error('Versão incompatível');ensureUnits123(parsed);const invalidFields=auditInvalidBackupLoads(parsed);if(invalidFields.length)throw Error('Cargas inválidas: '+invalidFields.join('; '));auditDeduplicate138(parsed);const calendarIssues=historicalCalendarIssues(parsed);if(calendarIssues.length)throw Error('Histórico inconsistente: '+calendarIssues.slice(0,8).join('; '));const missing=missingHistoricalLoads(parsed);for(const {workout,exercise,index} of missing){if(workout.calendar||currentFormat&&!(Array.isArray(exercise.legacyMissingLoads)&&exercise.legacyMissingLoads.includes(index)))throw Error('Histórico inconsistente: série realizada sem carga ou tempo');exercise.legacyMissingLoads||=[];if(!exercise.legacyMissingLoads.includes(index))exercise.legacyMissingLoads.push(index);}const imported=normalizeState(parsed);imported.appSchema=114;const integrity138=auditIntegrity138(imported);if(integrity138.length)throw Error('Histórico inconsistente: '+integrity138.slice(0,8).join('; '));const markerSource=Array.isArray(imported.newExercisePickerSignatures)?imported.newExercisePickerSignatures:Object.hasOwn(settings,'smartWorkoutNewExercisePickerSignatures')?JSON.parse(settings.smartWorkoutNewExercisePickerSignatures||'[]'):fallbackMarkers;imported.newExercisePickerSignatures=[...normalizedNewMarkers(markerSource,imported.exerciseCatalog)];if(!isValidWorkoutData(imported)||duplicateLinks(imported.workouts).length||new Set(imported.exerciseCatalog.map(exerciseVariationSignature)).size!==imported.exerciseCatalog.length||Object.values(imported.sessions).filter(v=>isWorkoutOpenStatus(v.status)).length>1)throw Error('Backup incompatível');
+ const parsed=JSON.parse(raw);const format=parsed?.backupFormat;const currentFormat=format===2||Number(parsed?.appSchema||0)>=113;if(format!==undefined&&format!==2)throw Error('Versão incompatível');if(Number(parsed?.appSchema||0)>114)throw Error('Versão incompatível');if(!parsed||typeof parsed!=='object'||!parsed.workouts)throw Error('Arquivo incompatível');if(!isValidWorkoutData(parsed))throw Error('Dados inconsistentes');const dupNames=(parsed.exerciseCatalog||[]).filter((e,i,a)=>a.findIndex(v=>exerciseVariationSignature(v)===exerciseVariationSignature(e))<i).map(e=>e.name);const dupLinks=duplicateLinks(parsed.workouts);if(dupNames.length||dupLinks.length)throw Error('Duplicidades: '+[...new Set([...dupNames,...dupLinks.map(v=>typeof v==='string'?v:v.exercise?.name||'vínculo repetido')])].join(', '));const hasProfile=Object.prototype.hasOwnProperty.call(parsed,'backupProfile');const profile=parsed.backupProfile;if(hasProfile)validateBackupProfile(profile);const settings=validateBackupSettings(parsed.backupSettings);const ignoredSettings=Object.keys(parsed.backupSettings||{}).filter(k=>!backupSettingKeys().includes(k));if(currentFormat&&ignoredSettings.length)throw Error('Versão incompatível');delete parsed.backupFormat;delete parsed.backupProfile;delete parsed.backupSettings;const overview=structuredClone({...parsed,...(hasProfile?{backupProfile:profile}:{})});delete parsed.backupExportedAt;if(Number(parsed.appSchema||0)>114)throw Error('Versão incompatível');MeuTreinoTrainingHistory.markUnknownHistoricalUnits(parsed);ensureUnits123(parsed);const invalidFields=auditInvalidBackupLoads(parsed);if(invalidFields.length)throw Error('Cargas inválidas: '+invalidFields.join('; '));auditDeduplicate138(parsed);const calendarIssues=historicalCalendarIssues(parsed);if(calendarIssues.length)throw Error('Histórico inconsistente: '+calendarIssues.slice(0,8).join('; '));const missing=missingHistoricalLoads(parsed);for(const {workout,exercise,index} of missing){if(workout.calendar||currentFormat&&!(Array.isArray(exercise.legacyMissingLoads)&&exercise.legacyMissingLoads.includes(index)))throw Error('Histórico inconsistente: série realizada sem carga ou tempo');exercise.legacyMissingLoads||=[];if(!exercise.legacyMissingLoads.includes(index))exercise.legacyMissingLoads.push(index);}const imported=normalizeState(parsed);imported.appSchema=114;const integrity138=auditIntegrity138(imported);if(integrity138.length)throw Error('Histórico inconsistente: '+integrity138.slice(0,8).join('; '));const markerSource=Array.isArray(imported.newExercisePickerSignatures)?imported.newExercisePickerSignatures:Object.hasOwn(settings,'smartWorkoutNewExercisePickerSignatures')?JSON.parse(settings.smartWorkoutNewExercisePickerSignatures||'[]'):fallbackMarkers;imported.newExercisePickerSignatures=[...normalizedNewMarkers(markerSource,imported.exerciseCatalog)];if(!isValidWorkoutData(imported)||duplicateLinks(imported.workouts).length||new Set(imported.exerciseCatalog.map(exerciseVariationSignature)).size!==imported.exerciseCatalog.length||Object.values(imported.sessions).filter(v=>isWorkoutOpenStatus(v.status)).length>1)throw Error('Backup incompatível');
  return {imported,hasProfile,profile,settings,overview,missingLegacyCount:missing.length,ignoredSettings,hasFuture:Array.isArray(parsed.futureAdjustments)};
 }
 function prepareBackupRestore(preview,local,choices){
@@ -14079,6 +14143,34 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
 /* Foco visível sem mudar dimensões, cores de estado ou layout aprovado. */
 :where(button,input,select,textarea,summary,a[href],[tabindex]):focus-visible{outline:2px solid var(--accent,#d7ff00)!important;outline-offset:2px!important}
 .header-menu-item:focus-visible{outline:2px solid var(--accent,#d7ff00)!important;outline-offset:-2px!important}
+
+/* Reference only: preserve card heights, series, title and check/collapse grid. */
+#exerciseList .exercise .exhead>.actions{position:absolute!important;inset:auto 0 4px auto!important;display:flex!important;flex-flow:row nowrap!important;align-items:center!important;justify-content:flex-end!important;gap:6px!important;width:138px!important;height:30px!important;min-height:30px!important;max-height:30px!important;margin:0!important;padding:0!important;transform:none!important;translate:none!important;}
+#exerciseList .exercise.is-collapsed .exhead>.actions{display:flex!important;}
+#exerciseList .exercise.is-collapsed .exhead>.actions>.iconbtn:not(.history-reference-btn){visibility:hidden!important;pointer-events:none!important;}
+#exerciseList .exercise .exhead>.actions>.history-reference-btn{visibility:visible!important;}
+#exerciseList .exercise .exhead>.actions>.history-reference-btn:disabled{opacity:.35!important;cursor:default!important;}
+#exerciseList .exercise.exercise-week-closed .actions>.history-reference-btn:not(:disabled){opacity:1!important;filter:none!important;}
+#exerciseList .exercise .exhead .exercise-meta{max-width:calc(100% - 36px)!important;}
+#exerciseList .exercise .exercise-meta .history-meta-label{position:absolute!important;clip:rect(0,0,0,0)!important;clip-path:inset(50%)!important;width:1px!important;height:1px!important;overflow:hidden!important;white-space:nowrap!important;}
+#exerciseList .exercise .exercise-meta .history-meta-icon{display:inline-block;width:14px;height:14px;margin-right:6px;vertical-align:-3px;fill:none;stroke:#b5c0b6;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;}
+#lastWorkoutDialog114{z-index:12010}
+#lastWorkoutDialog114 .confirm-dialog>h2{color:var(--text,#f4f5f2)}
+#lastWorkoutDialog114 .history-reference-context{display:grid;gap:2px;font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+#lastWorkoutDialog114 .history-reference-context strong{color:var(--text,#f4f5f2);font-size:14px;text-transform:uppercase}
+#lastWorkoutDialog114 .history-reference-status{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:13px;font-weight:700;margin:12px 0}
+#lastWorkoutDialog114 .complete{color:#45d68b}
+#lastWorkoutDialog114 .partial{color:#eac54c}
+#lastWorkoutDialog114 .missed{color:#cf7474}
+#lastWorkoutDialog114 .history-reference-series{display:grid;grid-template-columns:repeat(var(--history-columns),minmax(0,1fr));gap:6px}
+#lastWorkoutDialog114 .history-reference-series-item{display:flex;flex-direction:column;align-items:center;justify-content:start;gap:5px;min-width:0;padding:8px 3px;text-align:center;background:#101514;border:1px solid #394743;border-radius:9px;overflow-wrap:anywhere}
+#lastWorkoutDialog114 .history-reference-series-item small{font-size:11px;color:var(--muted)}
+#lastWorkoutDialog114 .history-reference-series-item b{font-size:14px;font-weight:800;font-variant-numeric:tabular-nums}
+#lastWorkoutDialog114 .history-series-mark svg{display:block;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#lastWorkoutDialog114 .history-series-caption{font-size:10px;line-height:1.3}
+#lastWorkoutDialog114 .history-reference-note{font-size:11px;color:var(--muted);margin:10px 0 0}
+#lastWorkoutDialog114 .confirm-dialog{max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain}
+@media(max-width:350px){#lastWorkoutDialog114 .history-reference-series{grid-template-columns:repeat(min(var(--history-columns),3),minmax(0,1fr))}}
 </style>
 <div id="mtSessionGate"><section role="status" aria-live="polite"><h1 id="mtSessionTitle">MEU TREINO</h1><p id="mtSessionMessage">Verificando a proteção dos dados...</p><button type="button" id="mtSessionRetry" hidden>Tentar novamente</button></section></div>
 <script id="mt-session-bootstrap">/* Meu Treino — camada IndexedDB em auditoria. Ainda não ligada à aplicação.

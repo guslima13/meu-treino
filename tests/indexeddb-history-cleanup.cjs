@@ -52,6 +52,8 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+(new
   check(!final.weeklyChecks['2026-05-24']&&final.weeklyChecks['2026-05-31'],'Marcações de transição preservadas');
   for(const key of ['workouts','exerciseCatalog','loadHistory','trainingLibrary','futureAdjustments'])check(auditCanonical138(final[key])===auditCanonical138(before[key]),'Preservação '+key);
   check(values[K]===values[R]&&!values.smartWorkoutUndoHistory,'Cópia atualizada atomicamente');
+  check(!JSON.parse(values[K]).completedWorkouts.some(w=>w.id==='old-record')&&!JSON.parse(values[R]).completedWorkouts.some(w=>w.id==='old-record'),'Cargas planejadas purgadas junto com registro');
+  check(final.completedWorkouts.every(w=>JSON.stringify(w.exercises[0].plannedLoads)==='[null,"25"]'),'Planejadas dos registros retidos intactas');
   const revision=session.revision;session.close();repository=await MeuTreinoIndexedDB.open({name});({session}=await MeuTreinoStorageSession.open({repository,legacyStorage:localStorage,rules}));
   check(session.revision===revision&&!session.confirmed().completedWorkouts.some(w=>w.id==='old-record'),'Reabertura não restaura excluídos');
   check(session.previewHistoryCleanup().count===0,'Sem registros restantes elegíveis');

@@ -468,6 +468,7 @@ if(!lib.current||!Array.isArray(lib.archived)||!Number.isSafeInteger(lib.next)||
 for(const t of [lib.current,...lib.archived]) libraryEnsurePeriods(t,t===lib.current);
 reconcileIdentities(x,legacyCatalogMigration);
 if(x.buildMode&&x.buildRollback&&x.buildRollback.cardCatalogDrafts===undefined)x.buildRollback.cardCatalogDrafts=[];
+MeuTreinoTrainingHistory.markUnknownHistoricalUnits(x);
 ensureUnits123(x);
 x.appSchema=114;
 recordEvolutionVersions(x);
@@ -594,7 +595,7 @@ function isValidWorkoutData(raw){
  const session=v=>obj(v)&&['idle','active','paused','finished'].includes(v.status)&&(!isWorkoutOpenStatus(v.status)||(typeof v.startedAt==='string'&&Number.isFinite(Date.parse(v.startedAt))));
  if(!obj(raw)||!workouts(raw.workouts)||Number(raw.appSchema||0)>114)return false;
  // Validate new history fields before normalization, including restart recovery.
- const historyFieldsValid=w=>w==null||Array.isArray(w.exercises)&&w.exercises.every(e=>MeuTreinoTrainingHistory.validPlannedLoads(e,validUnitValue123));
+ const historyFieldsValid=w=>w==null||Array.isArray(w.exercises)&&w.exercises.every(e=>e&&(e.referenceUnitUncertain===undefined||e.referenceUnitUncertain===true)&&MeuTreinoTrainingHistory.validPlannedLoads(e,validUnitValue123));
  if(Array.isArray(raw.completedWorkouts)&&!raw.completedWorkouts.every(historyFieldsValid))return false;
  const historySnapshots=[raw,...(Array.isArray(raw.trainingLibrary?.archived)?raw.trainingLibrary.archived.map(t=>t?.snapshot):[]),raw.editRollback?.snapshot,raw.buildRollback?.snapshot];
  for(const snap of historySnapshots)for(const v of Object.values(snap?.sessions||{})){

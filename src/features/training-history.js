@@ -65,14 +65,40 @@
         return typeof done==='boolean'&&(v===null||(done===false&&typeof v==='string'&&v.length>0&&v===v.trim()&&validate(v,e.measureUnit123)));
       });
   }
+  function historicalRecords(snapshot){
+    const result=[...(snapshot?.completedWorkouts||[])],ids=new Set(result.map(w=>w.id).filter(Boolean));
+    for(const s of Object.values(snapshot?.sessions||{})){
+      const w=s?.actionRecovery?.record;
+      if(['active','paused'].includes(s?.status)&&w&&(!w.id||!ids.has(w.id))){result.push(w);if(w.id)ids.add(w.id);}
+    }
+    return result;
+  }
+  function markUnknownHistoricalUnits(snapshot){
+    const snaps=[snapshot,...(Array.isArray(snapshot.trainingLibrary?.archived)?snapshot.trainingLibrary.archived.map(t=>t?.snapshot):[]),snapshot.editRollback?.snapshot,snapshot.buildRollback?.snapshot];
+    const records=[...(snapshot.completedWorkouts||[])];
+    for(const s of snaps)for(const v of Object.values(s?.sessions||{}))for(const w of [v?.actionRecovery?.record,v?.preStartSnapshot?.sessionBefore?.actionRecovery?.record])if(w)records.push(w);
+    for(const w of records)for(const e of w?.exercises||[])if(!units.has(e.measureUnit123))e.referenceUnitUncertain=true;
+  }
+  function compatibleHistorical(e,w,target){
+    if(e.referenceUnitUncertain===true||signature(e,true,e.measureUnit123)!==target)return false;
+    // Older normalizers could stamp a unit from the current catalog.
+    // Accept the newer recording path, or explicit historic unit evidence.
+    if(!w.calendar&&!Object.hasOwn(e,'plannedLoads')){
+      const values=(e.loads||[]).map(v=>String(v??'').trim());
+      if(e.measureUnit123==='mixed'&&!values.some(v=>key(v)==='corpo'))return false;
+      if(e.measureUnit123==='kg')return false;
+      if(e.measureUnit123==='time'&&!values.some(v=>/\d\s*(?::|h|m)/i.test(v)))return false;
+    }
+    return true;
+  }
   function reference(snapshot,exercise,unit){
     const target=signature(exercise,false,unit);
     if(!target)return null;
     let latest=null,latestTime=-Infinity,ambiguous=false;
-    for(const w of snapshot?.completedWorkouts||[]){
+    for(const w of historicalRecords(snapshot)){
       const time=finishedTime(w);
       if(time===null||time<latestTime)continue;
-      const matches=(w.exercises||[]).filter(e=>signature(e,true,e.measureUnit123)===target);
+      const matches=(w.exercises||[]).filter(e=>compatibleHistorical(e,w,target));
       if(!matches.length)continue;
       // No arbitrary choice between distinct sessions with equal timestamps
       // or multiple matching rows within the same session.
@@ -83,7 +109,7 @@
       if(!series){ambiguous=true;continue;}
       const done=series.filter(s=>s.done).length;
       latest={workoutId:w.id??null,trainingId:w.trainingId??null,trainingName:w.trainingName??null,
-        exerciseName:matches[0].exerciseName,date:recordedDate(w),finishedAt:w.finishedAt,unit,
+        exerciseName:matches[0].exerciseName,date:recordedDate(w),day:w.day??null,finishedAt:w.finishedAt,unit,
         status:done===series.length?'complete':done?'partial':'missed',done,planned:series.length,series};
     }
     return ambiguous?null:latest;
@@ -124,5 +150,5 @@
       undated,missingDuration,missingSets,excludedUndated:prefix===null?0:undated,
       firstDate:dates[0]??null,lastDate:dates.at(-1)??null,records:selected};
   }
-  return {civilDate,recordedDate,capturePlannedLoads,validPlannedLoads,reference,summarize,query};
+  return {civilDate,recordedDate,capturePlannedLoads,validPlannedLoads,markUnknownHistoricalUnits,reference,summarize,query};
 });

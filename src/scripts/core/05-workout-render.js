@@ -178,6 +178,41 @@ window.addEventListener('resize',closeDayWorkoutPreview);
 window.addEventListener('blur',closeDayWorkoutPreview);
 
 
+
+/* Read-only reference from the confirmed UI snapshot; never writes history. */
+function historyReference114(e){
+ if(!e||workoutStorageReadBlocked||tabConflict||unsaved110||globalThis.MeuTreinoStartupPending)return null;
+ return MeuTreinoTrainingHistory.reference(state,e,exerciseUnit123(e,state));
+}
+function historyMeta114(label,value,path){
+ return '<span title="'+esc(label+': '+String(value??''))+'"><b class="history-meta-label">'+esc(label)+': </b><svg class="history-meta-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="'+path+'"/></svg>'+esc(String(value??''))+'</span>';
+}
+function closeLastWorkout114(){
+ const overlay=document.getElementById('lastWorkoutDialog114');if(!overlay)return;
+ const previous=overlay._referenceAnchor;overlay.remove();
+ if(previous?.isConnected&&!previous.disabled)previous.focus({preventScroll:true});
+}
+function openLastWorkout114(index,anchor){
+ if(document.getElementById('lastWorkoutDialog114')||!anchor?.isConnected||anchor.disabled)return;
+ const e=state.workouts[day]?.[index],r=historyReference114(e);if(!r)return;
+ const overlay=document.createElement('div');overlay.id='lastWorkoutDialog114';overlay.className='confirm-backdrop';overlay._referenceAnchor=anchor;
+ const status={complete:'Realizado',partial:'Parcialmente realizado',missed:'Não realizado'}[r.status];
+ const date=r.date?r.date.split('-').reverse().join('/'):'Data original não registrada';
+ const value=s=>s.value===null?'—':r.unit==='time'?formatTimeValue(s.value):s.value+(weeklyNumber(s.value)!==null?' kg':'');
+ const check='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5 9.2 18 20 6"/></svg>';
+ const cross='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+ overlay.innerHTML='<section class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="lastWorkoutTitle114"><h2 id="lastWorkoutTitle114">ÚLTIMO TREINO</h2><div class="history-reference-context"><strong>'+esc(r.exerciseName)+'</strong><span>Ficha: '+esc(r.trainingName||'Não registrada')+'</span><span>'+esc(date)+'</span>'+(r.day?'<span>Dia da ficha: '+esc(r.day)+'</span>':'')+'</div><div class="history-reference-status '+r.status+'"><span>'+status+'</span><span>'+r.done+'/'+r.planned+' séries</span></div><div class="history-reference-series" style="--history-columns:'+Math.min(5,r.planned)+'">'+r.series.map(s=>'<div class="history-reference-series-item"><small>Série '+s.number+'</small><b>'+esc(value(s))+'</b><span class="history-series-mark '+(s.done?'complete':'missed')+'">'+(s.done?check:cross)+'</span><span class="history-series-caption '+(s.done?'complete':'missed')+'">'+(s.done?'Realizada':'Não realizada')+(s.value===null?' · valor não registrado':s.done?'':' · carga/tempo planejado')+'</span></div>').join('')+'</div>'+(r.series.some(s=>s.value===null)?'<p class="history-reference-note">— Valor histórico não registrado.</p>':'')+'<div class="confirm-actions"><button type="button" class="btn primary">Fechar</button></div></section>';
+ const close=overlay.querySelector('.confirm-actions button');close.onclick=closeLastWorkout114;
+ overlay.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();closeLastWorkout114();}else if(event.key==='Tab'){event.preventDefault();close.focus();}});
+ // Shared modal guard suppresses backdrop clicks; only close after a stationary
+ // pointer down/up, never on down or drag. Keep the backdrop through the click.
+ let start=null;
+ overlay.addEventListener('pointerdown',event=>{start=event.target===overlay?[event.pointerId,event.clientX,event.clientY]:null;});
+ overlay.addEventListener('pointercancel',()=>{start=null;});
+ overlay.addEventListener('pointerup',event=>{const tap=start&&start[0]===event.pointerId&&event.target===overlay&&Math.hypot(event.clientX-start[1],event.clientY-start[2])<8;start=null;if(tap){event.preventDefault();setTimeout(()=>{if(overlay.isConnected)closeLastWorkout114();},0);}});
+ document.body.append(overlay);close.focus({preventScroll:true});
+}
+
 function render(){
 
 allExercisesCollapsed=allExercisesCollapsedByDay[day]??true;
@@ -358,6 +393,7 @@ list.length
 
 ?list.map((e,i)=>{
 
+const historyAvailable114=!!historyReference114(e);
 const checks=checksFor(day,i);
 const completion126=exerciseCompletion124(checks,+e.sets||1);
 const collapseKey=`${day}_${i}`;
@@ -383,9 +419,9 @@ Exerc. ${String(i+1).padStart(2,'0')} · ${esc(e.muscle)}
 
 <div class="meta exercise-meta"
 title="Equipamento: ${esc(e.equipment)} · Pegada: ${esc(e.grip)} · Execução: ${esc(e.execution)}${e.note?' · '+esc(e.note):''}">
-  <span><b>Equipamento:</b> ${esc(e.equipment)}</span>
-  <span><b>Pegada:</b> ${esc(e.grip)}</span>
-  <span><b>Execução:</b> ${esc(e.execution)}</span>
+  ${historyMeta114('Equipamento',e.equipment,'M6 3v18 M3 7v10 M18 3v18 M21 7v10 M6 12h12')}
+  ${historyMeta114('Pegada',e.grip,'M8 12V5a2 2 0 0 1 4 0v5-7a2 2 0 0 1 4 0v7-4a2 2 0 0 1 4 0v9c0 5-3 7-7 7h-2c-2 0-4-1-5-3l-3-6a2 2 0 0 1 3-2l2 3')}
+  ${historyMeta114('Execução',e.execution,'M3 12h18 M7 8l-4 4 4 4 M17 8l4 4-4 4')}
   ${e.note?`<span><b>Observação:</b> ${esc(e.note)}</span>`:''}
 </div>
 
@@ -394,6 +430,7 @@ title="Equipamento: ${esc(e.equipment)} · Pegada: ${esc(e.grip)} · Execução:
 
 <button type="button" class="iconbtn" onclick="editExercise(${i})" title="Editar" aria-label="Editar">✎</button>
 <button type="button" class="iconbtn replace-exercise-icon" onclick="replaceExercise(${i})" ${!structuralEditAllowed()?'disabled aria-disabled="true"':''} title="Substituir exercício" aria-label="Substituir exercício"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7h-9a4 4 0 0 0-4 4v2"/><path d="m4 10 3 3 3-3"/><path d="M4 17h9a4 4 0 0 0 4-4v-2"/><path d="m20 14-3-3-3 3"/></svg></button>
+<button type="button" class="iconbtn history-reference-btn" onclick="openLastWorkout114(${i},this)" ${historyAvailable114?'':'disabled aria-disabled="true"'} title="Último treino" aria-label="Consultar último treino" aria-haspopup="dialog" aria-controls="lastWorkoutDialog114"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2v10 M2 4v6 M19 2v10 M22 4v6 M5 7h14 M7 18l-3 3 3 3 M4 21h11a4 4 0 0 0 0-8h-2"/></svg></button>
 <button type="button" class="iconbtn" onclick="deleteExercise(${i})" ${(!structuralEditAllowed()||lastExerciseProtected())?'disabled aria-disabled="true"':''} title="Excluir exercício" aria-label="Excluir exercício"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg></button>
 
 </div>

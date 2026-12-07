@@ -37,6 +37,8 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+(new
   await rejects(()=>session.previewBackup(JSON.stringify({...exported,appSchema:999})));
   const target=structuredClone(exported);
   target.workouts.Segunda[0].loads=['30','35'];target.exerciseCatalog[0].loads=['30','35'];
+  const hist={id:'restore-history-114',trainingId:original.trainingLibrary.current.id,trainingName:original.trainingLibrary.current.name,day:'Segunda',week:'2026-11-29',startedAt:'2026-11-30T10:00:00.000Z',finishedAt:'2026-11-30T10:30:00.000Z',durationMs:1800000,exercises:[{exerciseId:'integration-a',exerciseName:'Supino integração',muscle:'Peitoral',equipment:'Barra',execution:'Bilateral',grip:'Pronada',measureUnit123:'kg',completedSets:[true,false],loads:['20',''],plannedLoads:[null,'25'],average:20}]};
+  target.completedWorkouts=[hist];
   target.futureAdjustments=[{id:'backup-note',ficha:original.trainingLibrary.current.id,exerciseId:'integration-a',day:null,text:'Ajuste do backup',done:false}];
   target.backupProfile={profileName:'Teste',profileBirth:'01/01/1990',profileHeight:'1,70',profileWeight:'70'};
   target.backupSettings.smartWorkoutUiState_v1=JSON.stringify({selectedDay:'Terça'});
@@ -52,10 +54,12 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+(new
   await session.retry();
   const after=session.storage.snapshot(),confirmed=session.confirmed();
   check(confirmed.workouts.Segunda[0].loads[0]==='30'&&confirmed.futureAdjustments[0].text==='Ajuste do backup','Dados restaurados');
+  check(JSON.stringify(confirmed.completedWorkouts[0].exercises[0].plannedLoads)==='[null,"25"]'&&confirmed.completedWorkouts[0].exercises[0].average===20,'Restauração efetiva preserva carga planejada separada');
   check(JSON.parse(after.values[P]).profileName==='Teste'&&JSON.parse(after.values.smartWorkoutUiState_v1).selectedDay==='Terça','Perfil e interface restaurados');
   check(after.values[R]===before.values[K]&&!confirmed.futureDraft&&!after.values[D]&&!after.values.smartWorkoutImportJournalV2,'Recuperação e limpeza atômicas');
   const revision=session.revision;session.close();repository=await MeuTreinoIndexedDB.open({name});({session}=await MeuTreinoStorageSession.open({repository,legacyStorage:localStorage,rules}));
   check(session.revision===revision&&session.confirmed().futureAdjustments[0].text==='Ajuste do backup','Reabrir restauração');
+  check(JSON.stringify(session.confirmed().completedWorkouts[0].exercises[0].plannedLoads)==='[null,"25"]','Planejadas duráveis após reabertura');
   const second=structuredClone(target);second.futureAdjustments[0].text='Não substituir';second.backupProfile.profileName='Outro';second.backupSettings.smartWorkoutUiState_v1=JSON.stringify({selectedDay:'Quarta'});
   await session.restoreBackup({raw:JSON.stringify(second),choices:{future:false,layout:false,profile:false},expectedRevision:session.revision,confirmed:true});
   const actual=session.confirmed(),metadata=session.storage.snapshot().values;
