@@ -208,6 +208,7 @@ function openLastWorkout114(index,anchor){
  // pointer down/up, never on down or drag. Keep the backdrop through the click.
  let start=null;
  overlay.addEventListener('pointerdown',event=>{start=event.target===overlay?[event.pointerId,event.clientX,event.clientY]:null;});
+ overlay.addEventListener('pointermove',event=>{if(start&&Math.hypot(event.clientX-start[1],event.clientY-start[2])>=8)start=null;});
  overlay.addEventListener('pointercancel',()=>{start=null;});
  overlay.addEventListener('pointerup',event=>{const tap=start&&start[0]===event.pointerId&&event.target===overlay&&Math.hypot(event.clientX-start[1],event.clientY-start[2])<8;start=null;if(tap){event.preventDefault();setTimeout(()=>{if(overlay.isConnected)closeLastWorkout114();},0);}});
  document.body.append(overlay);close.focus({preventScroll:true});
@@ -269,7 +270,7 @@ days.map(d=>{
   const statusIcon=completed?'<span class="day-completed-check" aria-hidden="true">✓</span>':inProgress?'<svg class="day134-clock" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>':'';
   const dayLabel=[dayText+(showTodayNotice?' É HOJE!':''),weekdayFull(d),d===todayWeekday?'Hoje':'',statusText,selected?'Selecionado':''].filter(Boolean).join(', ');
   return `<div class="day-item ${selected?'active':''} ${completed?'completed':''} ${finished?'finished':''} ${inProgress?'workout-in-progress':''}" data-day-item="${d}">
-    <button type="button" class="daybtn ${selected?'active':''} ${completed?'completed':''} ${inProgress?'workout-in-progress':''} ${showTodayNotice?'today-notice':''}" data-day="${d}" aria-pressed="${selected}" aria-label="${dayLabel}" ${d===todayWeekday?'aria-current="date"':''}><span class="day134-name"><span class="daybtn-label">${dayText}</span>${showTodayNotice?statusIcon:''}</span><span class="day134-status">${showTodayNotice?'<span class="day134-today" aria-hidden="true">É HOJE!</span>':statusIcon||'<span class="day134-dot" aria-hidden="true"></span>'}</span></button>
+    <button type="button" class="daybtn ${selected?'active':''} ${completed?'completed':''} ${inProgress?'workout-in-progress':''} ${showTodayNotice?'today-notice':''}" data-day="${d}" aria-pressed="${selected}" aria-label="${dayLabel}" ${d===todayWeekday?'aria-current="date"':''}><span class="day134-name"><span class="daybtn-label">${dayText}</span>${showTodayNotice?statusIcon:''}</span> <span class="day134-status">${showTodayNotice?'<span class="day134-today" aria-hidden="true">É HOJE!</span>':statusIcon||'<span class="day134-dot" aria-hidden="true"></span>'}</span></button>
   </div>`;
 }).join('');
 

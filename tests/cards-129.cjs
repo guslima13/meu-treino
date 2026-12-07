@@ -114,13 +114,16 @@ const path = require('node:path');
   for(const viewport of [{width:320,height:640},{width:360,height:640},{width:390,height:844},{width:844,height:390},{width:1280,height:800}]){
     const page=await browser.newPage({viewport,serviceWorkers:'block',reducedMotion:'reduce'});
     const errors=[];page.on('pageerror',e=>errors.push(String(e)));
+    await page.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));
     await page.goto('http://127.0.0.1:'+server.address().port+'/?auditoria-legado=1');
     await page.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
     // Usa a própria função render() para criar os cards de teste, sem tocar em dados reais.
     await page.evaluate(()=>{
       window.__testState129=JSON.stringify(state);
-      state.workouts[day]=[1,3,5].map((sets,i)=>({name:i===2?'Exercício com nome muito longo para validar espaço':'Supino reto '+i,muscle:'Peitoral',equipment:'Barra',grip:'Pronada',execution:'Bilateral',note:'',sets,loads:Array(sets).fill('20')}));
-      const e=state.workouts[day][0];state.completedWorkouts=[{id:'visual-reference',day,trainingId:state.trainingLibrary.current.id,trainingName:'Ficha histórica',finishedAt:'2026-11-30T11:00:00Z',startedAt:'2026-11-30T10:00:00Z',calendar:{date:'2026-11-30'},exercises:[{exerciseName:e.name,muscle:e.muscle,equipment:e.equipment,grip:e.grip,execution:e.execution,measureUnit123:exerciseUnit123(e,state),loads:['20','',''],completedSets:[true,false,false],plannedLoads:[null,'0','25']}]}];
+      day='Segunda';
+      const exercises=[1,3,5].map((sets,i)=>({id:'visual-card-'+i,name:i===2?'Exercício com nome muito longo para validar espaço':'Supino reto '+i,muscle:'Peitoral',equipment:'Barra',grip:'Pronada',execution:'Bilateral',note:'',sets,loads:Array(sets).fill('20')}));
+      const e=exercises[0];
+      if(!futureCommit(x=>{x.workouts[day]=structuredClone(exercises);x.exerciseCatalog=structuredClone(exercises);delete x.emptyNewLibrary;x.completedWorkouts=[{id:'visual-reference',day,week:'2026-11-29',trainingId:x.trainingLibrary.current.id,trainingName:'Ficha histórica',finishedAt:'2026-11-30T11:00:00Z',startedAt:'2026-11-30T10:00:00Z',durationMs:3600000,calendar:{date:'2026-11-30',week:'2026-11-29',zone:'UTC',dayStartAt:Date.parse('2026-11-30T00:00:00Z'),noticeAt:Date.parse('2026-11-30T23:30:00Z'),cutoffAt:Date.parse('2026-11-30T23:59:00Z')},exercises:[{exerciseId:e.id,exerciseName:e.name,muscle:e.muscle,equipment:e.equipment,grip:e.grip,execution:e.execution,measureUnit123:'kg',loads:['20','',''],completedSets:[true,false,false],plannedLoads:[null,'0','25'],average:20}]}];}))throw Error('Preparação da base visual inválida');
       allExercisesCollapsedByDay[day]=true;
       exerciseCollapseOverrides.clear();
       render();
@@ -145,6 +148,13 @@ const path = require('node:path');
     await modal.getByRole('button',{name:'Fechar',exact:true}).click();
     assert.equal(await modal.count(),0);
     assert.equal(await page.evaluate(()=>JSON.stringify(state)),before,'Consultation read-only');
+    assert.equal(await reference.evaluate(e=>document.activeElement===e),true,'Focus restored');
+    await reference.click();await modal.locator('h2').waitFor();
+    const scrollBefore=await page.evaluate(()=>scrollY);
+    await page.mouse.move(3,3);await page.mouse.wheel(0,500);
+    assert.equal(await page.evaluate(()=>scrollY),scrollBefore,'Background remains locked');
+    await page.mouse.click(3,3);await modal.waitFor({state:'detached'});
+    assert.equal(await reference.evaluate(e=>document.activeElement===e),true,'Outside tap restores focus');
     await page.evaluate(()=>toggleAllExerciseDetails());
     for(const card of await cards.all()){
       assert.equal(Math.round((await card.boundingBox()).height),262,'Expanded height');
