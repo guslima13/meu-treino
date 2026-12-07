@@ -852,7 +852,7 @@ const server=http.createServer((req,res)=>{
   await dialog.locator('[data-rest="start"]').click();await time(50);await remaining('00:45');
   await dialog.locator('[data-rest="start"]').click();await time(65);await remaining('00:30');
   await dialog.locator('[data-rest="close"]').click();
-  await time(95);await remaining('00:00');assert.equal(await button.locator('span').textContent(),'Concluído');
+  await time(95);await remaining('00:00');assert.equal(await button.locator('.rest-dock-label').textContent(),'Descanso concluído');assert.equal(await button.evaluate(e=>e.classList.contains('rest-complete')),true);
   await button.click();await dialog.locator('[data-seconds="30"]').click();await remaining('00:30');
   await dialog.locator('[data-rest="restart"]').click();await time(105);await remaining('00:20');
   await dialog.locator('[data-rest="cancel"]').click();await remaining('00:30');
