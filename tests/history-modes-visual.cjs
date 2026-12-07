@@ -57,9 +57,9 @@ function serve(dir){return http.createServer((req,res)=>{const pathname=new URL(
   if(v.strict){
    const before=await page.evaluate(()=>structuredClone(state));
    await page.evaluate(()=>editExercise(0));await page.locator('#modal').waitFor({state:'visible'});
-   assert.equal(await page.locator('#fSets').isDisabled(),true);assert.equal(await page.locator('#fNote').isDisabled(),true);
-   await page.locator('#editLoad0').fill('27');await page.locator('#exerciseForm button[type=submit]').click();await page.waitForFunction(()=>!MeuTreinoWorkoutUI.busy&&!document.getElementById('modal').classList.contains('open')&&state.workouts.Quinta[0].loads[0]==='27');
-   const after=await page.evaluate(()=>structuredClone(state));assert.deepEqual(after.completedWorkouts,before.completedWorkouts);assert.deepEqual(after.exerciseCatalog,before.exerciseCatalog);assert.deepEqual(after.workouts.Quinta[0],{...before.workouts.Quinta[0],loads:['27',...before.workouts.Quinta[0].loads.slice(1)]});
+   assert.equal(await page.locator('#fSets').isDisabled(),false);assert.equal(await page.locator('#fNote').isDisabled(),true);
+   await page.locator('#increaseSetsBtn').click();assert.equal(await page.locator('#fSets').inputValue(),'4');await page.locator('#editLoad0').fill('27');await page.locator('#editLoad3').fill('35');await page.locator('#exerciseForm button[type=submit]').click();await page.waitForFunction(()=>!MeuTreinoWorkoutUI.busy&&!document.getElementById('modal').classList.contains('open')&&state.workouts.Quinta[0].loads[0]==='27');
+   const after=await page.evaluate(()=>structuredClone(state));assert.deepEqual(after.completedWorkouts,before.completedWorkouts);assert.deepEqual(after.exerciseCatalog,before.exerciseCatalog);assert.deepEqual(after.workouts.Quinta[0],{...before.workouts.Quinta[0],sets:4,loads:['27',...before.workouts.Quinta[0].loads.slice(1),'35']});
    await page.evaluate(()=>{openFuturePage();futureGoDay('Quinta');});assert.equal(await page.locator('#futureCards .future-card').first().locator('.history-meta-icon').count(),3);await capture('ajustes-futuros');await page.evaluate(()=>closeFuturePage());
   }
   await page.evaluate(()=>openPerformance114());await page.locator('#performancePage114').waitFor({state:'visible'});await capture('desempenho');
@@ -74,6 +74,7 @@ function serve(dir){return http.createServer((req,res)=>{const pathname=new URL(
   await page.evaluate(()=>toggleSet(0,0,true));await page.waitForFunction(()=>state.weeklyChecks[state.sessions.Quinta.week].Quinta_0?.[0]===true&&!MeuTreinoWorkoutUI.busy);
   await page.clock.setFixedTime(new Date('2026-12-03T15:00:15Z'));await page.waitForFunction(()=>document.querySelector('#restTimerButton b').textContent==='00:45');
   await page.evaluate(()=>window.scrollTo(0,0));await capture('cronometro');
+  if(v.strict){const before=await page.evaluate(()=>structuredClone(state));await page.evaluate(()=>editExercise(0));assert.equal(await page.locator('#fSets').isDisabled(),false);assert.equal(await page.locator('#fNote').isDisabled(),true);await page.locator('#decreaseSetsBtn').click();await page.locator('#editLoad0').fill('28');await page.locator('#exerciseForm button[type=submit]').click();await page.waitForFunction(()=>!MeuTreinoWorkoutUI.busy&&!document.getElementById('modal').classList.contains('open')&&state.workouts.Quinta[0].sets===3);const after=await page.evaluate(()=>structuredClone(state));assert.deepEqual(after.sessions.Quinta.performedLoads,before.sessions.Quinta.performedLoads);assert.deepEqual(after.completedWorkouts,before.completedWorkouts);assert.equal(after.weeklyChecks[after.sessions.Quinta.week].Quinta_0[0],true);assert.equal(after.workouts.Quinta[0].loads[0],'28');}
  }else if(mode==='edicao'){
   await page.evaluate(()=>beginWorkoutEditing());await page.waitForFunction(()=>!!state.editRollback&&editingWorkout&&!MeuTreinoWorkoutUI.busy);
  }else{

@@ -129,11 +129,20 @@ function normalizeTimeInput(input){
 function boundedExerciseSetCount139(value,reference){
   return Math.max(1,Math.min(Math.max(5,Number(reference)||1),Math.trunc(Number(value)||1)));
 }
+function minimumCardSets151(source,targetDay,index){
+ const session=source.sessions?.[targetDay];
+ if(!isWorkoutOpenStatus(session?.status)&&actionDeadline(session)<=Date.now())return 1;
+ const marks=source.weeklyChecks?.[session.week||weekKey()]?.[targetDay+'_'+index]||[];
+ const recorded=session.performedLoads?.[source.workouts?.[targetDay]?.[index]?.id]||{};
+ return Math.max(1,...marks.map((done,j)=>done===true?j+1:1),...Object.keys(recorded).filter(k=>/^\d+$/.test(k)).map(k=>Number(k)+1));
+}
+function formMinimumSets151(){return !catalogEditing&&editIndex!==null?minimumCardSets151(state,day,editIndex):1;}
 function applyExerciseSetFields139(loads,count,writeValue=true){
+  count=Math.max(formMinimumSets151(),count);
   if(writeValue) fSets.value=count;
   // Mantém as cargas existentes; novas séries recebem campos vazios.
   renderLoadFields(loads,count);
-  document.getElementById('decreaseSetsBtn').disabled=count<=1;
+  document.getElementById('decreaseSetsBtn').disabled=count<=formMinimumSets151();
   document.getElementById('increaseSetsBtn').disabled=count>=5;
 }
 
@@ -333,8 +342,9 @@ function syncExerciseIdentityLock(){
  const editingCard=editIndex!==null&&!catalogEditing;const loadsOnly=editingCard&&!structuralEditAllowed();
  for(const field of [fName,fMuscle,fEquipment,fEquipmentEdit,fExecution,fGrip]){field.disabled=blocked||(editingCard&&(field===fName||!structuralEditAllowed()));field.setAttribute('aria-disabled',String(field.disabled));if(field.tagName==='SELECT')refreshStyledSelect(field);}
  fDay.disabled=!!catalogEditing||editIndex===null||!structuralEditAllowed();if(fDay.disabled)fDay.value=catalogEditing?findExerciseWorkoutDay(catalogEditing):editIndex===null?(buildAddDay||findExerciseWorkoutDay(source)):day;refreshStyledSelect(fDay);syncEditDayButton();
- fNameSelect.disabled=false;refreshStyledSelect(fNameSelect);fSets.disabled=blocked||loadsOnly;
- document.getElementById('decreaseSetsBtn').disabled=blocked||loadsOnly||Number(fSets.value)<=1;document.getElementById('increaseSetsBtn').disabled=blocked||loadsOnly||Number(fSets.value)>=5;
+ fNameSelect.disabled=false;refreshStyledSelect(fNameSelect);fSets.disabled=blocked&&!editingCard;
+ fSets.min=String(formMinimumSets151());
+ document.getElementById('decreaseSetsBtn').disabled=fSets.disabled||Number(fSets.value)<=formMinimumSets151();document.getElementById('increaseSetsBtn').disabled=fSets.disabled||Number(fSets.value)>=5;
  fNote.disabled=blocked||loadsOnly;
 }
 
@@ -567,18 +577,24 @@ function prepareFichaCard(source,targetDay,input,{adding=false,index=null}={}){
  return source;
 }
 
-// Load-only edits in the ordinary card dialog are atomic; never overwrite
-// performedLoads, catalog defaults, sets, notes, identity or historical records.
+// Atomic edits to planned series and loads; never change completed records,
+// performedLoads, catalog defaults, notes or identity.
 function prepareFichaLoads151(source,targetDay,index,input){
- const old=source.workouts?.[targetDay]?.[index];
- if(!old||!Number.isInteger(index)||!input||input.id!==old.id||source.buildMode||source.editRollback||source.buildRollback||!Array.isArray(input.loads)||input.loads.length!==Number(old.sets)||input.loads.some(v=>typeof v!=='string'||v.trim()&&!validUnitValue123(v,exerciseUnit123(old,source))))throw Error('Cargas inválidas');
- if(Object.values(source.sessions||{}).some(s=>isWorkoutOpenStatus(s?.status)&&s!==source.sessions?.[targetDay]))throw Error('Treino indisponível');
+ const old=source.workouts?.[targetDay]?.[index],count=input?.sets;
+ if(!old||!Number.isInteger(index)||!input||input.id!==old.id||source.buildMode||source.editRollback||source.buildRollback||!Number.isInteger(count)||count<1||count>Math.max(5,Number(old.sets)||1)||!Array.isArray(input.loads)||input.loads.length!==count||input.loads.some(v=>typeof v!=='string'||v.trim()&&!validUnitValue123(v,exerciseUnit123(old,source))))throw Error('Séries ou cargas inválidas');
  const session=source.sessions?.[targetDay];
  if(isWorkoutOpenStatus(session?.status)&&Date.now()>=+workoutDeadline(session))throw Error('Treino indisponível');
- if(actionDeadline(session)>Date.now()&&!isWorkoutOpenStatus(session?.status))throw Error('Treino protegido');
- const next=Array.from({length:Number(old.sets)},(_,j)=>{const prior=String(old.loads?.[j]??'');const value=input.loads[j];return value===prior?old.loads?.[j]??'':value;});
- if(eq(next,old.loads||[]))return false;
- old.loads=next;return true;
+ if(count<minimumCardSets151(source,targetDay,index))throw Error('Não é possível retirar uma série já realizada. Desmarque-a antes, se necessário.');
+ const next=Array.from({length:count},(_,j)=>{const prior=String(old.loads?.[j]??'');const value=input.loads[j];return value===prior?old.loads?.[j]??'':value;});
+ if(count===Number(old.sets)&&eq(next,old.loads||[]))return false;
+ // In-flight/reopenable session uses its original week. Never touch past
+ // weekly data for ordinary plan changes; finalized history stays immutable.
+ const live=isWorkoutOpenStatus(session?.status)||actionDeadline(session)>Date.now();
+ const wk=live?(session.week||weekKey()):weekKey(),data=source.weeklyChecks?.[wk],k=targetDay+'_'+index;
+ if(Array.isArray(data?.[k])&&count!==Number(old.sets)){
+  if(live||session?.status!=='finished')data[k]=Array.from({length:count},(_,j)=>data[k][j]===true);
+ }
+ old.sets=count;old.loads=next;return true;
 }
 
 function saveExercise(ev){
@@ -586,7 +602,7 @@ function saveExercise(ev){
  const old=formOriginal();if(!old)return;
  const adding=editIndex===null;
  if(!adding&&!structuralEditAllowed()){
-  const e={id:old.id,loads:readLoadFields()};
+  const e={id:old.id,sets:Number(fSets.value),loads:readLoadFields()};
   const done=()=>{hideUndo();closeModal();auditRenderNavigation();};
   if(globalThis.MeuTreinoWorkoutUI?.active){globalThis.MeuTreinoWorkoutUI.route('editCard',{targetDay:day,destination:day,exercise:e,index:editIndex,confirmed:true,selectedDay:day},done);return;}
   try{if(prepareFichaLoads151(state,day,editIndex,e)!==false&&!save('card'))return;done();}catch(err){showCatalogNotice('Editar exercício',err.message);}return;
