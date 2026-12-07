@@ -168,3 +168,6 @@ test('balanço usa exclusivamente a finalização manual confirmada corresponden
  x.sessions.Terça.status='finished';x.completedWorkouts.push({...w,id:'ambiguous'});assert.equal(H.manualFinishSummary(x,receipt),null);
  assert.equal(H.manualFinishSummary(x,{...receipt,replacementId:w.id}).id,w.id);
 });
+
+test('legacy exact recorded variation can be consulted without claiming an unverified unit',()=>{const e=ex({variationSignature:JSON.stringify(['supino reto','peitoral','barra','bilateral','pronada'])});delete e.plannedLoads;const w=rec('legacy','2026-11-30',[e]);delete w.calendar;const s=state(w),before=JSON.stringify(s);const r=H.reference(s,current,'kg');assert.equal(r.workoutId,'legacy');assert.equal(r.unitVerified,false);assert.equal(r.series[0].value,'20');assert.equal(H.reference(s,current,'time'),null);assert.equal(H.reference(s,{...current,grip:'Supinada'},'kg'),null);assert.equal(JSON.stringify(s),before);});
+test('undated sessions remain consultable, without assigning a calendar date',()=>{const w=rec('legacy','2026-11-30');delete w.calendar;const x=state(w),before=JSON.stringify(x);const q=H.query(x,{year:2026,month:12});assert.equal(q.sessions,0);assert.equal(q.undatedRecords.length,1);assert.equal(q.undatedRecords[0].finishedAt,w.finishedAt);assert.equal(q.undatedRecords[0].date,null);assert.equal(JSON.stringify(x),before);});
