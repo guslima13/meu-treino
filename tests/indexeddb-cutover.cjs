@@ -121,7 +121,7 @@ const server=http.createServer((req,res)=>{
  // day. Independently construct the expected changes; compare every other
  // field, the prior raw recovery, the exact revision count, and the full
  // envelope on subsequent offline reopening. Never accept arbitrary diffs.
- function assertFeatureUpgrade(before,after,nowISO,{legacy147=false}={}){
+ function assertFeatureUpgrade(before,after,nowISO,{legacyConfirmedWorkout=false}={}){
   const expected=structuredClone(before), prior=JSON.parse(before.values[K]), next=structuredClone(prior);
   const now=new Date(nowISO), date=nowISO.slice(0,10), dayStartAt=Date.parse(date+'T00:00:00Z');
   const dayIndex=now.getUTCDay(), weekday=['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'][dayIndex];
@@ -131,10 +131,10 @@ const server=http.createServer((req,res)=>{
   if(JSON.stringify(prior.performanceDays114?.[date])!==JSON.stringify(observation)){
    (next.performanceDays114||={})[date]=observation;
    next.appSchema=114;
-   // Only the 1.1.47 fixture contains a confirmed legacy workout. Its
+   // The 1.1.47 and 1.1.48 fixtures contain a confirmed legacy workout. Their
    // preexisting domain normalization enriches the exercise snapshot
    // using the historical attributes, never the current catalog.
-   if(legacy147){
+   if(legacyConfirmedWorkout){
     assert.equal(next.completedWorkouts.length,1);
     assert.equal(next.completedWorkouts[0].exercises.length,1);
     const e=next.completedWorkouts[0].exercises[0];
@@ -707,7 +707,7 @@ const server=http.createServer((req,res)=>{
   assert.equal(await page.evaluate(()=>localStorage.getItem('meuTreinoMigrationGuardV1')),guardBefore);
   assert.equal(await page.locator('#storageDetails.summary-page').count(),1);
   assert.match(await page.locator('.menu-version').textContent(),/1\.1\.49/);
-  const upgraded=assertFeatureUpgrade(before,await rawRead(page),'2026-12-04T08:00:00Z',{legacy147:true});assert.deepEqual(await sourceRead(page),legacyBefore);
+  const upgraded=assertFeatureUpgrade(before,await rawRead(page),'2026-12-04T08:00:00Z',{legacyConfirmedWorkout:true});assert.deepEqual(await sourceRead(page),legacyBefore);
   assert.equal(await page.evaluate(async()=>{const keys=await caches.keys();const other=await caches.open('outro-app-cache');return keys.includes('meu-treino-v60')&&!keys.includes('meu-treino-v58')&&await (await other.match(new URL('other',location.href)))?.text()==='preservar';}),true);
   await page.close();await current147UpdateCtx.setOffline(true);
   const reopened=await current147UpdateCtx.newPage();await reopened.clock.setFixedTime(new Date('2026-12-04T08:00:00Z'));
@@ -751,8 +751,10 @@ const server=http.createServer((req,res)=>{
   assert.equal(await page.evaluate(()=>localStorage.getItem('meuTreinoMigrationGuardV1')),guardBefore);
   assert.equal(await page.locator('#storageDetails.summary-page').count(),1);
   assert.match(await page.locator('.menu-version').textContent(),/1\.1\.49/);
-  const upgraded=assertFeatureUpgrade(before,await rawRead(page),'2026-12-04T08:00:00Z');assert.deepEqual(await sourceRead(page),legacyBefore);
-  assert.deepEqual(await page.evaluate(()=>state.completedWorkouts),oldHistory);
+  const upgraded=assertFeatureUpgrade(before,await rawRead(page),'2026-12-04T08:00:00Z',{legacyConfirmedWorkout:true});assert.deepEqual(await sourceRead(page),legacyBefore);
+  const expectedHistory=structuredClone(oldHistory);
+  expectedHistory[0].exercises[0].evolutionAttributesSnapshot={equipment:'Barra',execution:'Bilateral',muscle:'Peitoral'};
+  assert.deepEqual(await page.evaluate(()=>state.completedWorkouts),expectedHistory);
   assert.equal(await page.locator('#settingsPage').count(),1);
   assert.equal(await page.locator('#weightEvolution').count(),1);
   assert.equal(await page.evaluate(async()=>{const keys=await caches.keys();const other=await caches.open('outro-app-cache');return keys.includes('meu-treino-v60')&&!keys.includes('meu-treino-v59')&&await (await other.match(new URL('other',location.href)))?.text()==='preservar';}),true);
