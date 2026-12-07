@@ -1,7 +1,7 @@
 // Real browser captures of the actual committed HTML, with isolated synthetic data.
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict'),{execFileSync}=require('node:child_process');
 const playwright=require('playwright'),engine=process.argv[2]||'chromium',root=path.resolve(__dirname,'..');
-const baseline='a36cd2efba3219e1ef032b385c5c21e0d06eca7b';
+const baseline='0d85b1d9efb846543fd5ca8f96fc31b150212341';
 const out=path.join(root,'audit-visual-evidence',engine);fs.mkdirSync(out,{recursive:true});
 const manifest=[];
 function serve(dir){return http.createServer((req,res)=>{const pathname=new URL(req.url,'http://localhost').pathname,file=path.resolve(dir,'.'+(pathname==='/'?'/index.html':pathname));if(!file.startsWith(dir+path.sep))return res.writeHead(403).end();try{res.writeHead(200,{'Content-Type':({'.html':'text/html; charset=utf-8','.js':'text/javascript','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.ico':'image/x-icon'})[path.extname(file)]||'application/octet-stream'});res.end(fs.readFileSync(file));}catch{return res.writeHead(404).end();}});}
@@ -54,13 +54,22 @@ function serve(dir){return http.createServer((req,res)=>{const pathname=new URL(
  };
  if(mode==='ativo'){
   await check('normal');
+  if(v.strict){
+   const before=await page.evaluate(()=>structuredClone(state));
+   await page.evaluate(()=>editExercise(0));await page.locator('#modal').waitFor({state:'visible'});
+   assert.equal(await page.locator('#fSets').isDisabled(),true);assert.equal(await page.locator('#fNote').isDisabled(),true);
+   await page.locator('#editLoad0').fill('27');await page.locator('#exerciseForm button[type=submit]').click();await page.waitForFunction(()=>!MeuTreinoWorkoutUI.busy&&!document.getElementById('modal').classList.contains('open')&&state.workouts.Quinta[0].loads[0]==='27');
+   const after=await page.evaluate(()=>structuredClone(state));assert.deepEqual(after.completedWorkouts,before.completedWorkouts);assert.deepEqual(after.exerciseCatalog,before.exerciseCatalog);assert.deepEqual(after.workouts.Quinta[0],{...before.workouts.Quinta[0],loads:['27',...before.workouts.Quinta[0].loads.slice(1)]});
+   await page.evaluate(()=>{openFuturePage();futureGoDay('Quinta');});assert.equal(await page.locator('#futureCards .future-card').first().locator('.history-meta-icon').count(),3);await capture('ajustes-futuros');await page.evaluate(()=>closeFuturePage());
+  }
   await page.evaluate(()=>openPerformance114());await page.locator('#performancePage114').waitFor({state:'visible'});await capture('desempenho');
   const perf=page.locator('#performancePage114');const legacy=perf.locator('#performanceUndatedButton114');
   if(await legacy.isVisible()){await legacy.scrollIntoViewIfNeeded();await legacy.click();await page.locator('#performanceDetails114').waitFor({state:'visible'});await capture('historico-sem-data');await page.locator('#performanceDetails114').getByRole('button',{name:'Fechar',exact:true}).click();}
   const details=perf.locator('.evolution-info summary');if(await details.isVisible()){await details.scrollIntoViewIfNeeded();await capture('rodape-recolhido');await details.click();await capture('rodape-expandido');}
   await page.evaluate(()=>closePerformance114());
   await page.evaluate(()=>openSettings());await page.locator('#settingsPage').waitFor({state:'visible'});await capture('configuracoes');
-  await page.locator('#restTimerMode').evaluate(e=>{e.value='auto';e.dispatchEvent(new Event('change',{bubbles:true}));});await page.locator('#settingsSave').click();await page.evaluate(()=>{cancelSettings();closeHeaderMenu();});
+  if(v.strict){for(const [id,val] of [['settingsCards','open'],['settingsProgress','open']])await page.locator('#'+id).evaluate((e,v)=>{e.value=v;e.dispatchEvent(new Event('change',{bubbles:true}));},val);}
+  await page.locator('#restTimerMode').evaluate(e=>{e.value='auto';e.dispatchEvent(new Event('change',{bubbles:true}));});await page.locator('#settingsSave').click();if(v.strict){await page.locator('#settingsPage').waitFor({state:'hidden'});assert.equal(await cards.first().evaluate(e=>e.classList.contains('is-collapsed')),false);assert.equal(await page.locator('#progressOverviewContent').isVisible(),true);}else await page.evaluate(()=>{cancelSettings();closeHeaderMenu();});
   await page.evaluate(()=>MeuTreinoWorkoutUI.route('start',{targetDay:'Quinta',selectedDay:'Quinta'}));await page.waitForFunction(()=>state.sessions.Quinta?.status==='active'&&!MeuTreinoWorkoutUI.busy);
   await page.evaluate(()=>toggleSet(0,0,true));await page.waitForFunction(()=>state.weeklyChecks[state.sessions.Quinta.week].Quinta_0?.[0]===true&&!MeuTreinoWorkoutUI.busy);
   await page.clock.setFixedTime(new Date('2026-12-03T15:00:15Z'));await page.waitForFunction(()=>document.querySelector('#restTimerButton b').textContent==='00:45');

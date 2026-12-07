@@ -32,7 +32,7 @@ const server=http.createServer((req,res)=>{const p=path.resolve(root,'.'+(new UR
  await choose('auto');assert.equal(await dock.isVisible(),false);
  await page.evaluate(()=>MeuTreinoWorkoutUI.route('start',{targetDay:'Quinta',selectedDay:'Quinta'}));await page.waitForFunction(()=>state.sessions.Quinta?.status==='active'&&!MeuTreinoWorkoutUI.busy);
  await dock.waitFor({state:'visible'});const position=await dock.evaluate(e=>({position:getComputedStyle(e).position,rect:e.getBoundingClientRect().toJSON(),width:innerWidth,height:innerHeight}));
- assert.equal(position.position,'fixed');assert.ok(position.rect.left>=0&&position.rect.right<=position.width+1&&Math.abs(position.rect.bottom-position.height)<=1);
+ assert.equal(position.position,'fixed');assert.ok(position.rect.height<=64,'Dock compact without shrinking 44px controls');assert.ok((await toggle.boundingBox()).height>=44);assert.ok(position.rect.left>=0&&position.rect.right<=position.width+1&&Math.abs(position.rect.bottom-position.height)<=1);
  assert.equal(await page.locator('#startWorkoutBtn #restTimerButton').count(),0);
  await page.evaluate(()=>toggleSet(0,0,true));await page.waitForFunction(()=>state.weeklyChecks[state.sessions.Quinta.week].Quinta_0?.[0]===true&&!MeuTreinoWorkoutUI.busy);
  await page.waitForFunction(()=>document.getElementById('restTimerToggle').getAttribute('aria-label')==='Pausar descanso');
