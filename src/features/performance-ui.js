@@ -1,6 +1,6 @@
 
 /* Independent, read-only page. All summaries use the confirmed history API. */
-const performance114={period:'month',year:0,month:0,ficha:null,metric:'sessions',scroll:0,mainInert:false};
+const performance114={period:'month',year:0,month:0,ficha:null,metric:'sessions',scroll:0,background:[]};
 const performanceMonths114=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 const performanceShort114=['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
 const performanceStatus114={complete:'Completo',partial:'Parcial',missed:'Previsto e não realizado',rest:'Sem treino previsto',running:'Em andamento',unknown:'Sem registro suficiente',future:'Data futura',pending:'Previsto para hoje'};
@@ -73,7 +73,7 @@ function performanceGraph114(snapshot){
  const max=metric==='percent'?100:Math.max(1,...points.map(p=>p.s[metric]??0));
  const label=(v)=>v===null?'—':metric==='percent'?performancePercent114(v):metric==='durationMs'?performanceDuration114(v):String(v);
  const short=(v)=>v===null?'—':metric==='durationMs'?(Math.round(v/360000)/10).toLocaleString('pt-BR')+'h':label(v);
- return '<div class="performance-chart-scroll"><div class="performance-chart '+(annual?'annual':'total')+'" style="--performance-bars:'+points.length+'" aria-label="Gráfico de '+esc(performanceEl114('performanceMetric114').selectedOptions[0].textContent)+'">'+points.map(p=>{const v=p.s[metric],height=v===null?0:Math.min(100,Math.max(0,100*v/max));return '<button type="button" class="performance-bar'+(v===null?' unknown':'')+'" data-performance-bar="'+p.key+'" title="'+esc(p.label+': '+label(v))+'" aria-label="'+esc(p.label+': '+label(v)+'; abrir '+(annual?'mês':'ano'))+'"><span class="performance-bar-track"><span class="performance-bar-fill" style="height:'+height+'%"></span></span><span class="performance-bar-value">'+esc(short(v))+'</span><span class="performance-bar-label">'+p.label+'</span></button>';}).join('')+'</div></div>'+(metric==='percent'?'<p class="performance-chart-note">Escala: 0–100%. — Sem denominador registrado.</p>':'<p class="performance-chart-note">Escala relativa ao maior valor do período.</p>');
+ return '<div class="performance-chart-scroll"><div class="performance-chart '+(annual?'annual':'total')+'" style="--performance-bars:'+points.length+'" aria-label="Gráfico de '+esc(performanceEl114('performanceMetric114').selectedOptions[0].textContent)+'">'+points.map(p=>{const v=p.s[metric],height=v===null?0:Math.min(100,Math.max(0,100*v/max));return '<button type="button" class="performance-bar'+(v===null?' unknown':'')+'" data-performance-bar="'+p.key+'" title="'+esc(p.label+': '+label(v))+'" aria-label="'+esc(short(v)+' '+p.label+'; '+label(v)+'; abrir '+(annual?'mês':'ano'))+'"><span class="performance-bar-track"><span class="performance-bar-fill" style="height:'+height+'%"></span></span><span class="performance-bar-value">'+esc(short(v))+'</span><span class="performance-bar-label">'+p.label+'</span></button>';}).join('')+'</div></div>'+(metric==='percent'?'<p class="performance-chart-note">Escala: 0–100%. — Sem denominador registrado.</p>':'<p class="performance-chart-note">Escala relativa ao maior valor do período.</p>');
 }
 function renderPerformance114(){
  const page=performanceEl114('performancePage114');if(!page||page.hidden||performanceEl114('performanceDetails114'))return;
@@ -98,8 +98,12 @@ function renderPerformance114(){
 }
 function openPerformance114(){
  const page=performanceEl114('performancePage114');if(!page||!page.hidden||globalThis.MeuTreinoStartupPending||tabConflict||workoutStorageReadBlocked||unsaved110)return;
- const now=new Date();Object.assign(performance114,{period:'month',year:now.getFullYear(),month:now.getMonth()+1,ficha:null,metric:'sessions',scroll:window.scrollY,mainInert:document.querySelector('main')?.inert||false});
- const main=document.querySelector('main');if(main)main.inert=true;
+ const now=new Date();Object.assign(performance114,{period:'month',year:now.getFullYear(),month:now.getMonth()+1,ficha:null,metric:'sessions',scroll:window.scrollY,background:[]});
+ const main=document.querySelector('main');
+ // The fixed page itself lives inside main. Disable only sibling branches,
+ // not an ancestor of the interactive page or a newly appended modal.
+ const block=el=>{performance114.background.push([el,el.inert]);el.inert=true;};
+ if(main?.contains(page)){for(let node=page;node&&node!==main;node=node.parentElement)for(const sibling of node.parentElement.children)if(sibling!==node)block(sibling);}else if(main)block(main);
  page.hidden=false;document.body.classList.add('summary-page-open');
  renderPerformance114();page.scrollTop=0;performanceEl114('performanceBack114').focus({preventScroll:true});
 }
@@ -108,7 +112,7 @@ function closePerformance114(){
  if(performanceEl114('performanceDetails114')){closePerformanceDetails114();return;}
  page.querySelectorAll('.styled-select-menu').forEach(m=>closeStyledSelectMenu(m));
  page.hidden=true;document.body.classList.remove('summary-page-open');
- const main=document.querySelector('main');if(main)main.inert=performance114.mainInert;
+ for(const [el,prior] of performance114.background)if(el.isConnected)el.inert=prior;performance114.background=[];
  performanceEl114('headerMenuTrigger')?.focus({preventScroll:true});window.scrollTo(0,performance114.scroll);
 }
 (function(){

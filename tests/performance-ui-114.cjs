@@ -30,6 +30,8 @@ const server=http.createServer((req,res)=>{const p=path.resolve(root,'.'+(new UR
  const order=await page.locator('#headerMenu .header-menu-item .menu-item-title').allTextContents();assert.equal(order[order.indexOf('MINHA EVOLUÇÃO')+1],'MEU DESEMPENHO');assert.equal(order[order.indexOf('MEU DESEMPENHO')+1],'AJUSTES FUTUROS');
  await item.click();const panel=page.locator('#performancePage114'),stats=panel.locator('#performanceMetrics114 strong'),period=panel.locator('#performancePeriodTitle114');
  assert.equal(await period.textContent(),'Dezembro de 2026');
+ assert.equal(await panel.evaluate(e=>!!e.closest('[inert]')),false,'Page remains interactive');
+ assert.equal(await menu.evaluate(e=>!!e.closest('[inert]')),true,'Workout behind page is inert');
  assert.deepEqual(await stats.allTextContents(),['2','1','2h 0min','1h 0min','3/4','75%']);
  const day=d=>panel.locator('[data-performance-date="'+d+'"]');
  assert.match(await day('2026-12-01').getAttribute('class'),/partial/);assert.match(await day('2026-12-02').getAttribute('class'),/missed/);assert.match(await day('2026-12-04').getAttribute('class'),/future/);
@@ -50,7 +52,7 @@ const server=http.createServer((req,res)=>{const p=path.resolve(root,'.'+(new UR
  await page.addScriptTag({path:require.resolve('axe-core/axe.min.js')});const axe=async(sel)=>page.evaluate(async s=>(await window.axe.run(document.querySelector(s),{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}})).violations.filter(v=>['serious','critical'].includes(v.impact)).map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)})),sel);
  assert.deepEqual(await axe('#performancePage114'),[]);
  await day('2026-12-01').click();assert.deepEqual(await axe('#performanceDetails114'),[]);await modal.getByRole('button',{name:'Fechar',exact:true}).click();
- await panel.locator('#performanceBack114').click();await panel.waitFor({state:'hidden'});assert.equal(await page.evaluate(()=>document.querySelector('main').inert),false);
+ await panel.locator('#performanceBack114').click();await panel.waitFor({state:'hidden'});assert.equal(await page.evaluate(()=>document.querySelector('main').inert),false);assert.equal(await menu.evaluate(e=>!!e.closest('[inert]')),false);
  assert.equal(await page.evaluate(()=>JSON.stringify(state.completedWorkouts)),before,'Consultation must not change history');
  await page.evaluate(()=>MeuTreinoWorkoutUI.route('start',{targetDay:'Quinta',selectedDay:'Quinta'}));await page.waitForFunction(()=>state.sessions.Quinta?.status==='active'&&!MeuTreinoWorkoutUI.busy);
  await page.evaluate(()=>openPerformance114());assert.match(await day('2026-12-03').getAttribute('class'),/running/);assert.deepEqual(await stats.allTextContents(),['2','1','2h 0min','1h 0min','3/4','75%']);
