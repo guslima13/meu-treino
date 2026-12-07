@@ -53,6 +53,7 @@ function serve(dir){return http.createServer((req,res)=>{const pathname=new URL(
   manifest.push({commit:v.sha,viewport,mode,label,available,visible,readOnly:available&&visible});
  };
  if(mode==='ativo'){
+  if(v.strict){await page.evaluate(()=>openSummaryPage());await page.locator('#summaryPage').waitFor({state:'visible'});const dayCard=page.locator('.summary-day-card').filter({has:page.locator('h3',{hasText:'Quinta'})});await dayCard.locator('summary').click();const equipment=dayCard.locator('.summary-exercise-row .summary-equipment');assert.equal(await equipment.count(),2);assert.deepEqual(await equipment.allTextContents(),['Barra','Barra']);assert.deepEqual(await equipment.evaluateAll(es=>es.map(e=>getComputedStyle(e).color)),['rgb(215, 255, 0)','rgb(215, 255, 0)']);await capture('resumo-equipamentos');await page.evaluate(()=>closeSummaryPage());}
   await check('normal');
   if(v.strict){
    await page.evaluate(()=>{const form=document.getElementById('exerciseForm');let submissions=0;const intercept=e=>{if(e.target===form){submissions++;e.preventDefault();e.stopImmediatePropagation();}};document.addEventListener('submit',intercept,true);try{const submit=()=>form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));auditRememberForm(form.id);submit();submit();if(submissions!==1)throw Error('Duplicate submission in same opening not blocked');auditRememberForm(form.id);submit();if(submissions!==2)throw Error('New opening incorrectly blocked');}finally{document.removeEventListener('submit',intercept,true);}});
