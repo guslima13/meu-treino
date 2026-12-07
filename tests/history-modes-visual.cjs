@@ -15,7 +15,7 @@ function serve(dir){return http.createServer((req,res)=>{const pathname=new URL(
  for(const viewport of [{width:390,height:844},...(v.strict?[{width:320,height:640}]:[])]){
  for(const mode of ['ativo','edicao','construcao']){
  const ctx=await browser.newContext({viewport,timezoneId:'UTC',reducedMotion:'reduce',serviceWorkers:'block',deviceScaleFactor:1});try{
- const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(String(e)));page.setDefaultTimeout(15000);
+ const page=await ctx.newPage(),errors=[],warnings=[];page.on('pageerror',e=>errors.push(String(e)));page.on('console',m=>{if(m.type()==='warning'||m.type()==='error')warnings.push(m.text());});page.setDefaultTimeout(15000);
  await page.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));
  const ready=async()=>{await page.locator('#mtSessionGate').waitFor({state:'hidden',timeout:20000});await page.waitForFunction(()=>MeuTreinoWorkoutUI.active&&!MeuTreinoWorkoutUI.busy);};
  const settled=()=>page.waitForFunction(()=>!MeuTreinoWorkoutUI.busy);
@@ -37,7 +37,7 @@ function serve(dir){return http.createServer((req,res)=>{const pathname=new URL(
  const cards=page.locator('#exerciseList .exercise'),ref=cards.first().locator('.history-reference-btn'),modal=page.locator('#lastWorkoutDialog114');
  const expand=async()=>{if(await cards.first().evaluate(e=>e.classList.contains('is-collapsed')))await page.locator('#exerciseList .exercise-collapse-all-btn').click();await cards.first().waitFor({state:'visible'});};
  const collapse=async()=>{if(!await cards.first().evaluate(e=>e.classList.contains('is-collapsed')))await page.locator('#exerciseList .exercise-collapse-all-btn').click();};
- const check=async label=>{
+ const check=async (label,latest=false)=>{
   await expand();await ref.scrollIntoViewIfNeeded();
   const available=await ref.isEnabled(),visible=await ref.isVisible();
   if(v.strict){assert.ok(visible&&available,label+' botão indisponível');if(await cards.count()>1)assert.equal(await cards.nth(1).locator('.history-reference-btn').isDisabled(),true,'Sem histórico não habilita');}
@@ -45,7 +45,7 @@ function serve(dir){return http.createServer((req,res)=>{const pathname=new URL(
   if(visible&&available){
    const before=await page.evaluate(()=>JSON.stringify(state));
    await ref.click();await modal.waitFor({state:'visible'});
-   assert.match(await modal.innerText(),/Ficha histórica/);assert.match(await modal.innerText(),/20 kg/);assert.match(await modal.innerText(),/25 kg/);assert.match(await modal.innerText(),/30 kg/);assert.equal(await modal.locator('.history-reference-series-item').count(),3);
+   const dialogText=await modal.innerText();assert.match(dialogText,latest?/Ficha atual/:/Ficha histórica/);assert.match(dialogText,latest?/27 kg/:/20 kg/);assert.match(dialogText,/25 kg/);assert.match(dialogText,/30 kg/);assert.equal(await modal.locator('.history-reference-series-item').count(),3);
    await capture(label+'-dialogo');
    await modal.getByRole('button',{name:'Fechar',exact:true}).click();await modal.waitFor({state:'detached'});assert.equal(await page.evaluate(()=>JSON.stringify(state)),before,'Consulta não pode alterar dados');assert.equal(await ref.evaluate(e=>document.activeElement===e),true,'Foco restaurado');
   }
@@ -78,8 +78,8 @@ function serve(dir){return http.createServer((req,res)=>{const pathname=new URL(
    await page.evaluate(()=>toggleSet(0,2,true));await page.waitForFunction(()=>!MeuTreinoWorkoutUI.busy&&state.weeklyChecks[state.sessions.Quinta.week].Quinta_0[2]===true);
    await page.evaluate(()=>editExercise(0));assert.equal(await page.locator('#fSets').getAttribute('min'),'3');assert.equal(await page.locator('#decreaseSetsBtn').isDisabled(),true);await page.evaluate(()=>closeModal());
    await page.evaluate(()=>finishWorkout());await page.waitForFunction(()=>!MeuTreinoWorkoutUI.busy&&state.sessions.Quinta.status==='finished');const balance=page.locator('#workoutBalance114');if(await balance.isVisible())await balance.getByRole('button',{name:'Fechar',exact:true}).click();
-   await page.clock.setFixedTime(new Date('2026-12-03T15:11:00Z'));const historic=await page.evaluate(()=>JSON.stringify(state.completedWorkouts));
-   await page.evaluate(()=>editExercise(0));assert.equal(await page.locator('#fSets').isDisabled(),false);await page.locator('#decreaseSetsBtn').click();await page.locator('#exerciseForm button[type=submit]').click();await page.waitForFunction(()=>!MeuTreinoWorkoutUI.busy&&state.workouts.Quinta[0].sets===2);assert.equal(await page.evaluate(()=>JSON.stringify(state.completedWorkouts)),historic);await page.evaluate(()=>{const saved=state.sessions.Quinta,marks=state.weeklyChecks[saved.week].Quinta_0;if(marks[2]!==true||state.workouts.Quinta[0].sets!==2||auditIntegrity138(state).length)throw Error('Finalized marks or integrity not preserved');const invalid=structuredClone(state);invalid.weeklyChecks[saved.week].Quinta_0[3]=true;if(!auditIntegrity138(invalid).some(x=>x.includes('Marcação sem exercício ou série')))throw Error('Unrecorded mark must be rejected');});
+   const deadline=await page.evaluate(()=>actionDeadline(state.sessions.Quinta));assert.ok(deadline>0,'Retomada precisa ter prazo válido');await page.clock.setFixedTime(new Date(deadline+1000));const historic=await page.evaluate(()=>JSON.stringify(state.completedWorkouts));
+   await page.evaluate(()=>editExercise(0));await page.locator('#modal').waitFor({state:'visible'});assert.equal(await page.locator('#fSets').isDisabled(),false);assert.equal(await page.locator('#fSets').getAttribute('min'),'1','Prazo de retomada expirado');assert.equal(await page.locator('#decreaseSetsBtn').isDisabled(),false);await page.locator('#decreaseSetsBtn').click();assert.equal(await page.locator('#fSets').inputValue(),'2');await page.locator('#exerciseForm button[type=submit]').click();try{await page.waitForFunction(()=>!MeuTreinoWorkoutUI.busy&&state.workouts.Quinta[0].sets===2);}catch(error){console.error(JSON.stringify({engine,viewport,phase:'finished-edit',warnings,diagnostic:await page.evaluate(()=>{const s=state.sessions.Quinta,x=structuredClone(state);let candidate;try{prepareFichaLoads151(x,'Quinta',0,{id:x.workouts.Quinta[0].id,sets:2,loads:x.workouts.Quinta[0].loads.slice(0,2)});prepareWorkoutForSave(x,'Quinta');candidate={shape:isValidWorkoutData(x),integrity:auditIntegrity138(x)};}catch(e){candidate={error:e.message};}return {now:Date.now(),deadline:actionDeadline(s),clockUnsafe:clockUnsafe110(),busy:MeuTreinoWorkoutUI.busy,sets:state.workouts.Quinta[0].sets,formSets:fSets.value,modal:modal.classList.contains('open'),notice:document.getElementById('catalogNoticeMessage')?.textContent,candidate};})}));throw error;}assert.equal(await page.evaluate(()=>JSON.stringify(state.completedWorkouts)),historic);await page.evaluate(()=>{const saved=state.sessions.Quinta,marks=state.weeklyChecks[saved.week].Quinta_0;if(marks[2]!==true||state.workouts.Quinta[0].sets!==2||auditIntegrity138(state).length)throw Error('Finalized marks or integrity not preserved');const invalid=structuredClone(state);invalid.weeklyChecks[saved.week].Quinta_0[3]=true;if(!auditIntegrity138(invalid).some(x=>x.includes('Marcação sem exercício ou série')))throw Error('Unrecorded mark must be rejected');});
    console.log(JSON.stringify({engine,viewport,markedSeriesProtected:true,finishedHistoryUnchanged:true}));
   }
  }else if(mode==='edicao'){
@@ -89,7 +89,7 @@ function serve(dir){return http.createServer((req,res)=>{const pathname=new URL(
   await page.evaluate(()=>{const e=structuredClone(state.exerciseCatalog.find(e=>e.id==='audit-reference-a'));MeuTreinoWorkoutUI.route('editCard',{targetDay:'Quinta',destination:'Quinta',exercise:e,adding:true,index:null,confirmed:true,selectedDay:'Quinta'},()=>auditRenderNavigation());});
   await page.waitForFunction(()=>state.workouts.Quinta?.length===1&&!MeuTreinoWorkoutUI.busy);
  }
- await check(mode);assert.deepEqual(errors,[]);
+ await check(mode,v.strict&&mode==='ativo');assert.deepEqual(errors,[]);
  console.log(JSON.stringify({version:v.name,sha:v.sha,engine,viewport,mode,consultation:'checked',errors:errors.length}));
  }finally{await ctx.close();fs.writeFileSync(path.join(out,'manifest.json'),JSON.stringify(manifest,null,2));}
  }
