@@ -1,6 +1,6 @@
 function storageLogicalBreakdown(values,legacy){
  const enc=new TextEncoder(),size=v=>enc.encode(v).length,rows=new Map(),add=(k,n)=>rows.set(k,(rows.get(k)||0)+n);
- const types={completedWorkouts:'Histórico de treinos',weeklyChecks:'Marcações semanais',weeklyPlans:'Planejamentos semanais',sessions:'Sessões',loadHistory:'Histórico de cargas',workouts:'Fichas e exercícios',trainingLibrary:'Fichas e exercícios',exerciseCatalog:'Cadastros',catalogs:'Cadastros',equipmentPrepositions:'Cadastros',futureAdjustments:'Ajustes Futuros e rascunhos',futureDraft:'Ajustes Futuros e rascunhos'};
+ const types={completedWorkouts:'Histórico de treinos',performanceDays114:'Planejamentos diários',weeklyChecks:'Marcações semanais',weeklyPlans:'Planejamentos semanais',sessions:'Sessões',loadHistory:'Histórico de cargas',workouts:'Fichas e exercícios',trainingLibrary:'Fichas e exercícios',exerciseCatalog:'Cadastros',catalogs:'Cadastros',equipmentPrepositions:'Cadastros',futureAdjustments:'Ajustes Futuros e rascunhos',futureDraft:'Ajustes Futuros e rascunhos'};
  const classify=(obj,raw)=>{let assigned=0;for(const [k,v] of Object.entries(obj)){const n=size(JSON.stringify(v));let nested=0;if(k==='trainingLibrary')for(const t of v?.archived||[])for(const f of ['weeklyChecks','weeklyPlans','sessions'])if(t.snapshot?.[f]!=null){const b=size(JSON.stringify(t.snapshot[f]));add(types[f],b);nested+=b;}add(types[k]||'Outros dados da base',n-nested);assigned+=n;}add('Outros dados da base',Math.max(0,size(raw)-assigned));};
  for(const [k,v] of Object.entries(values||{})){if(typeof v!=='string')continue;
   if(k==='smartWorkoutData'){const x=JSON.parse(v);classify(x,v);}
@@ -16,7 +16,7 @@ function storageLogicalBreakdown(values,legacy){
 function historyCleanupPlan(source,now=new Date()){
  const cutoff=new Date(now.getFullYear(),now.getMonth()-6,1),next=structuredClone(source);
  const keepWeek=k=>auditKeepWeek138(k,cutoff);
- const removed={workouts:0,checkWeeks:0,planWeeks:0,sessions:0,legacyLoads:0};
+ const removed={workouts:0,checkWeeks:0,planWeeks:0,sessions:0,legacyLoads:0,performanceDays:0};
  const prune=x=>{
   for(const [key,count] of [['weeklyChecks','checkWeeks'],['weeklyPlans','planWeeks']])if(x[key]){
    const entries=Object.entries(x[key]),kept=entries.filter(([k])=>keepWeek(k));
@@ -38,6 +38,7 @@ function historyCleanupPlan(source,now=new Date()){
   return keepWeek(weeklyDateKey(weeklyStart(d)));
  };
  next.completedWorkouts=original.filter(keepRecord);
+ if(next.performanceDays114){const entries=Object.entries(next.performanceDays114),kept=entries.filter(([,v])=>keepWeek(v.calendar.week));removed.performanceDays=entries.length-kept.length;next.performanceDays114=Object.fromEntries(kept);}
  const oldLoads=next.loadHistory||[];next.loadHistory=oldLoads.filter(keepRecord);
  removed.legacyLoads=oldLoads.length-next.loadHistory.length;
  removed.workouts=original.length-next.completedWorkouts.length;
@@ -60,7 +61,7 @@ function localHistoryDate(d){return [d.getFullYear(),String(d.getMonth()+1).padS
   if(auditBusy(prompt))return;
   const ui=globalThis.MeuTreinoWorkoutUI;let preview;try{preview=ui?.active?ui.previewHistoryCleanup():historyCleanupPlan(state);}catch(_){showCatalogNotice('Limpeza indisponível','Conclua as operações em andamento antes de continuar.');return;}
   if(!preview.count){showCatalogNotice('Históricos revisados','Não há registros antigos elegíveis para exclusão.');return;}
-  const msg='Serão removidos registros de semanas inteiramente anteriores a '+preview.cutoff.split('-').reverse().join('/')+': '+preview.removed.workouts+' treino(s), '+preview.removed.checkWeeks+' semana(s) de marcações, '+preview.removed.planWeeks+' semana(s) de planejamento e '+preview.removed.sessions+' sessão(ões), incluindo fichas arquivadas. Registros legados de carga elegíveis: '+preview.removed.legacyLoads+'. Redução estimada dos dados: '+(preview.estimatedBytes/1024).toLocaleString('pt-BR',{maximumFractionDigits:1})+' KiB (não é garantia de espaço liberado). Recomendamos exportar um backup antes de continuar. Fichas, exercícios e atributos serão preservados. As cargas dos registros elegíveis serão excluídas junto com eles.';
+  const msg='Serão removidos registros de semanas inteiramente anteriores a '+preview.cutoff.split('-').reverse().join('/')+': '+preview.removed.workouts+' treino(s), '+preview.removed.checkWeeks+' semana(s) de marcações, '+preview.removed.planWeeks+' semana(s) de planejamento e '+preview.removed.sessions+' sessão(ões), incluindo fichas arquivadas. Registros legados de carga elegíveis: '+preview.removed.legacyLoads+'. Dias de planejamento: '+preview.removed.performanceDays+'. Redução estimada dos dados: '+(preview.estimatedBytes/1024).toLocaleString('pt-BR',{maximumFractionDigits:1})+' KiB (não é garantia de espaço liberado). Recomendamos exportar um backup antes de continuar. Fichas, exercícios e atributos serão preservados. As cargas dos registros elegíveis serão excluídas junto com eles.';
   const expected=auditCanonical138(state);
   ruleConfirm('Apagar históricos antigos',msg,()=>{
    if(ui?.active){if(auditBusy(prompt)){showCatalogNotice('Limpeza indisponível','Conclua as operações em andamento e abra novamente a prévia.');return;}ui.route('cleanupHistory',{expectedRevision:preview.revision,expectedCutoff:preview.cutoff,confirmed:true},()=>{prompt.hidden=true;showCatalogNotice('Históricos revisados','Registros antigos excluídos. Fichas e cadastro preservados.');});return;}
@@ -112,7 +113,7 @@ function localHistoryDate(d){return [d.getFullYear(),String(d.getMonth()+1).padS
   if(auditBusy(panel))return;
   let p;try{p=MeuTreinoWorkoutUI.previewHistoryCleanup(true);}catch(_){showCatalogNotice('Limpeza indisponível','Conclua as operações pendentes e tente novamente.');return;}
   if(!p.count){showCatalogNotice('Históricos revisados','Não há registros antigos elegíveis para exclusão.');return;}
-  const msg='Semanas inteiramente anteriores a '+p.cutoff.split('-').reverse().join('/')+'. Treinos: '+p.removed.workouts+'; semanas de marcações: '+p.removed.checkWeeks+'; semanas de planejamento: '+p.removed.planWeeks+'; sessões: '+p.removed.sessions+'. Registros legados de carga elegíveis: '+p.removed.legacyLoads+'. Redução lógica estimada da base principal: '+fmt(p.estimatedBytes)+'. Cargas dos históricos elegíveis serão excluídas. Fichas, cadastros, cargas cadastradas e ajustes são mantidos. Recomendamos exportar um backup. A exclusão não pode ser desfeita.';
+  const msg='Semanas inteiramente anteriores a '+p.cutoff.split('-').reverse().join('/')+'. Treinos: '+p.removed.workouts+'; semanas de marcações: '+p.removed.checkWeeks+'; semanas de planejamento: '+p.removed.planWeeks+'; sessões: '+p.removed.sessions+'. Registros legados de carga elegíveis: '+p.removed.legacyLoads+'. Dias de planejamento: '+p.removed.performanceDays+'. Redução lógica estimada da base principal: '+fmt(p.estimatedBytes)+'. Cargas dos históricos elegíveis serão excluídas. Fichas, cadastros, cargas cadastradas e ajustes são mantidos. Recomendamos exportar um backup. A exclusão não pode ser desfeita.';
   auditDialog('storageManualConfirm','Apagar históricos antigos',msg,[['Cancelar',()=>{},''],['Apagar históricos',()=>{if(auditBusy(panel)){showCatalogNotice('Limpeza indisponível','Conclua as operações pendentes e reveja a prévia.');return;}MeuTreinoWorkoutUI.route('cleanupHistory',{expectedRevision:p.revision,expectedCutoff:p.cutoff,confirmed:true,manual:true},()=>{close();showCatalogNotice('Históricos revisados','Registros antigos elegíveis excluídos. Dados essenciais preservados.');});},'danger']]);
  };
 })();

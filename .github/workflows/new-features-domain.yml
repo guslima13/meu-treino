@@ -43,3 +43,4 @@ jobs:
       - run: node tests/indexeddb-active-workout.cjs ${{ matrix.engine }}
       - run: node tests/indexeddb-backup.cjs ${{ matrix.engine }}
       - run: node tests/indexeddb-history-cleanup.cjs ${{ matrix.engine }}
+      - run: node tests/performance-ui-114.cjs ${{ matrix.engine }}

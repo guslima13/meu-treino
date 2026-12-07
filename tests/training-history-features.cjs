@@ -105,3 +105,54 @@ test('legado numérico sem evidência da unidade original não é confundido',()
  const e=ex();delete e.plannedLoads;const w=rec('a','2026-11-30',[e]);delete w.calendar;
  assert.equal(H.reference(state(w),current,'kg'),null);
 });
+
+const cal114=date=>({date,dayStartAt:Date.parse(date+'T00:00:00Z'),cutoffAt:Date.parse(date+'T23:59:00Z'),week:'2026-11-29',zone:'UTC',noticeAt:Date.parse(date+'T23:30:00Z')});
+test('observação prospectiva diária idempotente e somente no período civil original',()=>{
+ const x=state(),c=cal114('2026-12-01'),meta={id:1,name:'Ficha A'},workouts={'Terça':[current]},now=Date.parse('2026-12-01T12:00:00Z');
+ assert.equal(H.observeDay(x,meta,workouts,c,now),true);
+ assert.equal(H.observeDay(x,meta,workouts,c,now),false);
+ assert.equal(x.performanceDays114[c.date].planned,true);
+ assert.equal(H.observeDay(x,{id:2,name:'Ficha B'},{Segunda:[current]},c,now),true);
+ assert.equal(x.performanceDays114[c.date].trainingId,2);assert.equal(x.performanceDays114[c.date].planned,false);
+ assert.equal(H.observeDay(x,meta,workouts,c,c.cutoffAt),false);
+ assert.equal(Object.keys(x.performanceDays114).length,1);
+ assert.equal(H.validEvidence(x.performanceDays114,(c,w)=>c.week===w),true);
+ const invalid=structuredClone(x.performanceDays114);invalid[c.date].planned='false';assert.equal(H.validEvidence(invalid,()=>true),false);
+ assert.equal(H.validEvidence({'2026-02-30':x.performanceDays114[c.date]},()=>true),false);
+});
+test('calendário distingue falta, descanso, futuro, ausência e andamento sem inferir',()=>{
+ const s=state(),meta={id:1,name:'A'},now=Date.parse('2026-12-03T12:00:00Z'),today='2026-12-03';
+ for(const [date,plan] of [['2026-12-01',true],['2026-12-02',false],['2026-12-03',true],['2026-12-04',true]]){
+  const c=cal114(date),weekday=['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'][new Date(date+'T00:00Z').getUTCDay()];
+  H.observeDay(s,meta,plan?{[weekday]:[current]}:{Segunda:[current]},c,c.dayStartAt+3600000);
+ }
+ const get=(d,f=null)=>H.dayStatus(s,d,[],f,now,today).status;
+ assert.equal(get('2026-12-01'),'missed');assert.equal(get('2026-12-02'),'rest');
+ assert.equal(get(today),'pending');assert.equal(get('2026-12-04'),'future');assert.equal(get('2026-11-30'),'unknown');assert.equal(get('2026-12-01',2),'unknown');
+ s.trainingLibrary={current:meta,archived:[]};s.sessions={Quinta:{status:'active',calendar:cal114(today)}};
+ assert.equal(get(today),'running');assert.equal(get(today,2),'unknown');
+});
+test('sessões no mesmo dia, agregado, andamento adicional e sem duplicar recuperação',()=>{
+ const a=rec('a','2026-12-01'),b=rec('b','2026-12-01',[ex({completedSets:[true],loads:['20'],plannedLoads:[null]})],{trainingId:2});
+ const s=state(a,b);s.trainingLibrary={current:{id:1,name:'Atual'},archived:[]};
+ s.sessions={Terça:{status:'active',calendar:cal114('2026-12-01'),actionRecovery:{record:a}}};
+ let q=H.query(s),d=H.dayStatus(s,'2026-12-01',q.records,null,Date.parse('2026-12-01T12:00Z'),'2026-12-01');
+ assert.equal(q.sessions,2);assert.equal(q.days,1);assert.equal(d.status,'partial');assert.equal(d.finalized.length,2);assert.equal(d.running.length,1);
+ s.completedWorkouts=[b];assert.equal(H.query(s).sessions,2);
+ s.completedWorkouts=[b,rec('a','2026-12-01',[ex({completedSets:[true],loads:['20'],plannedLoads:[null]})])];s.sessions.Terça={status:'finished'};
+ q=H.query(s);assert.equal(q.sessions,2);assert.equal(q.percent,100);
+ assert.equal(H.dayStatus(s,'2026-12-01',q.records,null,0,'2026-12-01').status,'complete');
+});
+test('opções por identidade, nomes históricos de excluídas e anos disponíveis após limpeza',()=>{
+ const s=state(rec('a','2025-12-01',undefined,{trainingId:3,trainingName:'Nome repetido'}),rec('b','2026-12-01',undefined,{trainingId:2,trainingName:'Nome antigo'}));
+ s.trainingLibrary={current:{id:1,name:'Nome repetido'},archived:[{id:2,name:'Nome atual'}]};
+ assert.deepEqual(H.fichaOptions(s).map(t=>[t.id,t.kind]),[[1,'current'],[2,'archived'],[3,'deleted']]);
+ assert.deepEqual(H.years(s),[2025,2026]);assert.deepEqual(H.years(s,3),[2025]);
+ s.completedWorkouts.shift();assert.deepEqual(H.fichaOptions(s).map(t=>t.id),[1,2]);assert.deepEqual(H.years(s),[2026]);
+});
+
+test('sessão legada possivelmente no dia observado impede falsa falta',()=>{
+ const w=rec('legacy','2026-12-01');delete w.calendar;const x=state(w),c=cal114('2026-12-01');
+ H.observeDay(x,{id:1,name:'A'},{'Terça':[current]},c,c.dayStartAt+3600000);
+ assert.equal(H.dayStatus(x,c.date,[],null,Date.parse('2026-12-03T12:00Z'),'2026-12-03').status,'unknown');
+});

@@ -51,6 +51,9 @@
     <button type="button" class="header-menu-item" onclick="closeHeaderMenu();openWeeklyEvolution()">
       <span class="menu-item-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 18L19 4M9 4h10v10"/></svg></span><span class="menu-item-copy"><span class="menu-item-title">MINHA EVOLUÇÃO</span><span class="menu-item-description" id="menuDescriptionEvolution" hidden>Acompanhar exercícios concluídos</span></span>
     </button>
+    <button type="button" class="header-menu-item" id="performanceMenu114" onclick="closeHeaderMenu();openPerformance114()">
+      <span class="menu-item-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M6 16v-5M12 16V4M18 16V8"/><path d="m4 7 3 2 5-6"/></svg></span><span class="menu-item-copy"><span class="menu-item-title">MEU DESEMPENHO</span><span class="menu-item-description" hidden>Acompanhar regularidade e realização dos treinos</span></span>
+    </button>
     <button type="button" class="header-menu-item" id="futureMenuItem" onclick="closeHeaderMenu();openFuturePage()">
       <span class="menu-item-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v5M7 1v4M15 1v4M7 9h7M7 13h4M14 19l1-4 6-6 3 3-6 6-4 1Z"/></svg></span><span class="menu-item-copy"><span class="menu-item-title">AJUSTES FUTUROS</span><span class="menu-item-description" id="menuDescriptionFuture" hidden>Planejar alterações no treino</span></span><span id="futureMenuCount" hidden aria-label="Ajustes pendentes"></span>
     </button>
@@ -421,6 +424,22 @@
     <div class="summary-scroll-indicator" id="summaryScrollIndicator" aria-hidden="true" hidden><span id="summaryScrollThumb"></span></div>
     <div id="summaryContent" class="summary-content" aria-live="polite"></div>
   </div>
+</section>
+
+<section class="summary-page" id="performancePage114" hidden aria-label="Meu Desempenho">
+ <div class="summary-page-shell">
+  <div class="summary-page-topline"><span class="eyebrow">ACOMPANHAR SEU DESEMPENHO</span><button type="button" class="btn summary-back-btn" id="performanceBack114">Voltar</button></div>
+  <h1>MEU DESEMPENHO</h1>
+  <nav class="summary-tabs performance-period-tabs" aria-label="Período de desempenho"><button type="button" class="summary-tab" data-performance-period="month" aria-pressed="true">Mensal</button><button type="button" class="summary-tab" data-performance-period="year" aria-pressed="false">Anual</button><button type="button" class="summary-tab" data-performance-period="all" aria-pressed="false">Total</button></nav>
+  <div class="summary-filter-picker performance-picker"><select id="performanceFicha114" aria-label="Filtrar ficha"><option value="">Todas as fichas</option></select></div>
+  <div id="performanceMetrics114" class="summary-overview-cards" aria-live="polite"></div>
+  <div class="summary-chart-wrap performance-panel">
+   <div class="performance-period-heading"><button type="button" class="btn" data-performance-step="-1" aria-label="Período anterior">‹</button><h2 id="performancePeriodTitle114" tabindex="-1"></h2><button type="button" class="btn" data-performance-step="1" aria-label="Próximo período">›</button></div>
+   <div id="performanceGraphFilter114" class="summary-filter-picker performance-picker" hidden><select id="performanceMetric114" aria-label="Indicador do gráfico"><option value="sessions">Treinos realizados</option><option value="days">Dias treinados</option><option value="durationMs">Tempo de treino</option><option value="percent">Percentual de realização</option></select></div>
+   <div id="performanceContent114"></div>
+  </div>
+  <p id="performanceCoverage114" class="performance-coverage"></p>
+ </div>
 </section>
 
 <section class="summary-page" id="futurePage" hidden aria-label="Ajustes futuros">

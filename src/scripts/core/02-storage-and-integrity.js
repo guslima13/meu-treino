@@ -593,7 +593,7 @@ function isValidWorkoutData(raw){
  const workouts=w=>obj(w)&&days.every(d=>Array.isArray(w[d])&&w[d].every(exercise));
  const checks=c=>obj(c)&&Object.values(c).every(v=>Array.isArray(v)&&v.every(x=>x===true||x===false||x===null));
  const session=v=>obj(v)&&['idle','active','paused','finished'].includes(v.status)&&(!isWorkoutOpenStatus(v.status)||(typeof v.startedAt==='string'&&Number.isFinite(Date.parse(v.startedAt))));
- if(!obj(raw)||!workouts(raw.workouts)||Number(raw.appSchema||0)>114)return false;
+ if(!obj(raw)||!workouts(raw.workouts)||Number(raw.appSchema||0)>114||!MeuTreinoTrainingHistory.validEvidence(raw.performanceDays114,validStoredWorkoutCalendar))return false;
  // Validate new history fields before normalization, including restart recovery.
  const historyFieldsValid=w=>w==null||Array.isArray(w.exercises)&&w.exercises.every(e=>e&&(e.referenceUnitUncertain===undefined||e.referenceUnitUncertain===true)&&MeuTreinoTrainingHistory.validPlannedLoads(e,validUnitValue123));
  if(Array.isArray(raw.completedWorkouts)&&!raw.completedWorkouts.every(historyFieldsValid))return false;
@@ -662,6 +662,11 @@ function showWorkoutStorageReadWarning(){
 if(workoutStorageReadBlocked) setTimeout(showWorkoutStorageReadWarning,0);
 
 // Prepara o candidato sem publicar o resultado ou tocar no armazenamento.
+function recordPerformanceDay114(x){
+ if(clockUnsafe110())return false;
+ const saved=futureCurrent(x),now=Date.now();
+ return MeuTreinoTrainingHistory.observeDay(x,saved?.meta,saved?.workouts,captureWorkoutCalendar(new Date(now)),now);
+}
 function prepareWorkoutForSave(state,selectedDay){
  if(state.emptyNewLibrary&&Object.values(state.workouts).some(a=>a.length))delete state.emptyNewLibrary;
  ensureUnits123(state);
@@ -669,6 +674,7 @@ function prepareWorkoutForSave(state,selectedDay){
  if(state.sameDayReturn&&!clockUnsafe110()&&(state.sameDayReturn.date!==localDateKey()||Date.now()>=state.sameDayReturn.expiresAt))delete state.sameDayReturn;
  for(const d of days){const session=state.sessions?.[d];if(!isWorkoutOpenStatus(session?.status))continue;const marks=state.weeklyChecks?.[session.week||weekKey()]||{};session.performedLoads||={};(state.workouts[d]||[]).forEach((e,i)=>{const loads=session.performedLoads[e.id]||={};(marks[d+'_'+i]||[]).forEach((done,j)=>{if(done===true){if(loads[j]===undefined&&validLoad110(e,j,state))loads[j]=String(e.loads?.[j]??'');}else delete loads[j];});});}
  recordWeeklyPlan(state);
+ recordPerformanceDay114(state);
  futurePrune(state);
  return state;
 }

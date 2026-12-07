@@ -25,6 +25,7 @@
     "src/scripts/core/18-styled-selects.js",
     "src/scripts/core/19-weekly-evolution.js",
     "src/scripts/core/20-summary-and-navigation.js",
+    "src/features/performance-ui.js",
     "src/scripts/core/21-startup.js"
   ],
   "__MT_SOURCE_BLOCK_05__": "src/scripts/02-forgotten-session.js",
@@ -87,7 +88,7 @@
   "__MT_SOURCE_BLOCK_62__": "src/styles/42-meu-treino-1-1-34.css",
   "__MT_SOURCE_BLOCK_63__": "src/styles/43-weekly-evolution-finish-136.css",
   "__MT_SOURCE_BLOCK_64__": "src/styles/44-weekly-evolution-alignment-137.css",
-  "__MT_SOURCE_BLOCK_65__": ["src/styles/45-audit-accessibility-138.css","src/styles/46-last-workout-114.css"],
+  "__MT_SOURCE_BLOCK_65__": ["src/styles/45-audit-accessibility-138.css","src/styles/46-last-workout-114.css","src/styles/47-performance-114.css"],
   "__MT_SOURCE_BLOCK_66__": [
     "src/storage/indexeddb.js",
     "src/storage/migration.js",

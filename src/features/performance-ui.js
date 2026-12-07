@@ -1,0 +1,128 @@
+
+/* Independent, read-only page. All summaries use the confirmed history API. */
+const performance114={period:'month',year:0,month:0,ficha:null,metric:'sessions',scroll:0,mainInert:false};
+const performanceMonths114=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+const performanceShort114=['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+const performanceStatus114={complete:'Completo',partial:'Parcial',missed:'Previsto e não realizado',rest:'Sem treino previsto',running:'Em andamento',unknown:'Sem registro suficiente',future:'Data futura',pending:'Previsto para hoje'};
+const performanceGlyph114={complete:'✓',partial:'−',missed:'×',rest:'○',running:'◷',unknown:'·',future:'',pending:'·'};
+const performanceEl114=id=>document.getElementById(id);
+const performanceDate114=d=>d?d.split('-').reverse().join('/'):'Data original não registrada';
+function performanceDuration114(ms){if(ms===null||!Number.isFinite(ms))return '—';const n=Math.round(ms/60000);return (n>=60?Math.floor(n/60)+'h ':'')+(n%60)+'min';}
+function performancePercent114(n){return n===null?'—':Math.round(n)+'%';}
+function performanceRatio114(n,d){return n===null||d===null?'—':n+'/'+d;}
+function performanceDateKey114(y,m,d){return String(y).padStart(4,'0')+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0');}
+function performanceSnapshot114(){return state;}
+function performanceQuery114(snapshot,year=null,month=null){return MeuTreinoTrainingHistory.query(snapshot,{trainingId:performance114.ficha,year,month});}
+function performancePicker114(id,options,value){
+ const select=performanceEl114(id),markup=options.map(([v,t])=>'<option value="'+esc(String(v))+'">'+esc(t)+'</option>').join('');
+ if(select.dataset.optionSignature!==markup){select.innerHTML=markup;select.dataset.optionSignature=markup;}
+ if(select.value!==String(value))select.value=String(value);
+ refreshStyledSelect(select);
+ const trigger=select.closest('.styled-select')?.querySelector('.styled-select-trigger');
+ if(trigger){trigger.setAttribute('aria-label',select.getAttribute('aria-label')+': '+(select.selectedOptions[0]?.textContent||''));}
+}
+function performanceSummaryMarkup114(r){
+ const label=r.status==='complete'?'Treino completo':r.status==='partial'?'Treino parcial':'Realização não comprovada';
+ const rows=[['Duração',performanceDuration114(r.durationMs)],['Exercícios concluídos',performanceRatio114(r.exercisesDone,r.exercisesPlanned)],['Séries realizadas',performanceRatio114(r.done,r.planned)],['Realização',performancePercent114(r.percent)]];
+ return '<div class="performance-session"><strong>'+esc(r.trainingName||'Ficha não registrada')+'</strong><span class="performance-session-status '+r.status+'">'+label+'</span>'+rows.map(([k,v])=>'<div class="performance-field"><span>'+k+'</span><b>'+esc(v)+'</b></div>').join('')+'</div>';
+}
+function closePerformanceDetails114(){
+ const overlay=performanceEl114('performanceDetails114');if(!overlay)return;
+ const key=overlay.dataset.date;overlay.remove();
+ renderPerformance114();
+ const button=performanceEl114('performanceContent114').querySelector('[data-performance-date="'+key+'"]');
+ if(button&&!button.disabled)button.focus({preventScroll:true});
+}
+function openPerformanceDetails114(date){
+ if(performanceEl114('performanceDetails114')||performanceEl114('performancePage114').hidden||!MeuTreinoTrainingHistory.civilDate(date))return;
+ const snap=performanceSnapshot114(),s=performanceQuery114(snap,performance114.year,performance114.month);
+ const d=MeuTreinoTrainingHistory.dayStatus(snap,date,s.records,performance114.ficha,Date.now(),localDateKey());
+ if(!d.finalized.length&&!d.running.length&&!['missed','rest'].includes(d.status))return;
+ const overlay=document.createElement('div');overlay.id='performanceDetails114';overlay.className='confirm-backdrop';overlay.dataset.date=date;
+ const extra=d.running.map(r=>'<div class="performance-session"><strong>'+esc(r.trainingName||'Ficha não registrada')+'</strong><span class="performance-session-status running">Treino em andamento · ainda não contabilizado</span></div>').join('');
+ const evidence=!d.finalized.length&&!d.running.length&&d.evidence?'<div class="performance-session"><strong>'+esc(d.evidence.trainingName)+'</strong><span class="performance-session-status '+d.status+'">'+performanceStatus114[d.status]+'</span></div>':'';
+ overlay.innerHTML='<section class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="performanceDetailsTitle114"><h2 id="performanceDetailsTitle114">DETALHES DO TREINO</h2><p class="performance-detail-date">'+esc(performanceDate114(date))+'</p><div class="performance-session-list">'+d.finalized.map(performanceSummaryMarkup114).join('')+extra+evidence+'</div><div class="confirm-actions"><button type="button" class="btn primary">Fechar</button></div></section>';
+ const close=overlay.querySelector('.confirm-actions .btn');close.onclick=closePerformanceDetails114;
+ overlay.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closePerformanceDetails114();}else if(e.key==='Tab'){e.preventDefault();close.focus();}});
+ let start=null;
+ overlay.addEventListener('pointerdown',e=>{start=e.target===overlay?[e.pointerId,e.clientX,e.clientY]:null;});
+ overlay.addEventListener('pointermove',e=>{if(start&&Math.hypot(e.clientX-start[1],e.clientY-start[2])>=8)start=null;});
+ overlay.addEventListener('pointercancel',()=>{start=null;});
+ overlay.addEventListener('pointerup',e=>{const tap=start&&start[0]===e.pointerId&&e.target===overlay&&Math.hypot(e.clientX-start[1],e.clientY-start[2])<8;start=null;if(tap){e.preventDefault();setTimeout(()=>{if(overlay.isConnected)closePerformanceDetails114();},0);}});
+ document.body.append(overlay);close.focus({preventScroll:true});
+}
+function performanceCalendar114(snapshot,records){
+ const y=performance114.year,m=performance114.month,today=localDateKey(),now=Date.now();
+ const first=new Date(performanceDateKey114(y,m,1)+'T00:00:00Z').getUTCDay(),next=m===12?performanceDateKey114(y+1,1,1):performanceDateKey114(y,m+1,1);
+ const length=y===9999&&m===12?31:Math.round((Date.parse(next+'T00:00:00Z')-Date.parse(performanceDateKey114(y,m,1)+'T00:00:00Z'))/86400000);
+ let markup='<div class="performance-calendar" aria-label="Calendário mensal">'+['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'].map(x=>'<span class="performance-weekday">'+x+'</span>').join('')+'<span aria-hidden="true"></span>'.repeat(first);
+ for(let i=1;i<=length;i++){
+  const date=performanceDateKey114(y,m,i),d=MeuTreinoTrainingHistory.dayStatus(snapshot,date,records,performance114.ficha,now,today);
+  const enabled=d.finalized.length||d.running.length||['missed','rest'].includes(d.status);
+  const count=d.finalized.length,extra=d.running.length&&d.status!=='running'?' · Em andamento também':'';
+  const label=performanceDate114(date)+' · '+performanceStatus114[d.status]+(count?' · '+count+' treino(s)':'')+extra;
+  markup+='<button type="button" class="performance-day '+d.status+(date===today?' today':'')+'" data-performance-date="'+date+'" aria-label="'+esc(label)+'" title="'+esc(label)+'" '+(date===today?'aria-current="date" ':'')+(enabled?'':'disabled')+'><span>'+i+'</span><small aria-hidden="true">'+performanceGlyph114[d.status]+(count>1?' '+count:'')+(extra?' ◷':'')+'</small></button>';
+ }
+ markup+='</div><div class="performance-legend">'+['complete','partial','missed','rest','running','unknown'].map(k=>'<span class="'+k+'"><b aria-hidden="true">'+performanceGlyph114[k]+'</b> '+performanceStatus114[k]+'</span>').join('')+'</div>';
+ return markup;
+}
+function performanceGraph114(snapshot){
+ const metric=performance114.metric,annual=performance114.period==='year';
+ const points=annual?performanceShort114.map((label,i)=>({key:i+1,label,s:performanceQuery114(snapshot,performance114.year,i+1)})):MeuTreinoTrainingHistory.years(snapshot,performance114.ficha).map(y=>({key:y,label:String(y),s:performanceQuery114(snapshot,y,null)}));
+ if(!points.length)return '<p class="summary-empty-state">Nenhum período com data comprovada disponível.</p>';
+ const max=metric==='percent'?100:Math.max(1,...points.map(p=>p.s[metric]??0));
+ const label=(v)=>v===null?'—':metric==='percent'?performancePercent114(v):metric==='durationMs'?performanceDuration114(v):String(v);
+ const short=(v)=>v===null?'—':metric==='durationMs'?(Math.round(v/360000)/10).toLocaleString('pt-BR')+'h':label(v);
+ return '<div class="performance-chart-scroll"><div class="performance-chart '+(annual?'annual':'total')+'" style="--performance-bars:'+points.length+'" aria-label="Gráfico de '+esc(performanceEl114('performanceMetric114').selectedOptions[0].textContent)+'">'+points.map(p=>{const v=p.s[metric],height=v===null?0:Math.min(100,Math.max(0,100*v/max));return '<button type="button" class="performance-bar'+(v===null?' unknown':'')+'" data-performance-bar="'+p.key+'" title="'+esc(p.label+': '+label(v))+'" aria-label="'+esc(p.label+': '+label(v)+'; abrir '+(annual?'mês':'ano'))+'"><span class="performance-bar-track"><span class="performance-bar-fill" style="height:'+height+'%"></span></span><span class="performance-bar-value">'+esc(short(v))+'</span><span class="performance-bar-label">'+p.label+'</span></button>';}).join('')+'</div></div>'+(metric==='percent'?'<p class="performance-chart-note">Escala: 0–100%. — Sem denominador registrado.</p>':'<p class="performance-chart-note">Escala relativa ao maior valor do período.</p>');
+}
+function renderPerformance114(){
+ const page=performanceEl114('performancePage114');if(!page||page.hidden||performanceEl114('performanceDetails114'))return;
+ const snapshot=performanceSnapshot114(),opts=MeuTreinoTrainingHistory.fichaOptions(snapshot);
+ if(performance114.ficha!==null&&!opts.some(t=>t.id===performance114.ficha))performance114.ficha=null;
+ performancePicker114('performanceFicha114',[['','Todas as fichas'],...opts.map(t=>[t.id,(t.name||'Ficha '+t.id)+' · '+({current:'Atual',archived:'Arquivada',deleted:'Excluída'})[t.kind]])],performance114.ficha??'');
+ const p=performance114.period,y=p==='all'?null:performance114.year,m=p==='month'?performance114.month:null,s=performanceQuery114(snapshot,y,m);
+ const stats=[['Treinos realizados',s.sessions],['Dias treinados',s.days??'—'],['Tempo total',performanceDuration114(s.durationMs)],['Duração média',performanceDuration114(s.averageDurationMs)],['Séries realizadas',performanceRatio114(s.done,s.planned)],['Realização',performancePercent114(s.percent)]];
+ performanceEl114('performanceMetrics114').innerHTML=stats.map(([k,v])=>'<div class="summary-overview-card"><strong>'+esc(String(v))+'</strong><span>'+k+'</span></div>').join('');
+ page.querySelectorAll('[data-performance-period]').forEach(b=>{const a=b.dataset.performancePeriod===p;b.classList.toggle('active',a);b.setAttribute('aria-pressed',String(a));});
+ page.querySelectorAll('[data-performance-step]').forEach(b=>{b.hidden=p==='all';b.disabled=p!=='all'&&(b.dataset.performanceStep==='-1'?performance114.year<=1&&(p==='year'||performance114.month===1):performance114.year>=9999&&(p==='year'||performance114.month===12));});
+ performanceEl114('performancePeriodTitle114').textContent=p==='month'?performanceMonths114[performance114.month-1]+' de '+performance114.year:p==='year'?String(performance114.year):'Todo o histórico disponível';
+ performanceEl114('performanceGraphFilter114').hidden=p==='month';
+ if(p!=='month')performancePicker114('performanceMetric114',[['sessions','Treinos realizados'],['days','Dias treinados'],['durationMs','Tempo de treino'],['percent','Percentual de realização']],performance114.metric);
+ performanceEl114('performanceContent114').innerHTML=p==='month'?performanceCalendar114(snapshot,s.records):performanceGraph114(snapshot);
+ const notes=['Indicadores calculados sobre sessões finalizadas e registros disponíveis. Ausência de registro não comprova falta. Percentual: séries concluídas ÷ séries previstas nessas sessões.'];
+ if(s.firstDate)notes.push('Treinos registrados neste período: '+performanceDate114(s.firstDate)+' a '+performanceDate114(s.lastDate)+'.');
+ if(s.undated)notes.push(s.undated+' sessão(ões) sem data original comprovada'+(s.excludedUndated?' fora deste recorte.':'; dias únicos podem estar incompletos.'));
+ if(s.missingDuration||s.missingSets)notes.push('— indica informação insuficiente; valores desconhecidos não foram tratados como zero.');
+ if(p==='month')notes.push('Faltas e descansos dependem de planejamento observado na própria data; datas futuras são neutras.');
+ performanceEl114('performanceCoverage114').textContent=notes.join(' ');
+}
+function openPerformance114(){
+ const page=performanceEl114('performancePage114');if(!page||!page.hidden||globalThis.MeuTreinoStartupPending||tabConflict||workoutStorageReadBlocked||unsaved110)return;
+ const now=new Date();Object.assign(performance114,{period:'month',year:now.getFullYear(),month:now.getMonth()+1,ficha:null,metric:'sessions',scroll:window.scrollY,mainInert:document.querySelector('main')?.inert||false});
+ const main=document.querySelector('main');if(main)main.inert=true;
+ page.hidden=false;document.body.classList.add('summary-page-open');
+ renderPerformance114();page.scrollTop=0;performanceEl114('performanceBack114').focus({preventScroll:true});
+}
+function closePerformance114(){
+ const page=performanceEl114('performancePage114');if(!page||page.hidden)return;
+ if(performanceEl114('performanceDetails114')){closePerformanceDetails114();return;}
+ page.querySelectorAll('.styled-select-menu').forEach(m=>closeStyledSelectMenu(m));
+ page.hidden=true;document.body.classList.remove('summary-page-open');
+ const main=document.querySelector('main');if(main)main.inert=performance114.mainInert;
+ performanceEl114('headerMenuTrigger')?.focus({preventScroll:true});window.scrollTo(0,performance114.scroll);
+}
+(function(){
+ const page=performanceEl114('performancePage114');
+ performanceEl114('performanceBack114').onclick=closePerformance114;
+ performanceEl114('performanceFicha114').addEventListener('change',e=>{performance114.ficha=e.target.value===''?null:Number(e.target.value);renderPerformance114();});
+ performanceEl114('performanceMetric114').addEventListener('change',e=>{performance114.metric=e.target.value;renderPerformance114();});
+ page.addEventListener('click',e=>{
+  const button=e.target.closest('button');if(!button||button.disabled)return;
+  if(button.dataset.performancePeriod){performance114.period=button.dataset.performancePeriod;renderPerformance114();}
+  else if(button.dataset.performanceStep){const n=Number(button.dataset.performanceStep);if(performance114.period==='year')performance114.year+=n;else{const index=(performance114.year-1)*12+performance114.month-1+n;performance114.year=Math.floor(index/12)+1;performance114.month=index%12+1;}renderPerformance114();}
+  else if(button.dataset.performanceDate)openPerformanceDetails114(button.dataset.performanceDate);
+  else if(button.dataset.performanceBar){const n=Number(button.dataset.performanceBar);if(performance114.period==='all'){performance114.year=n;performance114.period='year';}else{performance114.month=n;performance114.period='month';}renderPerformance114();performanceEl114('performancePeriodTitle114').focus({preventScroll:true});}
+ });
+ page.addEventListener('keydown',e=>{if(e.key==='Escape'&&!page.querySelector('.styled-select-menu:not([hidden])')){e.preventDefault();closePerformance114();}});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)renderPerformance114();});
+})();

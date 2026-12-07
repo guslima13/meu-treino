@@ -27,6 +27,7 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+(new
   state.sessions.Segunda.returnExpiresAt=null;state.sessions.Segunda.resetExpiresAt=null;check(save(),'Expirar janela');
   check(futureCommit(x=>{
    const sample=x.completedWorkouts[0];
+   for(const date of ['2026-05-25','2026-06-01','2026-07-06']){const cal=captureWorkoutCalendar(new Date(date+'T12:00:00Z'));(x.performanceDays114||={})[date]={trainingId:x.trainingLibrary.current.id,trainingName:x.trainingLibrary.current.name,planned:true,calendar:cal};}
    for(const [id,week,date] of [['old-record','2026-05-24','2026-05-25'],['cross-record','2026-05-31','2026-06-01'],['recent-record','2026-07-05','2026-07-06']]){
     x.completedWorkouts.push({...structuredClone(sample),calendar:undefined,id,week,startedAt:date+'T10:00:00.000Z',finishedAt:date+'T10:30:00.000Z',durationMs:1800000});
     x.weeklyChecks[week]={'Segunda_0':[true,false]};
@@ -36,7 +37,7 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+(new
   let repository=await MeuTreinoIndexedDB.open({name});
   let {session}=await MeuTreinoStorageSession.open({repository,legacyStorage:localStorage,rules});
   const before=session.confirmed(),preview=session.previewHistoryCleanup();
-  check(preview.cutoff==='2026-06-01'&&preview.removed.workouts===1&&preview.removed.checkWeeks>=1&&preview.estimatedBytes>0,'Prévia indica período, contagem e tamanho');
+  check(preview.cutoff==='2026-06-01'&&preview.removed.workouts===1&&preview.removed.performanceDays===1&&preview.removed.checkWeeks>=1&&preview.estimatedBytes>0,'Prévia indica período, contagem e tamanho');
   const cleanup=(extra={})=>session.cleanupHistory({expectedRevision:preview.revision,expectedCutoff:preview.cutoff,confirmed:true,estimate,...extra});
   await rejects(()=>cleanup({confirmed:false}));
   await rejects(()=>cleanup({expectedRevision:preview.revision-1}));
@@ -52,6 +53,8 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+(new
   check(!final.weeklyChecks['2026-05-24']&&final.weeklyChecks['2026-05-31'],'Marcações de transição preservadas');
   for(const key of ['workouts','exerciseCatalog','loadHistory','trainingLibrary','futureAdjustments'])check(auditCanonical138(final[key])===auditCanonical138(before[key]),'Preservação '+key);
   check(values[K]===values[R]&&!values.smartWorkoutUndoHistory,'Cópia atualizada atomicamente');
+  check(!final.performanceDays114['2026-05-25']&&final.performanceDays114['2026-06-01']&&final.performanceDays114['2026-07-06'],'Planejamento diário acompanha retenção');
+  check(!JSON.parse(values[R]).performanceDays114['2026-05-25'],'Cópia de recuperação sem planejamento excluído');
   check(!JSON.parse(values[K]).completedWorkouts.some(w=>w.id==='old-record')&&!JSON.parse(values[R]).completedWorkouts.some(w=>w.id==='old-record'),'Cargas planejadas purgadas junto com registro');
   check(final.completedWorkouts.every(w=>JSON.stringify(w.exercises[0].plannedLoads)==='[null,"25"]'),'Planejadas dos registros retidos intactas');
   const revision=session.revision;session.close();repository=await MeuTreinoIndexedDB.open({name});({session}=await MeuTreinoStorageSession.open({repository,legacyStorage:localStorage,rules}));

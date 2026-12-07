@@ -134,7 +134,7 @@
   function query(snapshot,{trainingId=null,year=null,month=null}={}){
     if(year!==null&&(!Number.isSafeInteger(year)||year<1||year>9999))throw Error('Ano inválido');
     if(month!==null&&(year===null||!Number.isSafeInteger(month)||month<1||month>12))throw Error('Mês inválido');
-    const all=(snapshot?.completedWorkouts||[]).filter(w=>trainingId===null||w.trainingId===trainingId).map(summarize).filter(Boolean);
+    const all=historicalRecords(snapshot).filter(w=>trainingId===null||w.trainingId===trainingId).map(summarize).filter(Boolean);
     const prefix=year===null?null:String(year).padStart(4,'0')+(month===null?'':'-'+String(month).padStart(2,'0'));
     const selected=prefix===null?all:all.filter(w=>w.date&&w.date.startsWith(prefix));
     const dates=[...new Set(selected.map(w=>w.date).filter(Boolean))].sort();
@@ -150,5 +150,66 @@
       undated,missingDuration,missingSets,excludedUndated:prefix===null?0:undated,
       firstDate:dates[0]??null,lastDate:dates.at(-1)??null,records:selected};
   }
-  return {civilDate,recordedDate,capturePlannedLoads,validPlannedLoads,markUnknownHistoricalUnits,reference,summarize,query};
+  // Only direct, committed observation of a civil day, never backfill weekly plans.
+  function validEvidence(map,validateCalendar){
+    if(map===undefined)return true;
+    if(!map||typeof map!=='object'||Array.isArray(map)||typeof validateCalendar!=='function')return false;
+    return Object.entries(map).every(([date,v])=>civilDate(date)===date&&v&&typeof v==='object'&&!Array.isArray(v)&&
+      Object.keys(v).sort().join(',')==='calendar,planned,trainingId,trainingName'&&
+      Number.isSafeInteger(v.trainingId)&&v.trainingId>=1&&typeof v.trainingName==='string'&&v.trainingName.trim().length>0&&
+      typeof v.planned==='boolean'&&v.calendar?.date===date&&validateCalendar(v.calendar,v.calendar.week));
+  }
+  function observeDay(snapshot,meta,workouts,calendar,now){
+    if(!civilDate(calendar?.date)||!Number.isFinite(now)||now<calendar.dayStartAt||now>=calendar.cutoffAt)return false;
+    const date=calendar.date,previous=snapshot.performanceDays114?.[date];
+    if(!Number.isSafeInteger(meta?.id)||typeof meta?.name!=='string'||!meta.name.trim()||!workouts||!Object.values(workouts).some(a=>Array.isArray(a)&&a.length)){
+      if(previous){delete snapshot.performanceDays114[date];return true;}return false;
+    }
+    const weekday=['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'][new Date(date+'T00:00:00Z').getUTCDay()];
+    const next={trainingId:meta.id,trainingName:meta.name,planned:!!workouts[weekday]?.length,calendar:{...calendar}};
+    if(JSON.stringify(previous)===JSON.stringify(next))return false;
+    (snapshot.performanceDays114||={})[date]=next;return true;
+  }
+  function activeDays(snapshot,trainingId=null){
+    const result=[];
+    for(const s of Object.values(snapshot?.sessions||{})){
+      if(!['active','paused'].includes(s?.status))continue;
+      const date=recordedDate(s),id=snapshot.trainingLibrary?.current?.id;
+      if(date&&(trainingId===null||trainingId===id))result.push({date,trainingId:id,trainingName:snapshot.trainingLibrary?.current?.name??null});
+    }
+    return result;
+  }
+  function dayStatus(snapshot,date,records,trainingId,now,today){
+    const finalized=records.filter(r=>r.date===date),running=activeDays(snapshot,trainingId).filter(r=>r.date===date);
+    const e=snapshot.performanceDays114?.[date],evidence=e&&(trainingId===null||e.trainingId===trainingId)?e:null;
+    let status='unknown';
+    if(finalized.length)status=finalized.some(r=>r.status==='unknown')?'unknown':finalized.some(r=>r.status==='partial')?'partial':'complete';
+    else if(running.length)status='running';
+    else if(date<today&&evidence&&now>=evidence.calendar.cutoffAt){
+      const undatedPossible=historicalRecords(snapshot).some(w=>{
+        if(recordedDate(w)||(trainingId!==null&&w.trainingId!==trainingId))return false;
+        const t=finishedTime(w),d=Date.parse(date+'T00:00:00Z');
+        return t===null||w.week===evidence.calendar.week||t>=d-14*3600000&&t<d+38*3600000;
+      });
+      status=undatedPossible?'unknown':evidence.planned?'missed':'rest';
+    }
+    else if(date>today)status='future';
+    else if(date===today&&evidence)status=evidence.planned?'pending':'rest';
+    return {date,status,finalized,running,evidence};
+  }
+  function fichaOptions(snapshot){
+    const byId=new Map();
+    for(const w of historicalRecords(snapshot).sort((a,b)=>(finishedTime(a)??0)-(finishedTime(b)??0))){
+      if(Number.isSafeInteger(w.trainingId)&&w.trainingId>=1)byId.set(w.trainingId,{id:w.trainingId,name:w.trainingName||'Ficha '+w.trainingId,kind:'deleted'});
+    }
+    for(const e of Object.values(snapshot.performanceDays114||{}))if(!byId.has(e.trainingId))byId.set(e.trainingId,{id:e.trainingId,name:e.trainingName,kind:'deleted'});
+    for(const t of snapshot.trainingLibrary?.archived||[])byId.set(t.id,{id:t.id,name:t.name,kind:'archived'});
+    const c=snapshot.trainingLibrary?.current;if(c)byId.set(c.id,{id:c.id,name:c.name,kind:'current'});
+    return [...byId.values()].sort((a,b)=>['current','archived','deleted'].indexOf(a.kind)-['current','archived','deleted'].indexOf(b.kind)||String(a.name).localeCompare(String(b.name),'pt-BR')||a.id-b.id);
+  }
+  function years(snapshot,trainingId=null){
+    const dates=[...historicalRecords(snapshot).filter(w=>trainingId===null||w.trainingId===trainingId).map(recordedDate),...Object.entries(snapshot.performanceDays114||{}).filter(([,e])=>trainingId===null||e.trainingId===trainingId).map(([d])=>d),...activeDays(snapshot,trainingId).map(r=>r.date)];
+    return [...new Set(dates.filter(Boolean).map(d=>Number(d.slice(0,4))))].sort((a,b)=>a-b);
+  }
+  return {civilDate,recordedDate,capturePlannedLoads,validPlannedLoads,markUnknownHistoricalUnits,reference,summarize,query,validEvidence,observeDay,activeDays,dayStatus,fichaOptions,years};
 });
