@@ -1,6 +1,6 @@
 
 /* Meu Desempenho: shared page, tabs, filters, cards and dialog; only new layout scoped. */
-#performancePage114 h1,#settingsPage h1{font-size:clamp(23px,6.4vw,27px)!important;line-height:1.15!important;font-weight:800!important;letter-spacing:0!important;margin:-1px 0 12px!important;text-align:left!important;overflow-wrap:break-word}
+#performancePage114 h1,#settingsPage h1{font-size:clamp(23px,6.4vw,27px)!important;line-height:1.15!important;font-weight:800!important;letter-spacing:0!important;margin:-1px 0 19px!important;text-align:left!important;overflow-wrap:break-word}
 :is(#performancePage114,#settingsPage) .summary-page-topline .eyebrow{color:var(--accent)!important;min-width:0;overflow-wrap:break-word}
 :is(#performancePage114,#settingsPage) .summary-page-topline .summary-back-btn{flex-shrink:0}
 :is(#performancePage114,#settingsPage) .styled-select-trigger{min-height:48px;height:auto;padding:10px 12px!important;border:1px solid #829b39!important;border-radius:10px!important;background:#1c241d!important;color:#e9eee7!important;box-shadow:none!important}

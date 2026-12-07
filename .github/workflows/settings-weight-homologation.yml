@@ -1,7 +1,7 @@
 name: Homologação — Configurações e Evolução do Peso
 on:
   push:
-    branches: ['audit/configuracoes-peso-homologacao', 'audit/revisao-pos-149']
+    branches: ['audit/configuracoes-peso-homologacao', 'audit/revisao-pos-149', 'audit/revisao-pos-150']
 permissions:
   contents: read
 jobs:

@@ -575,7 +575,13 @@ function auditIntegrity138(x){
   for(const [k,values] of Object.entries(marks)){
    if(!Array.isArray(values)||!values.some(v=>v===true))continue;
    const m=/^(.+)_(\d+)$/.exec(k),e=m&&days.includes(m[1])?workouts?.[m[1]]?.[Number(m[2])]:null;
-   if(!e||values.some((v,i)=>v===true&&i>=Number(e.sets)))problems.push('Marcação sem exercício ou série: '+k);
+   // Finalized marks describe the recorded session, not subsequent plan edits.
+   // Accept an out-of-plan mark only with matching immutable session evidence.
+   const session=m&&snapshot.sessions?.[m[1]];
+   const recorded=e&&session?.status==='finished'&&session.week===weekKey()
+    ?(snapshot.completedWorkouts||[]).find(w=>w.day===m[1]&&w.week===session.week&&w.trainingId===snapshot.trainingLibrary?.current?.id&&w.startedAt===session.startedAt&&w.finishedAt===session.finishedAt)?.exercises?.find(h=>h.exerciseId===e.id)
+    :null;
+   if(!e||values.some((v,i)=>v===true&&i>=Number(e.sets)&&recorded?.completedSets?.[i]!==true))problems.push('Marcação sem exercício ou série: '+k);
   }
  };
  if(!x.editRollback&&!x.buildRollback)checkCurrent(x,x.workouts);

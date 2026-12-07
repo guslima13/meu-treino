@@ -2,7 +2,7 @@
 function auditRenderNavigation(){auditNavigationOnly=true;try{render();if(typeof renderPerformance114==='function')renderPerformance114();}finally{auditNavigationOnly=false;}}
 var auditFormBaselines=new Map();
 function auditFormSnapshot(id){const form=document.getElementById(id);return JSON.stringify([...form.querySelectorAll('input:not([type=button]),select,textarea')].map(e=>[e.id||e.name,e.value,e.checked]));}
-function auditRememberForm(id){auditFormBaselines.set(id,auditFormSnapshot(id));}
+function auditRememberForm(id){auditFormBaselines.set(id,auditFormSnapshot(id));const form=document.getElementById(id);form.dataset.auditOpening=String((Number(form.dataset.auditOpening)||0)+1);}
 function auditDiscardForm(id,close){if(auditFormBaselines.has(id)&&auditFormBaselines.get(id)!==auditFormSnapshot(id)){ruleConfirm('Alterações não salvas','Existem alterações que ainda não foram salvas. Ao sair, essas informações serão descartadas.',close,()=>{},['Continuar','Descartar']);}else close();}
 function auditMeaningfulDifference(a,b){const strip=x=>{const n=structuredClone(x);delete n.selectedDay;for(const [d,v] of Object.entries(n.sessions||{}))if(v.status==='idle'&&!v.startedAt&&!v.finishedAt&&!v.restartCount)delete n.sessions[d];return n;};return !eq(strip(a),strip(b));}
 function auditInvalidBackupLoads(raw){const found=new Set();for(const e of categoryExercises123(raw))for(let j=0;j<(e.loads||[]).length;j++){const val=String(e.loads[j]??'').trim();if(val&&!validLoad110(e,j,raw))found.add(e.name+' (série '+(j+1)+')');}return [...found];}

@@ -125,14 +125,14 @@ document.getElementById('otherVariationsBtn').addEventListener('click',openOther
 exerciseForm.onsubmit=saveExercise;
 function updateSetCount(nextValue){
   if(!validateDurationFields(false))return;
-  if(workoutEditProtected()&&findExerciseWorkoutDay(formOriginal())!=='-'){ruleBusy();return;}
+  if(catalogEditing&&workoutEditProtected()&&findExerciseWorkoutDay(formOriginal())!=='-'){ruleBusy();return;}
   const currentLoads=readLoadFields();
   const next=boundedExerciseSetCount139(nextValue,fSets.value);
   applyExerciseSetFields139(currentLoads,next);
 }
 
 fSets.addEventListener('input',()=>{
-  if(workoutEditProtected()&&findExerciseWorkoutDay(formOriginal())!=='-'){fSets.value=formOriginal().sets;return;}
+  if(catalogEditing&&workoutEditProtected()&&findExerciseWorkoutDay(formOriginal())!=='-'){fSets.value=formOriginal().sets;return;}
   const current=readLoadFields();
   const next=boundedExerciseSetCount139(fSets.value,formOriginal()?.sets);
   applyExerciseSetFields139(current,next,fSets.value!=='');

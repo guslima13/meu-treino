@@ -36,7 +36,7 @@
    registerExercise:prepareCatalogRegistration,libraryAction:prepareLibraryAction,libraryCommit:prepareLibraryCommit,renameFicha:prepareRenameFicha,
    undoKey:undoStateKey,undoAllowed:isUndoMessageAllowed,undoSnapshot,undoEquivalent,inverseAction:applyInverseAction,
    beginEdit:prepareBeginEditing,finishEdit:prepareConcludeEditing,cancelEdit:prepareRestoreEditing,exitEdit:prepareExitUnchangedEditing,
-   finishBuild:prepareConcludeBuild,cancelBuild:prepareCancelBuild,fichaCard:prepareFichaCard,
+   finishBuild:prepareConcludeBuild,cancelBuild:prepareCancelBuild,fichaCard:prepareFichaCard,fichaLoads:prepareFichaLoads151,
    replaceCard:prepareFichaReplace,swapCards:prepareFichaSwap,deleteCard:prepareFichaDelete,moveCard:prepareFichaMove,reorderCards:prepareFichaReorder,
    editCatalogExercise:prepareCatalogExerciseEdit,deleteCatalogExercise:prepareCatalogDelete,addAttribute:prepareCatalogAttributeAdd,editAttribute:prepareCatalogAttributeEdit,
    deleteAttribute:prepareCatalogAttributeDelete,renameExercise:prepareCatalogExerciseRename,
