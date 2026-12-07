@@ -11368,7 +11368,7 @@ function showWorkoutBalance114(receipt){
   const visiblePage=[...document.querySelectorAll('.summary-page:not([hidden]),.catalog-page:not([hidden])')].filter(available).at(-1);
   // Finalizar is hidden after success. Return focus to an existing safe control,
   // never to a disabled button and never trigger Retomar/Reiniciar.
-  const candidates=currentModal?[...currentModal.querySelectorAll('button')]:visiblePage?[...visiblePage.querySelectorAll('.summary-back-btn,button')]:[previous,document.getElementById('pauseWorkoutBtn'),document.getElementById('headerMenuTrigger')];
+  const candidates=currentModal?[...currentModal.querySelectorAll('button')]:visiblePage?[...visiblePage.querySelectorAll('.summary-back-btn,button')]:[previous?.matches('button,a[href],input,select,textarea,[tabindex]')?previous:null,document.getElementById('pauseWorkoutBtn'),document.getElementById('headerMenuTrigger')];
   candidates.find(available)?.focus({preventScroll:true});
  }
  close.onclick=dismiss;

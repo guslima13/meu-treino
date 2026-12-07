@@ -6,16 +6,18 @@ const server=http.createServer((req,res)=>{const p=path.resolve(root,'.'+(new UR
  await new Promise(r=>server.listen(0,'127.0.0.1',r));browser=await playwright[engine].launch();const url='http://127.0.0.1:'+server.address().port+'/';
  async function fixture(viewport,fn){
   const ctx=await browser.newContext({viewport,timezoneId:'UTC',reducedMotion:'reduce',serviceWorkers:'block'});try{
-   const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(String(e)));
-   const at=t=>page.clock.setFixedTime(new Date('2026-12-03T'+t+'Z'));
-   await at('15:00:00');await page.goto(url+'?auditoria-legado=1');await page.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
+   const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>{errors.push(String(e));console.error('pageerror:',String(e));});page.on('console',msg=>{if(msg.type()==='warning')console.log('browser warning:',msg.text());});
+   // Advance wall and monotonic clocks together; keep the official clock guard enabled.
+   await page.clock.install({time:new Date('2026-12-03T15:00:00Z')});
+   const at=async t=>{const delta=Date.parse('2026-12-03T'+t+'Z')-await page.evaluate(()=>Date.now());if(delta<0)throw Error('Relógio de teste retrocedeu');await page.clock.fastForward(delta);};
+   await page.goto(url+'?auditoria-legado=1');await page.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
    await page.evaluate(()=>{
     const e={id:'balance-a',name:'Supino balanço',muscle:'Peitoral',equipment:'Barra',grip:'Pronada',execution:'Bilateral',note:'',sets:3,loads:['20','25','30']};
     const b={...e,id:'balance-b',name:'Remada balanço',muscle:'Costas',sets:1,loads:['20']};
     day='Quinta';if(!futureCommit(x=>{x.exerciseCatalog=[e,b];x.workouts=Object.fromEntries(days.map(d=>[d,[]]));x.workouts.Quinta=[structuredClone(e),structuredClone(b)];delete x.emptyNewLibrary;x.trainingLibrary.current.name='Ficha balanço';x.selectedDay=day;}))throw Error('Fixture inválida');
    });
    await page.goto(url);await page.locator('#mtSessionGate').waitFor({state:'hidden',timeout:20000});await page.waitForFunction(()=>MeuTreinoWorkoutUI.active&&!MeuTreinoWorkoutUI.busy);
-   const modal=page.locator('#workoutBalance114'),finished=()=>page.waitForFunction(()=>state.sessions.Quinta?.status==='finished'&&!MeuTreinoWorkoutUI.busy);
+   const modal=page.locator('#workoutBalance114'),finished=async()=>{try{await page.waitForFunction(()=>state.sessions.Quinta?.status==='finished'&&!MeuTreinoWorkoutUI.busy,undefined,{timeout:10000});}catch(e){console.error('finish diagnosis',await page.evaluate(()=>({day,session:state.sessions.Quinta?.status,clockUnsafe:clockUnsafe110(),busy:MeuTreinoWorkoutUI.busy,overlays:[...document.querySelectorAll('.confirm-backdrop:not([hidden])')].map(x=>x.id)})));throw e;}};
    const idle=()=>page.waitForFunction(()=>!MeuTreinoWorkoutUI.busy);
    const start=async()=>{await page.evaluate(()=>startWorkout());await page.waitForFunction(()=>state.sessions.Quinta?.status==='active'&&!MeuTreinoWorkoutUI.busy);};
    const mark=async(i,j)=>{await page.evaluate(([i,j])=>toggleSet(i,j,true),[i,j]);await page.waitForFunction(([i,j])=>state.weeklyChecks[state.sessions.Quinta.week]['Quinta_'+i]?.[j]===true&&!MeuTreinoWorkoutUI.busy,[i,j]);};
@@ -76,6 +78,24 @@ const server=http.createServer((req,res)=>{const p=path.resolve(root,'.'+(new UR
    await page.evaluate(()=>{IDBObjectStore.prototype.put=window.balanceOriginalPut;});
    await failure.getByRole('button',{name:'Tentar novamente',exact:true}).click();await finished();await check(1,4,0,25,'10min','parcial');await close();
    assert.equal((await record()).length,1);console.log(JSON.stringify({engine,failedCommit:true,retry:true,exactlyOnce:true}));
+ });
+ await fixture({width:390,height:844},async({page,at,modal,finished,idle,start,mark,finish,close,record,reopen,check})=>{
+   await start();await mark(0,0);await at('15:10:00');await finish();await finished();await check(1,4,0,25,'10min','parcial');const prior=await record();await close();
+   await at('15:11:00');await reopen('restart');await mark(1,0);await at('15:16:00');await finish();await finished();await check(1,4,1,25,'5min','parcial');
+   assert.equal((await record()).length,1);assert.equal((await record())[0].id,prior[0].id);await close();assert.equal(await page.locator('#resetBtn').isEnabled(),false);
+   console.log(JSON.stringify({engine,successfulRestart:true,replacedRecord:true,noSecondRestart:true}));
+ });
+ await fixture({width:390,height:844},async({page,at,modal,finished,idle,start,mark,finish,close,record,check})=>{
+   await start();await mark(0,0);await at('15:05:00');
+   await page.evaluate(()=>{window.balanceOriginalPut=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(...args){const req=window.balanceOriginalPut.apply(this,args);this.transaction.abort();return req;};});
+   await finish();const failure=page.locator('#auditIndexedDBSaveFailure');await failure.waitFor();
+   await page.evaluate(()=>{IDBObjectStore.prototype.put=window.balanceOriginalPut;});
+   await failure.getByRole('button',{name:'Descartar alterações',exact:true}).click();
+   await page.locator('#ruleConfirmation').getByRole('button',{name:'Descartar',exact:true}).click();
+   await idle();assert.equal(await modal.count(),0);assert.equal((await record()).length,0);
+   assert.equal(await page.evaluate(()=>state.sessions.Quinta.status),'active');
+   await at('15:06:00');await finish();await finished();await check(1,4,0,25,'6min','parcial');await close();
+   console.log(JSON.stringify({engine,discard:true,subsequentFinish:true}));
  });
  await fixture({width:390,height:844},async({page,at,modal,finished,idle,start,mark,finish,record})=>{
    await start();await finish();await page.locator('#ruleConfirmation .confirm-actions .primary').click();await idle();assert.equal(await modal.count(),0);assert.equal((await record()).length,0);
