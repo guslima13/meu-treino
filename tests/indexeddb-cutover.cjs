@@ -816,5 +816,55 @@ const server=http.createServer((req,res)=>{
   }finally{await offlineCtx.setOffline(false);}
  }finally{await offlineCtx.close();}
 
+ // Real timer integration, not a simulated timer object. Exercise the
+ // confirmed IndexedDB mark, UI controls, elapsed civil time, and offline
+ // persistence on the disposable origin in every supported engine.
+ const timerCtx=await browser.newContext({serviceWorkers:'allow',timezoneId:'UTC',viewport:{width:390,height:844}});
+ try{
+  const page=await timerCtx.newPage(),errors=[];
+  page.on('pageerror',e=>errors.push(String(e)));
+  const time=async seconds=>page.clock.setFixedTime(new Date(Date.parse('2026-12-03T15:00:00Z')+seconds*1000));
+  await time(0);
+  await page.goto(base+'startup-fixture.html');await page.evaluate(entries=>{for(const [k,v] of Object.entries(entries))if(v!==null)localStorage.setItem(k,v);},fixture);
+  await page.goto(url);await assertReady(page);await page.waitForFunction(()=>!!navigator.serviceWorker.controller,null,{timeout:20000});
+  assert.equal(await page.locator('#restTimerButton').isHidden(),true);
+  await page.evaluate(()=>{openSettings();const e=document.getElementById('restTimerMode');e.value='auto';e.dispatchEvent(new Event('change',{bubbles:true}));});
+  await page.locator('#settingsSave').click();
+  assert.deepEqual(await page.evaluate(()=>MeuTreinoLocalSettings.read(localStorage).timer),{mode:'auto',seconds:60,sound:false});
+  await page.reload();await assertReady(page);
+  assert.equal(await page.evaluate(()=>MeuTreinoLocalSettings.read(localStorage).timer.mode),'auto');
+  await timerCtx.setOffline(true);
+  await page.locator('#startWorkoutBtn').click();
+  await page.waitForFunction(()=>state.sessions.Quinta?.status==='active'&&!MeuTreinoWorkoutUI.busy);
+  const button=page.locator('#restTimerButton'),dialog=page.locator('#restTimerDialog');
+  await button.waitFor({state:'visible'});
+  const remaining=async expected=>page.waitForFunction(t=>document.querySelector('#restTimerButton b').textContent===t,expected,{timeout:5000});
+  const mark=async(index,done)=>{await page.evaluate(({index,done})=>toggleSet(0,index,done),{index,done});await page.waitForFunction(({index,done})=>!MeuTreinoWorkoutUI.busy&&(checksFor(day,0)[index]===true)===done,{index,done});};
+  await mark(0,true);await time(15);await remaining('00:45');
+  await mark(0,false);await remaining('00:45');
+  await mark(0,true);await remaining('01:00');
+  await time(30);await remaining('00:45');
+  await button.click();await dialog.waitFor({state:'visible'});
+  await dialog.locator('[data-rest="start"]').click();await time(45);await remaining('00:45');
+  await dialog.locator('[data-rest="start"]').click();await time(60);await remaining('00:30');
+  await dialog.locator('[data-rest="close"]').click();
+  await time(90);await remaining('00:00');assert.equal(await button.locator('span').textContent(),'Concluído');
+  await button.click();await dialog.locator('[data-seconds="30"]').click();await remaining('00:30');
+  await dialog.locator('[data-rest="restart"]').click();await time(100);await remaining('00:20');
+  await dialog.locator('[data-rest="cancel"]').click();await remaining('00:30');
+  await dialog.locator('[data-rest="close"]').click();
+  await page.locator('#finishWorkoutBtn').click();await page.waitForFunction(()=>!MeuTreinoWorkoutUI.busy&&state.sessions.Quinta.status==='finished');
+  await button.waitFor({state:'hidden'});await page.locator('#workoutBalance114').getByRole('button',{name:'Fechar',exact:true}).click();
+  const saved=await rawRead(page),record=JSON.parse(saved.values[K]).completedWorkouts.at(-1);
+  assert.equal(record.durationMs,100000);assert.deepEqual(record.exercises[0].completedSets,[true,false]);
+  assert.deepEqual(await page.evaluate(()=>MeuTreinoLocalSettings.read(localStorage).timer),{mode:'auto',seconds:30,sound:false});
+  const backup=await page.evaluate(()=>prepareBackupPayload(state,null,collectBackupSettings()));
+  for(const key of ['meuTreinoLocalSettingsV1','meuTreinoRestTimerLocalV1','meuTreinoLastPageLocalV1'])assert.equal(Object.hasOwn(backup.backupSettings||{},key),false);
+  await page.reload({waitUntil:'domcontentloaded'});await assertReady(page);
+  assert.deepEqual(await rawRead(page),saved);assert.equal(await page.evaluate(()=>MeuTreinoLocalSettings.read(localStorage).timer.seconds),30);assert.equal(await button.isHidden(),true);
+  assert.deepEqual(errors,[]);
+  console.log(JSON.stringify({engine,realTimerUI:true,confirmedAutoMark:true,unmarkDoesNotRestart:true,pauseResume:true,elapsedTime:true,quickInterval:true,cancel:true,finishStopsTimer:true,workoutDurationPreserved:true,localPreferences:true,offline:true}));
+ }finally{await timerCtx.setOffline(false);await timerCtx.close();}
+
  }finally{await ctx.close();}
  }finally{await browser?.close();server.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
