@@ -307,6 +307,14 @@ const server=http.createServer((req,res)=>{
   await page.clock.setFixedTime(new Date('2026-12-03T15:11:00Z'));
   assert.equal(await page.evaluate(()=>!!protectedWorkoutDay()),false);
   assert.equal(await page.evaluate(()=>clockUnsafe110()),false);
+  // The approved automatic post-workout balance is a foreground dialog.
+  // A waiting worker must not offer activation on top of it, even when
+  // the workout's protected return period has ended.
+  const balance=page.locator('#workoutBalance114');
+  await balance.waitFor({state:'visible',timeout:20000});
+  await blocked();
+  await balance.getByRole('button',{name:'Fechar',exact:true}).click();
+  await balance.waitFor({state:'detached',timeout:4000});
   await page.locator('#safeUpdateDialog').waitFor({state:'visible',timeout:20000});
   // Deterministically model the waiting getter disappearing in the page
   // while a genuine worker waits. The underlying worker is not activated.
