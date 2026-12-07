@@ -150,7 +150,7 @@
     if(year!==null&&(!Number.isSafeInteger(year)||year<1||year>9999))throw Error('Ano inválido');
     if(month!==null&&(year===null||!Number.isSafeInteger(month)||month<1||month>12))throw Error('Mês inválido');
     const raw=historicalRecords(snapshot).filter(w=>trainingId===null||w.trainingId===trainingId);
-    const all=raw.map(w=>{const r=summarize(w);if(!r)return null;const date=dateFor(w);return {...r,date,dateDerived:!!date&&!recordedDate(w)};}).filter(Boolean);
+    const all=raw.map(w=>{const r=summarize(w);if(!r)return null;const date=dateFor(w);return dateFor===recordedDate?r:{...r,date,dateDerived:!!date&&!recordedDate(w)};}).filter(Boolean);
     const undatedRecords=raw.filter(w=>!dateFor(w)).map(w=>{const r=summarize(w);return r?{...r,finishedAt:w.finishedAt}:null;}).filter(Boolean).sort((a,b)=>stamp(b.finishedAt)-stamp(a.finishedAt));
     const prefix=year===null?null:String(year).padStart(4,'0')+(month===null?'':'-'+String(month).padStart(2,'0'));
     const selected=prefix===null?all:all.filter(w=>w.date&&w.date.startsWith(prefix));
@@ -204,7 +204,7 @@
     else if(running.length)status='running';
     else if(date<today&&evidence&&now>=evidence.calendar.cutoffAt){
       const undatedPossible=historicalRecords(snapshot).some(w=>{
-        if(dateFor(w)||(trainingId!==null&&w.trainingId!==trainingId))return false;
+        if(recordedDate(w)||(trainingId!==null&&w.trainingId!==trainingId))return false;
         const t=finishedTime(w),d=Date.parse(date+'T00:00:00Z');
         return t===null||w.week===evidence.calendar.week||t>=d-14*3600000&&t<d+38*3600000;
       });

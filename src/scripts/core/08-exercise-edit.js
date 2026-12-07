@@ -330,12 +330,12 @@ function findExerciseWorkoutDay(exercise){return exercise?days.find(d=>(state.wo
 function structuralEditAllowed(){return !workoutEditProtected() && !!(state.buildMode||editingWorkout);}
 function syncExerciseIdentityLock(){
  const source=formOriginal();const linked=!!source&&findExerciseWorkoutDay(source)!=='-';const blocked=workoutEditProtected()&&linked;
- const editingCard=editIndex!==null&&!catalogEditing;
+ const editingCard=editIndex!==null&&!catalogEditing;const loadsOnly=editingCard&&!structuralEditAllowed();
  for(const field of [fName,fMuscle,fEquipment,fEquipmentEdit,fExecution,fGrip]){field.disabled=blocked||(editingCard&&(field===fName||!structuralEditAllowed()));field.setAttribute('aria-disabled',String(field.disabled));if(field.tagName==='SELECT')refreshStyledSelect(field);}
  fDay.disabled=!!catalogEditing||editIndex===null||!structuralEditAllowed();if(fDay.disabled)fDay.value=catalogEditing?findExerciseWorkoutDay(catalogEditing):editIndex===null?(buildAddDay||findExerciseWorkoutDay(source)):day;refreshStyledSelect(fDay);syncEditDayButton();
- fNameSelect.disabled=false;refreshStyledSelect(fNameSelect);fSets.disabled=blocked;
- document.getElementById('decreaseSetsBtn').disabled=blocked||Number(fSets.value)<=1;document.getElementById('increaseSetsBtn').disabled=blocked||Number(fSets.value)>=5;
- fNote.disabled=blocked;
+ fNameSelect.disabled=false;refreshStyledSelect(fNameSelect);fSets.disabled=blocked||loadsOnly;
+ document.getElementById('decreaseSetsBtn').disabled=blocked||loadsOnly||Number(fSets.value)<=1;document.getElementById('increaseSetsBtn').disabled=blocked||loadsOnly||Number(fSets.value)>=5;
+ fNote.disabled=blocked||loadsOnly;
 }
 
 let buildAddDay=null;
@@ -567,10 +567,30 @@ function prepareFichaCard(source,targetDay,input,{adding=false,index=null}={}){
  return source;
 }
 
+// Load-only edits in the ordinary card dialog are atomic; never overwrite
+// performedLoads, catalog defaults, sets, notes, identity or historical records.
+function prepareFichaLoads151(source,targetDay,index,input){
+ const old=source.workouts?.[targetDay]?.[index];
+ if(!old||!Number.isInteger(index)||!input||input.id!==old.id||source.buildMode||source.editRollback||source.buildRollback||!Array.isArray(input.loads)||input.loads.length!==Number(old.sets)||input.loads.some(v=>typeof v!=='string'||v.trim()&&!validUnitValue123(v,exerciseUnit123(old,source))))throw Error('Cargas inválidas');
+ if(Object.values(source.sessions||{}).some(s=>isWorkoutOpenStatus(s?.status)&&s!==source.sessions?.[targetDay]))throw Error('Treino indisponível');
+ const session=source.sessions?.[targetDay];
+ if(isWorkoutOpenStatus(session?.status)&&Date.now()>=+workoutDeadline(session))throw Error('Treino indisponível');
+ if(actionDeadline(session)>Date.now()&&!isWorkoutOpenStatus(session?.status))throw Error('Treino protegido');
+ const next=Array.from({length:Number(old.sets)},(_,j)=>{const prior=String(old.loads?.[j]??'');const value=input.loads[j];return value===prior?old.loads?.[j]??'':value;});
+ if(eq(next,old.loads||[]))return false;
+ old.loads=next;return true;
+}
+
 function saveExercise(ev){
  ev.preventDefault();if(!validateDurationFields())return;if(catalogEditing){saveSharedCatalogExercise();return;}
  const old=formOriginal();if(!old)return;
  const adding=editIndex===null;
+ if(!adding&&!structuralEditAllowed()){
+  const e={id:old.id,loads:readLoadFields()};
+  const done=()=>{hideUndo();closeModal();auditRenderNavigation();};
+  if(globalThis.MeuTreinoWorkoutUI?.active){globalThis.MeuTreinoWorkoutUI.route('editCard',{targetDay:day,destination:day,exercise:e,index:editIndex,confirmed:true,selectedDay:day},done);return;}
+  try{if(prepareFichaLoads151(state,day,editIndex,e)!==false&&!save('card'))return;done();}catch(err){showCatalogNotice('Editar exercício',err.message);}return;
+ }
  if(adding&&(!restrictedBuildAdd()||findExerciseWorkoutDay(old)!=='-')){if(hasWorkoutInProgress())ruleBusy();else showCatalogNotice('Exercício já vinculado','Este exercício já está em um dia da ficha atual. Selecione outro exercício.');return;}
  const e=readExerciseForm(old);if(!adding)e.name=changedMuscle(old,e)?(window.__acceptedExerciseName??old.name):old.name;if(!e.name)return;
  const active=workoutEditProtected();

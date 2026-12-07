@@ -86,7 +86,7 @@
   }
   async editCard({targetDay,exercise,adding=false,index=null,destination=targetDay,confirmed=false,selectedDay=targetDay}){
    if(confirmed!==true||!exercise||typeof exercise!=='object')throw Error('Confirmação de edição obrigatória');
-   return this.mutate(selectedDay,x=>{this.rules.fichaCard(x,targetDay,exercise,{adding,index});if(!adding&&destination!==targetDay){if(destination==='-')this.rules.deleteCard(x,targetDay,index);else this.rules.moveCard(x,targetDay,index,destination);}});
+   return this.mutate(selectedDay,x=>{if(!x.buildMode&&!x.editRollback){if(adding||destination!==targetDay||!this.rules.fichaLoads)throw Error('Apenas cargas podem ser alteradas');return this.rules.fichaLoads(x,targetDay,index,exercise);}this.rules.fichaCard(x,targetDay,exercise,{adding,index});if(!adding&&destination!==targetDay){if(destination==='-')this.rules.deleteCard(x,targetDay,index);else this.rules.moveCard(x,targetDay,index,destination);}});
   }
   async undoAction({entry,selectedDay}){
    this.storage.guard();if(this.rules.clockUnsafe())throw Error('Relógio inconsistente');
