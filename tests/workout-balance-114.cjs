@@ -91,7 +91,7 @@ const server=http.createServer((req,res)=>{const p=path.resolve(root,'.'+(new UR
    await finish();const failure=page.locator('#auditIndexedDBSaveFailure');await failure.waitFor();
    await page.evaluate(()=>{IDBObjectStore.prototype.put=window.balanceOriginalPut;});
    await failure.getByRole('button',{name:'Descartar alterações',exact:true}).click();
-   await page.locator('#ruleConfirmation').getByRole('button',{name:'Descartar',exact:true}).click();
+   await page.locator('#ruleConfirmation').getByRole('button',{name:'Confirmar',exact:true}).click();
    await idle();assert.equal(await modal.count(),0);assert.equal((await record()).length,0);
    assert.equal(await page.evaluate(()=>state.sessions.Quinta.status),'active');
    await at('15:06:00');await finish();await finished();await check(1,4,0,25,'6min','parcial');await close();
