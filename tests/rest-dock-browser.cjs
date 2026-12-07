@@ -46,6 +46,9 @@ const server=http.createServer((req,res)=>{const p=path.resolve(root,'.'+(new UR
  await choose('off');assert.equal(await dock.isVisible(),false);assert.equal(await page.locator('#restTimerSpacer').evaluate(e=>e.offsetHeight),0);assert.equal(await page.evaluate(()=>localStorage.getItem(MeuTreinoRestTimer.runtimeKey)),null);
  await choose('manual');await dock.waitFor({state:'visible'});assert.equal(await toggle.getAttribute('aria-label'),'Iniciar descanso');assert.equal(await page.evaluate(()=>JSON.stringify({sessions:state.sessions,workouts:state.workouts,checks:state.weeklyChecks})),before);
  await toggle.click();assert.equal(await toggle.getAttribute('aria-label'),'Pausar descanso');
+ await page.clock.setFixedTime(new Date('2026-12-03T15:00:25Z'));await page.waitForFunction(()=>document.querySelector('#restTimerButton b').textContent==='00:50');
+ await page.reload();await page.locator('#mtSessionGate').waitFor({state:'hidden',timeout:20000});await page.waitForFunction(()=>MeuTreinoWorkoutUI.active&&!MeuTreinoWorkoutUI.busy);await dock.waitFor({state:'visible'});assert.equal(await toggle.getAttribute('aria-label'),'Pausar descanso');assert.equal(await button.locator('b').innerText(),'00:50');
+ await page.clock.setFixedTime(new Date('2026-12-03T15:01:00Z'));await page.evaluate(()=>finishWorkout());await page.waitForFunction(()=>state.sessions.Quinta?.status==='finished'&&!MeuTreinoWorkoutUI.busy);await dock.waitFor({state:'hidden'});assert.equal(await page.evaluate(()=>localStorage.getItem(MeuTreinoRestTimer.runtimeKey)),null);
  assert.deepEqual(errors,[]);console.log(JSON.stringify({engine,viewport,fixed:true,auto:true,pause:true,reload:true,manual:true,off:true,unchangedWorkout:true}));
  }finally{await context.close();}
  }
