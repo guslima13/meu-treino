@@ -63,3 +63,18 @@ jobs:
           node tests/indexeddb-history-cleanup.cjs ${{ matrix.engine }}
           node tests/performance-ui-114.cjs ${{ matrix.engine }}
           node tests/workout-balance-114.cjs ${{ matrix.engine }}
+  rest-dock:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - run: node tests/rest-dock-browser.cjs ${{ matrix.engine }}

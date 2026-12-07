@@ -135,7 +135,7 @@
       <span class="workout-indicator" aria-hidden="true"><svg viewBox="0 0 32 24" focusable="false"><path d="M2 8h3V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v4h10V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v4h3v8h-3v4a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2v-4H11v4a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-4H2z"/></svg></span>
       <span class="workout-label">INICIAR TREINO</span>
     </button>
-    <button type="button" id="restTimerButton" class="btn" aria-label="Cronômetro de descanso" hidden><span>Descanso</span><b>01:00</b></button>
+
     <div id="buildControls" class="workout-btn start active build-status" role="status" hidden><svg class="build-hammer" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 12-8.4 8.4a2 2 0 0 1-2.8-2.8L12 9"/><path d="m18 15 4-4-3-3-2 2-3-3 2-2-3-3-4 4 3 3-1 1 3 3 1-1z"/></svg><span class="workout-label">NOVO TREINO EM CONSTRUÇÃO</span></div>
     <div id="editWorkoutControls" class="workout-btn start active build-status" role="status" hidden><svg class="build-hammer" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 3 5 5L9 20l-6 1 1-6L16 3zM13 6l5 5"/></svg><span class="workout-label">EDIÇÃO EM ANDAMENTO</span></div>
   </div>
@@ -489,6 +489,8 @@
   </div>
 </section>
 
+<section id="restTimerDock" aria-label="Descanso entre séries" hidden><div class="rest-dock-inner"><button type="button" id="restTimerButton" class="btn" aria-label="Abrir cronômetro de descanso"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6M12 2v3M19 5l2 2"/></svg><span class="rest-dock-copy"><span class="rest-dock-label">Descanso entre séries</span><b>01:00</b></span></button><button type="button" id="restTimerToggle" class="btn rest-dock-control" aria-label="Iniciar descanso" title="Iniciar descanso"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 11 7-11 7Z"/></svg></button><button type="button" id="restTimerRestart" class="btn rest-dock-control" aria-label="Reiniciar descanso" title="Reiniciar descanso"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 1 3 7M3 5v7h7"/></svg></button></div></section>
+<div id="restTimerSpacer" aria-hidden="true"></div>
 </main>
 
 <!-- MODAL DE EXERCÍCIO -->
