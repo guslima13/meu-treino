@@ -131,11 +131,23 @@ const server=http.createServer((req,res)=>{
   if(JSON.stringify(prior.performanceDays114?.[date])!==JSON.stringify(observation)){
    (next.performanceDays114||={})[date]=observation;
    next.appSchema=114;
+   // Only the 1.1.47 fixture contains a confirmed legacy workout. Its
+   // preexisting domain normalization enriches the exercise snapshot
+   // using the historical attributes, never the current catalog.
+   if(nowISO==='2026-12-04T08:00:00Z'){
+    assert.equal(next.completedWorkouts.length,1);
+    assert.equal(next.completedWorkouts[0].exercises.length,1);
+    const e=next.completedWorkouts[0].exercises[0];
+    assert.equal(e.exerciseId,'cutover-a');
+    assert.deepEqual([e.equipment,e.execution,e.muscle],['Barra','Bilateral','Peitoral']);
+    assert.equal(Object.hasOwn(e,'evolutionAttributesSnapshot'),false);
+    e.evolutionAttributesSnapshot={equipment:'Barra',execution:'Bilateral',muscle:'Peitoral'};
+   }
    const actual=JSON.parse(after.values[K]);
    assert.match(actual.auditDraftGeneration138,/^draft-base_/);
    assert.notEqual(actual.auditDraftGeneration138,prior.auditDraftGeneration138);
    next.auditDraftGeneration138=actual.auditDraftGeneration138;
-   assert.deepEqual(actual,next,'Somente a observação de hoje e metadados de esquema/geração podem mudar');
+   assert.deepEqual(actual,next,'Somente a observação de hoje e os metadados previstos de esquema, geração e atributos históricos podem mudar');
    expected.values[K]=after.values[K];
    expected.values[R]=before.values[K];
    delete expected.values.smartWorkoutFutureDraftV1;
