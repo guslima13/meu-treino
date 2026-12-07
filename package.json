@@ -1,6 +1,6 @@
 {
   "name": "meu-treino-tests",
-  "version": "1.1.50",
+  "version": "1.1.51",
   "private": true,
   "devDependencies": {
     "axe-core": "4.14.1",
