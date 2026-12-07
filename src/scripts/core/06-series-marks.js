@@ -56,7 +56,10 @@ if(state.buildMode)return;
 if(!isWorkoutOpenStatus(getWorkoutStatus().status)) return;
 
 
-if(globalThis.MeuTreinoWorkoutUI?.route('mark',{targetDay:day,index:i,set:j,done:v}))return;
+const restSession=globalThis.MeuTreinoRestUI?.sessionKey(day);
+const restWasDone=checksFor(day,i)[j]===true;
+const restConfirmed=()=>globalThis.MeuTreinoRestUI?.marked(restSession,v,restWasDone);
+if(globalThis.MeuTreinoWorkoutUI?.route('mark',{targetDay:day,index:i,set:j,done:v},restConfirmed))return;
 const a=checksFor(day,i);
 const wasDone=a[j]===true;
 const motionProgress=motionProgressCapture128();
@@ -65,6 +68,7 @@ prepareSetMark(state,day,i,j,v);
 // A marcação é provisória; a carga só entra no histórico ao finalizar o treino.
 
 if(!save())return;
+restConfirmed();
 
 // Atualização pontual: não reconstrói os cartões nem a barra lateral de ícones.
 // Reconstruir exerciseList com innerHTML a cada OK causava o salto/piscada.

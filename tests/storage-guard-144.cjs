@@ -15,16 +15,17 @@ const server=http.createServer((req,res)=>{const n=new URL(req.url,'http://local
  const profile=name=>({profileName:name,profileBirth:'01/01/1990',profileHeight:'1,70',profileWeight:'70'});
  async function setup(mode){const c=await browser.newContext({serviceWorkers:'block',timezoneId:'UTC',acceptDownloads:true});const p=await c.newPage();await p.clock.setFixedTime(new Date('2026-12-05T15:00:00Z'));await p.addInitScript(mode=>{window.calls={check:0,request:0};const manager=navigator.storage;if(mode==='unsupported'){Object.defineProperty(manager,'persist',{configurable:true,value:undefined});return;}Object.defineProperty(manager,'persisted',{configurable:true,value:async()=>{window.calls.check++;if(mode==='query-error')throw Error('Mock');return mode==='already';}});Object.defineProperty(manager,'persist',{configurable:true,value:async()=>{window.calls.request++;if(mode==='request-error')throw Error('Mock');return mode==='granted';}});},mode);await p.goto(url+'fixture.html');await p.evaluate(v=>{localStorage.setItem('smartWorkoutProfileV1',JSON.stringify(v));localStorage.setItem('otherAppKey','preservar');},profile('Perfil legado'));return {c,p};}
  const checks=[];
+ // Record the exact persistence scenario and browser state on timeout.
+ const waitPersistence=async(p,mode,phase)=>{try{if(mode==='query-error')await p.waitForFunction(()=>window.calls.check===1,null,{timeout:30000});else await p.waitForFunction(key=>localStorage.getItem(key)==='persistence-requested',GUARD,{timeout:30000});}catch(error){console.error(JSON.stringify({engine,mode,phase,diagnostic:await p.evaluate(key=>({calls:window.calls,guard:localStorage.getItem(key),persistedType:typeof navigator.storage?.persisted,persistType:typeof navigator.storage?.persist,ready:document.getElementById('mtSessionGate')?.hidden}),GUARD)}));throw error;}};
  for(const mode of ['granted','denied','already','unsupported','request-error','query-error']){
   const {c,p}=await setup(mode);try{const before=await source(p);await p.goto(url);await ready(p);
-   if(!['unsupported','query-error'].includes(mode))await p.waitForFunction(key=>localStorage.getItem(key)==='persistence-requested',GUARD);
-   else if(mode==='query-error')await p.waitForFunction(()=>window.calls.check===1);
+   if(mode!=='unsupported')await waitPersistence(p,mode,'initial');
    const expected=mode==='unsupported'?{check:0,request:0}:mode==='already'||mode==='query-error'?{check:1,request:0}:{check:1,request:1};
    assert.deepEqual(await p.evaluate(()=>window.calls),expected,mode);assert.deepEqual(await source(p),before);
    const initial=await snap(p);assert.ok(await marker(p));
    await p.reload();await ready(p);assert.deepEqual(await snap(p),initial);assert.deepEqual(await source(p),before);
-   if(mode==='query-error')await p.waitForFunction(()=>window.calls.check===1);
-   assert.deepEqual(await p.evaluate(()=>window.calls),mode==='query-error'?{check:1,request:0}:{check:0,request:0},mode+' reopen');checks.push(mode);
+   if(mode==='query-error')await waitPersistence(p,mode,'reopen');
+   assert.deepEqual(await p.evaluate(()=>window.calls),mode==='query-error'?{check:1,request:0}:{check:0,request:0},mode+' reopen');checks.push(mode);console.log(JSON.stringify({engine,persistenceMode:mode,passed:true}));
   }finally{await c.close();}
  }
  const {c,p}=await setup('denied');try{
@@ -34,9 +35,17 @@ const server=http.createServer((req,res)=>{const n=new URL(req.url,'http://local
   await p.evaluate(v=>new Promise(resolve=>MeuTreinoWorkoutUI.route('saveProfile',v,()=>resolve(true))),profile('Perfil atualizado'));await p.waitForFunction(()=>!MeuTreinoWorkoutUI.busy);
   const officialSnap=await snap(p);assert.equal(JSON.parse(officialSnap.values.smartWorkoutProfileV1).profileName,'Perfil atualizado');
   oldHtml=null;await p.reload();await ready(p);await p.waitForFunction(key=>localStorage.getItem(key)==='persistence-requested',GUARD);
-  assert.deepEqual(await snap(p),officialSnap,'Upgrade must not rewrite existing IndexedDB');assert.deepEqual(await source(p),before);checks.push('official-adoption');
+  // The only approved write during adoption in this fixture is the initial
+  // weight record; all remaining data and metadata must be byte-identical.
+  const expectedUpgrade=structuredClone(officialSnap);
+  const previousProfile=JSON.parse(officialSnap.values.smartWorkoutProfileV1);
+  assert.deepEqual(previousProfile,profile('Perfil atualizado'));
+  expectedUpgrade.values.smartWorkoutProfileV1=JSON.stringify({...previousProfile,weightHistoryV1:[{date:'2026-12-05',w:70}]});
+  expectedUpgrade.revision++;
+  assert.deepEqual(await snap(p),expectedUpgrade,'Upgrade must only initialize the approved weight history');assert.deepEqual(await source(p),before);
+  await p.reload();await ready(p);assert.deepEqual(await snap(p),expectedUpgrade,'Repeated startup must not duplicate the record or change the revision');assert.deepEqual(await source(p),before);checks.push('official-adoption');
   const backup=await p.evaluate(()=>new Promise(resolve=>{MeuTreinoWorkoutUI.route('requestBackupExport',raw=>{resolve(raw);return false;});}));await p.waitForFunction(()=>!MeuTreinoWorkoutUI.busy);
-  assert.equal(JSON.parse(backup).backupProfile.profileName,'Perfil atualizado');
+  assert.deepEqual(JSON.parse(backup).backupProfile,JSON.parse(expectedUpgrade.values.smartWorkoutProfileV1));
   // Explicit fault injection in a disposable context; never executed on real app data.
   await p.evaluate(async()=>{const repo=await MeuTreinoIndexedDB.open();try{await new Promise((resolve,reject)=>{const tx=repo.db.transaction('snapshots','readwrite');tx.objectStore('snapshots').delete('current');tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error);});}finally{repo.close();}});
   await p.reload();await waitGate(p);assert.equal(await p.locator('#mtSessionGate').isVisible(),true);assert.match(await p.locator('#mtSessionMessage').textContent(),/base atual.*não foi encontrada/);assert.equal(await snap(p),null);assert.deepEqual(await source(p),before);assert.equal(await p.evaluate(()=>MeuTreinoWorkoutUI.active),false);assert.equal(await p.locator('#mtSessionReset').count(),0);
@@ -46,8 +55,8 @@ const server=http.createServer((req,res)=>{const n=new URL(req.url,'http://local
   await choose('{invalid');await p.getByText('Backup inválido ou incompatível. Nenhum dado foi alterado.').waitFor();assert.equal(await p.locator('#mtMissingRestoreConfirm').isDisabled(),true);assert.equal(await snap(p),null);
   const newer=JSON.parse(backup);newer.appSchema=999;await choose(JSON.stringify(newer));await p.getByText('Backup inválido ou incompatível. Nenhum dado foi alterado.').waitFor();assert.equal(await p.locator('#mtMissingRestoreConfirm').isDisabled(),true);
   await choose(backup);await p.locator('#mtMissingRestoreConfirm').waitFor({state:'visible'});await p.waitForFunction(()=>!document.getElementById('mtMissingRestoreConfirm').disabled);assert.equal(await snap(p),null,'Preview is read-only');await p.locator('#mtMissingChoice-profile').check();await p.locator('#mtMissingRestoreConfirm').click();await p.getByText('Backup restaurado. Reabra o aplicativo para verificar os dados.').waitFor();
-  const restored=await snap(p);assert.equal(JSON.parse(restored.values.smartWorkoutProfileV1).profileName,'Perfil atualizado');assert.equal(restored.values.smartWorkoutData,restored.values.smartWorkoutRecoveryV2);assert.deepEqual(await source(p),before);
-  await p.locator('#mtSessionRetry').click();await ready(p);assert.equal(JSON.parse((await snap(p)).values.smartWorkoutProfileV1).profileName,'Perfil atualizado');assert.deepEqual(await source(p),before);checks.push('missing-block','emergency-evidence','invalid-backup','newer-backup','confirmed-restore','legacy-preserved');
+  const restored=await snap(p);assert.deepEqual(JSON.parse(restored.values.smartWorkoutProfileV1),JSON.parse(expectedUpgrade.values.smartWorkoutProfileV1));assert.equal(restored.values.smartWorkoutData,restored.values.smartWorkoutRecoveryV2);assert.deepEqual(await source(p),before);
+  await p.locator('#mtSessionRetry').click();await ready(p);assert.deepEqual(JSON.parse((await snap(p)).values.smartWorkoutProfileV1),JSON.parse(expectedUpgrade.values.smartWorkoutProfileV1));assert.deepEqual(await source(p),before);checks.push('missing-block','emergency-evidence','invalid-backup','newer-backup','confirmed-restore','legacy-preserved');
   // Existing explicit reset path must erase the technical marker as well.
   const preview=await p.evaluate(()=>MeuTreinoWorkoutUI.previewReset());assert.ok(await marker(p));
   await p.evaluate(preview=>MeuTreinoWorkoutUI.resetAll({expectedRevision:preview.revision,expectedLegacyFingerprint:preview.legacyFingerprint,confirmed:true,confirmationText:'APAGAR TUDO'}),preview);

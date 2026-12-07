@@ -23,16 +23,20 @@ function setResumeWorkoutDay(target){
 function openTodayWorkoutOnStartup(){
   const ui=readUiState(),mode=state.buildMode?'build':state.editRollback?'edit':null;
   const savedDraftDay=ui.draftMode===mode&&ui.draftId===state.trainingLibrary?.current?.id&&days.includes(ui.selectedDay)?ui.selectedDay:state.selectedDay;
-  setResumeWorkoutDay(hasWorkoutInProgress()&&days.includes(state.selectedDay)?state.selectedDay:pendingFichaNavigation()&&days.includes(savedDraftDay)?savedDraftDay:calendarWorkoutDay());
+  const prefs=MeuTreinoLocalSettings.safe(localStorage),last=MeuTreinoSettingsNavigation.last(),protectedNav=hasWorkoutInProgress()||pendingFichaNavigation();
+  const initialDay=prefs.start==='monday'?days[0]:prefs.start==='last'&&days.includes(last?.day)?last.day:calendarWorkoutDay();
+  setResumeWorkoutDay(hasWorkoutInProgress()&&days.includes(state.selectedDay)?state.selectedDay:pendingFichaNavigation()&&days.includes(savedDraftDay)?savedDraftDay:initialDay);
   window.scrollTo(0,0);
   persistUiState();
+  if(!protectedNav&&prefs.start==='last')setTimeout(()=>MeuTreinoSettingsNavigation.restore(last),0);
+  MeuTreinoSettingsNavigation.enable();
 }
 if(!globalThis.MeuTreinoStartupPending)openTodayWorkoutOnStartup();
 // Ao voltar de segundo plano, mantém o dia em edição/construção; nos demais casos, dia do calendário.
 function resumeCalendarOnReturn139(){
   if(globalThis.MeuTreinoStartupPending)return;
   if(!hasWorkoutInProgress()&&!state.buildMode&&!state.editRollback&&!unsaved110&&!tabConflict&&!workoutStorageReadBlocked){
-    setResumeWorkoutDay(calendarWorkoutDay());
+    if(MeuTreinoLocalSettings.safe(localStorage).start==='today')setResumeWorkoutDay(calendarWorkoutDay());
     persistUiState();
   }
 }

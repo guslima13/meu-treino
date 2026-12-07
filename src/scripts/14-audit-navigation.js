@@ -1,5 +1,5 @@
 
-function auditRenderNavigation(){auditNavigationOnly=true;try{render();}finally{auditNavigationOnly=false;}}
+function auditRenderNavigation(){auditNavigationOnly=true;try{render();if(typeof renderPerformance114==='function')renderPerformance114();}finally{auditNavigationOnly=false;}}
 var auditFormBaselines=new Map();
 function auditFormSnapshot(id){const form=document.getElementById(id);return JSON.stringify([...form.querySelectorAll('input:not([type=button]),select,textarea')].map(e=>[e.id||e.name,e.value,e.checked]));}
 function auditRememberForm(id){auditFormBaselines.set(id,auditFormSnapshot(id));}
@@ -44,7 +44,7 @@ function storageAlertPolicy(estimate,values,now,busy=false){
  return {known:true,percent,level,due:!busy&&level!=='normal'&&now>=until,snoozeDays:level==='critical'?1:30,used,limit};
 }
 function auditStorageEstimate(){let used=0;try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);used+=2*(k.length+(localStorage.getItem(k)||'').length);}}catch(_){}const limit=5*1024*1024;return {used,limit,percent:Math.round(100*used/limit)};}
-function auditBusy(except=null){return !!globalThis.MeuTreinoStartupPending||!!globalThis.MeuTreinoWorkoutUI?.busy||workoutStorageReadBlocked||tabConflict||!!unsaved110||hasWorkoutInProgress()||!!protectedWorkoutDay()||state.buildMode||editingWorkout||!!document.querySelector('#modal.open')||[...document.querySelectorAll('.confirm-backdrop:not([hidden]),#myProfilePage:not([hidden]),#infoCatalogModal:not([hidden]),#backupMenuConfirm:not([hidden]),#weeklyEvolutionPage:not([hidden]),#summaryPage:not([hidden]),#futurePage:not([hidden]),#storageDetails:not([hidden])')].some(el=>el!==except&&getComputedStyle(el).display!=='none');}
+function auditBusy(except=null){return !!globalThis.MeuTreinoStartupPending||!!globalThis.MeuTreinoWorkoutUI?.busy||workoutStorageReadBlocked||tabConflict||!!unsaved110||hasWorkoutInProgress()||!!protectedWorkoutDay()||state.buildMode||editingWorkout||!!document.querySelector('#modal.open')||[...document.querySelectorAll('.confirm-backdrop:not([hidden]),#myProfilePage:not([hidden]),#settingsPage:not([hidden]),#infoCatalogModal:not([hidden]),#backupMenuConfirm:not([hidden]),#weeklyEvolutionPage:not([hidden]),#performancePage114:not([hidden]),#summaryPage:not([hidden]),#futurePage:not([hidden]),#storageDetails:not([hidden])')].some(el=>el!==except&&getComputedStyle(el).display!=='none');}
 function auditCheckIndexedDBReminder(){
  const ui=globalThis.MeuTreinoWorkoutUI;if(!ui?.active)return false;
  if(auditBusy())return true;
@@ -54,7 +54,7 @@ function auditCheckIndexedDBReminder(){
 }
 (function(){const DAY=86400000;const read=k=>{try{return localStorage.getItem(k)}catch(_){return null}};const write=(k,v)=>{try{localStorage.setItem(k,String(v))}catch(_){}};let lastDate=localDateKey();if(!globalThis.MeuTreinoStartupPending&&!read('meuTreinoBackupFirstUse'))write('meuTreinoBackupFirstUse',Date.now());
 function reminder(){if(globalThis.MeuTreinoStartupPending||auditCheckIndexedDBReminder())return;const values=Object.fromEntries(['meuTreinoLastExport','meuTreinoBackupFirstUse','meuTreinoBackupSnooze'].map(k=>[k,read(k)]));if(!backupReminderDue(values,Date.now(),auditBusy()))return;auditDialog('auditBackupReminder','Backup de segurança','Já se passaram 90 dias sem uma solicitação de exportação de backup. Recomendamos guardar uma cópia fora deste dispositivo.',[['Agora não',()=>write('meuTreinoBackupSnooze',Date.now()+7*DAY),''],['Exportar backup',()=>exportData(),'primary']]);}
-function rollover(){if(clockUnsafe110())return;const today=localDateKey();if(today!==lastDate){if(auditBusy())return;lastDate=today;day=days[new Date().getDay()===0?0:new Date().getDay()-1];exerciseCollapseOverrides.clear();render();persistUiState();}reminder();}
+function rollover(){if(clockUnsafe110())return;const today=localDateKey();if(today!==lastDate){if(auditBusy())return;lastDate=today;if(MeuTreinoLocalSettings.safe(localStorage).start==='today')day=days[new Date().getDay()===0?0:new Date().getDay()-1];exerciseCollapseOverrides.clear();render();persistUiState();}reminder();}
 setTimeout(checkClock110,2500);
 // Only resume a draft that actually existed at startup, never a newly opened edit.
 globalThis.auditScheduleStartupResume=(immediate=false)=>{const startupDraft=state.buildRollback||state.editRollback||null;

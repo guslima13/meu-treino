@@ -31,7 +31,7 @@
  }
  function classify(raw,validateWorkout){
   if(raw===null||raw===undefined)return 'missing';
-  try{const parsed=JSON.parse(raw);if(Number(parsed?.appSchema||0)>113)return 'newer';return validateWorkout(parsed);}catch(e){return 'invalid';}
+  try{const parsed=JSON.parse(raw);if(Number(parsed?.appSchema||0)>114)return 'newer';return validateWorkout(parsed);}catch(e){return 'invalid';}
  }
  function plan(source,{validateWorkout,validateMetadata}){
   if(typeof validateWorkout!=='function'||typeof validateMetadata!=='function')throw TypeError('Validadores obrigatórios');
@@ -103,6 +103,7 @@
    storage.removeItem(k);
    if(storage.getItem(k)!==null)throw new MigrationError('RESET_LEGACY_INCOMPLETE');
   }
+  for(const k of ['meuTreinoLocalSettingsV1','meuTreinoLastPageLocalV1','meuTreinoRestTimerLocalV1']){storage.removeItem(k);if(storage.getItem(k)!==null)throw new MigrationError('RESET_LOCAL_PREFERENCES_INCOMPLETE');}
   const empty=capture(storage);
   if(KEYS.some(k=>empty[k]!==null))throw new MigrationError('RESET_LEGACY_INCOMPLETE');
   const hash=await fingerprint(empty);

@@ -1,0 +1,18 @@
+// Testa as rotas reais do service worker em VM com CacheStorage simulado.
+// Não substitui instalação/atualização offline em um navegador real.
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const scope='http://127.0.0.1:9876/homologacao/';
+function harness(){
+ const events={},stores=new Map(),requests=[];let offline=false,claimed=0,skipped=0,clients=[];
+ const response={ok:true,clone(){return this;}};
+ const url=r=>new URL(typeof r==='string'?r:r.url,scope).href;
+ const caches={async open(name){if(!stores.has(name))stores.set(name,new Map());const m=stores.get(name);return {async addAll(paths){for(const p of paths)m.set(url(p),response);},async match(r){return m.get(url(r));},async put(r,v){m.set(url(r),v);},async keys(){return [...m.keys()].map(url=>({url}));},async delete(r){return m.delete(url(r));}};},async keys(){return [...stores.keys()];},async delete(n){return stores.delete(n);}};
+ const self={location:{origin:new URL(scope).origin},registration:{scope},addEventListener:(name,fn)=>events[name]=fn,clients:{async matchAll(){return clients;},async claim(){claimed++;}},async skipWaiting(){skipped++;}};
+ vm.runInNewContext(fs.readFileSync('service-worker.js','utf8'),{self,caches,URL,fetch:async r=>{requests.push(url(r));if(offline)throw Error('offline');return response;}});
+ const lifecycle=async(name,extra={})=>{let p;events[name]({...extra,waitUntil:x=>p=x});await p;};
+ const fetchEvent=async(path,method='GET')=>{let p;events.fetch({request:{url:url(path),method},respondWith:x=>p=x});return p?await p:undefined;};
+ return {stores,caches,lifecycle,fetchEvent,requests,setOffline(){offline=true;},setClients(v){clients=v;},counts:()=>({claimed,skipped})};
+}
+test('precache and offline app shell, query and asset requests',async()=>{const h=harness();await h.lifecycle('install');const [name]=h.stores.keys();const m=h.stores.get(name);assert.equal(m.size,5);for(const p of ['index.html','manifest.json','icons/icon-512.svg','icons/icon-192-v2.png'])assert.ok(fs.existsSync('dist/'+p));h.setOffline();for(const p of ['./','./index.html','./?test=1','./manifest.json','./icons/icon-512.svg'])assert.ok(await h.fetchEvent(p));assert.deepEqual(h.requests,[]);assert.equal(await h.fetchEvent('/another-app/index.html'),undefined);assert.equal(await h.fetchEvent('./index.html','POST'),undefined);});
+test('activation preserves unrelated cache and removes only owned entries from old cache',async()=>{const h=harness();await h.lifecycle('install');const active=[...h.stores.keys()][0];const old=await h.caches.open('meu-treino-v1');await old.put(scope+'index.html',{});await old.put('http://127.0.0.1:9876/other/index.html',{});const exclusive=await h.caches.open('meu-treino-v2');await exclusive.put(scope+'index.html',{});const unrelated=await h.caches.open('another-app');await unrelated.put(scope+'index.html',{});await h.lifecycle('activate');assert.ok(h.stores.has(active));assert.ok(h.stores.has('another-app'));assert.ok(!h.stores.has('meu-treino-v2'));assert.equal(h.stores.get('meu-treino-v1').size,1);assert.equal(h.counts().claimed,1);});
+test('explicit activation is denied with another app client; unrelated client does not block',async()=>{const h=harness(),messages=[],source={id:'a',postMessage:m=>messages.push(m.type)};h.setClients([{id:'a',url:scope},{id:'b',url:scope+'index.html'}]);await h.lifecycle('message',{data:{type:'MEU_TREINO_ACTIVATE'},source});assert.deepEqual(messages,['MEU_TREINO_ACTIVATION_DENIED']);assert.equal(h.counts().skipped,0);h.setClients([{id:'a',url:scope},{id:'b',url:'http://127.0.0.1:9876/other/'}]);await h.lifecycle('message',{data:{type:'MEU_TREINO_ACTIVATE'},source});assert.equal(h.counts().skipped,1);});

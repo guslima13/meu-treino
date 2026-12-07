@@ -1,0 +1,22 @@
+name: Diagnóstico de idempotência semanal (sem publicação)
+on:
+  push:
+    branches: ['audit/pos-publicacao-49']
+    paths:
+      - 'auditoria-local/weekly-refresh-diagnostic.cjs'
+      - '.github/workflows/post-release-weekly-refresh.yml'
+permissions:
+  contents: read
+jobs:
+  weekly-refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/build.cjs --check
+      - run: npm ci --ignore-scripts
+      - run: npm install --no-save --package-lock=false --ignore-scripts typescript@5.8.3
+      - run: node auditoria-local/weekly-refresh-diagnostic.cjs "$PWD"

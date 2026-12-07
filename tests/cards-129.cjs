@@ -16,7 +16,7 @@ const path = require('node:path');
    const errors=[];page.on('pageerror',e=>errors.push(String(e)));
    await page.goto('http://127.0.0.1:'+server.address().port+'/?auditoria-legado=1');
    await page.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
-   assert.match(await page.locator('.menu-version').textContent(),/1\.1\.48/);
+   assert.match(await page.locator('.menu-version').textContent(),/1\.1\.49/);
    const ids=await page.locator('.confirm-backdrop[id]').evaluateAll(ns=>ns.map(n=>n.id));
    for(const id of ids){
     const overlay=page.locator('#'+id);
@@ -114,12 +114,16 @@ const path = require('node:path');
   for(const viewport of [{width:320,height:640},{width:360,height:640},{width:390,height:844},{width:844,height:390},{width:1280,height:800}]){
     const page=await browser.newPage({viewport,serviceWorkers:'block',reducedMotion:'reduce'});
     const errors=[];page.on('pageerror',e=>errors.push(String(e)));
+    await page.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));
     await page.goto('http://127.0.0.1:'+server.address().port+'/?auditoria-legado=1');
     await page.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
     // Usa a própria função render() para criar os cards de teste, sem tocar em dados reais.
     await page.evaluate(()=>{
       window.__testState129=JSON.stringify(state);
-      state.workouts[day]=[1,3,5].map((sets,i)=>({name:i===2?'Exercício com nome muito longo para validar espaço':'Supino reto '+i,muscle:'Peitoral',equipment:'Barra',grip:'Pronada',execution:'Bilateral',note:'',sets,loads:Array(sets).fill('20')}));
+      day='Segunda';
+      const exercises=[1,3,5].map((sets,i)=>({id:'visual-card-'+i,name:i===2?'Exercício com nome muito longo para validar espaço':'Supino reto '+i,muscle:'Peitoral',equipment:'Barra',grip:'Pronada',execution:'Bilateral',note:'',sets,loads:Array(sets).fill('20')}));
+      const e=exercises[0];
+      if(!futureCommit(x=>{x.workouts[day]=structuredClone(exercises);x.exerciseCatalog=structuredClone(exercises);delete x.emptyNewLibrary;x.completedWorkouts=[{id:'visual-reference',day,week:'2026-11-29',trainingId:x.trainingLibrary.current.id,trainingName:'Ficha histórica',finishedAt:'2026-11-30T11:00:00Z',startedAt:'2026-11-30T10:00:00Z',durationMs:3600000,calendar:{date:'2026-11-30',week:'2026-11-29',zone:'UTC',dayStartAt:Date.parse('2026-11-30T00:00:00Z'),noticeAt:Date.parse('2026-11-30T23:30:00Z'),cutoffAt:Date.parse('2026-11-30T23:59:00Z')},exercises:[{exerciseId:e.id,exerciseName:e.name,muscle:e.muscle,equipment:e.equipment,grip:e.grip,execution:e.execution,measureUnit123:'kg',loads:['20','',''],completedSets:[true,false,false],plannedLoads:[null,'0','25'],average:20}]}];}))throw Error('Preparação da base visual inválida');
       allExercisesCollapsedByDay[day]=true;
       exerciseCollapseOverrides.clear();
       render();
@@ -129,6 +133,28 @@ const path = require('node:path');
     for(const card of await cards.all()){
       assert.equal(Math.round((await card.boundingBox()).height),142,'Collapsed height');
     }
+    const reference=cards.first().locator('.history-reference-btn');
+    assert.equal(await reference.isVisible(),true,'Reference visible collapsed');
+    assert.equal(await reference.isEnabled(),true,'Reference available collapsed');
+    assert.equal(await cards.nth(1).locator('.history-reference-btn').isDisabled(),true,'No history disabled');
+    const before=await page.evaluate(()=>JSON.stringify(state));
+    await reference.click();
+    const modal=page.locator('#lastWorkoutDialog114');
+    assert.equal(await modal.locator('h2').textContent(),'ÚLTIMO TREINO');
+    assert.equal(await modal.locator('.history-reference-series-item').count(),3,'Historical count');
+    assert.match(await modal.innerText(),/0 kg/);assert.match(await modal.innerText(),/25 kg/);
+    assert.match(await modal.innerText(),/Ficha histórica/);
+    assert.equal(await modal.locator('h2').evaluate(e=>getComputedStyle(e).fontSize),'20px');
+    await modal.getByRole('button',{name:'Fechar',exact:true}).click();
+    assert.equal(await modal.count(),0);
+    assert.equal(await page.evaluate(()=>JSON.stringify(state)),before,'Consultation read-only');
+    assert.equal(await reference.evaluate(e=>document.activeElement===e),true,'Focus restored');
+    await reference.click();await modal.locator('h2').waitFor();
+    const scrollBefore=await page.evaluate(()=>scrollY);
+    await page.mouse.move(3,3);await page.mouse.wheel(0,500);
+    assert.equal(await page.evaluate(()=>scrollY),scrollBefore,'Background remains locked');
+    await page.mouse.click(3,3);await modal.waitFor({state:'detached'});
+    assert.equal(await reference.evaluate(e=>document.activeElement===e),true,'Outside tap restores focus');
     await page.evaluate(()=>toggleAllExerciseDetails());
     for(const card of await cards.all()){
       assert.equal(Math.round((await card.boundingBox()).height),262,'Expanded height');
@@ -139,6 +165,12 @@ const path = require('node:path');
       const boxes=await card.locator('.saved-load-value').evaluateAll(es=>es.map(e=>({w:e.clientWidth,s:e.scrollWidth})));
       assert.ok(boxes.every(b=>b.s<=b.w+1),'Load text fits');
       assert.ok(await card.locator('.actions').isVisible(),'Action controls visible');
+      const actions=card.locator('.actions .iconbtn');
+      assert.equal(await actions.count(),4);
+      assert.equal(await actions.nth(2).getAttribute('aria-label'),'Consultar último treino');
+      const box=await card.locator('.exhead').boundingBox(),rects=await actions.evaluateAll(es=>es.map(e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height};}));
+      assert.ok(rects.every(r=>Math.abs(r.w-30)<1&&Math.abs(r.h-30)<1&&r.x>=box.x-1&&r.x+r.w<=box.x+box.width+1),'Four actions fit the unchanged header');
+      assert.equal(await card.locator('.history-meta-icon').count(),3);
     }
     await cards.first().evaluate(e=>{e.classList.add('exercise-finished-active');e.querySelector('.set-row').classList.add('completed')});
     assert.equal(await cards.first().locator('.exhead>div').first().evaluate(e=>getComputedStyle(e).opacity),'0.88');

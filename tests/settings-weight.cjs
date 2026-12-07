@@ -1,0 +1,22 @@
+const {test}=require('node:test'),assert=require('node:assert/strict'),W=require('../src/features/weight-history.js'),S=require('../src/features/local-settings.js'),T=require('../src/features/rest-timer.js');
+const storage=()=>{let m=new Map();return{getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)}};
+const p={profileName:'Teste',profileBirth:'01/01/1980',profileHeight:'1,80',profileWeight:'80'};
+test('local defaults and legacy timer migration',()=>{const s=storage();assert.deepEqual(S.read(s),S.defaults);T.writeLocal(s,{mode:'auto',seconds:90,sound:true});assert.deepEqual(S.read(s).timer,{mode:'auto',seconds:90,sound:true});const next=S.write(s,{...S.read(s),cards:'open',balance:false});assert.deepEqual(S.read(s),next);assert.equal(S.read(s).timer.seconds,90);});
+test('invalid preference and failed write preserve baseline',()=>{const s=storage();S.write(s,S.defaults);assert.throws(()=>S.write(s,{...S.defaults,start:'invalid'}));const prev=s.getItem(S.key);s.setItem=()=>{throw Error('quota')};assert.throws(()=>S.write(s,{...S.defaults,balance:false}));assert.equal(s.getItem(S.key),prev);});
+test('initialization uses real initialization date; idempotent and unchanged weight',()=>{const a=W.seed(p,'2026-01-01');assert.deepEqual(a.weightHistoryV1,[{date:'2026-01-01',w:80}]);assert.deepEqual(W.seed(a,'2026-01-02'),a);assert.deepEqual(W.save(a,{...p,profileWeight:'80,0'},'2026-01-02').weightHistoryV1,a.weightHistoryV1);});
+test('same day replaces, next day appends; first save creates one point',()=>{let a=W.save(null,p,'2026-01-01');a=W.save(a,{...p,profileWeight:'81'},'2026-01-01');assert.deepEqual(a.weightHistoryV1,[{date:'2026-01-01',w:81}]);a=W.save(a,p,'2026-02-01');assert.equal(a.weightHistoryV1.length,2);assert.equal(a.weightHistoryV1.at(-1).w,80);});
+test('historical addition, edit, remove, latest protection and latest correction',()=>{let a=W.seed(p,'2026-01-01');a=W.modify(a,{date:'2025-12-31',w:83},'2026-01-01');assert.equal(a.profileWeight,'80');assert.equal(a.weightHistoryV1.length,2);a=W.modify(a,{date:'2025-12-31',w:82,edit:true});assert.equal(a.weightHistoryV1[0].w,82);assert.throws(()=>W.modify(a,{date:'2026-01-01',remove:true}));a=W.modify(a,{date:'2026-01-01',w:79,edit:true});assert.equal(a.profileWeight,'79');a=W.modify(a,{date:'2025-12-31',remove:true});assert.equal(a.weightHistoryV1.length,1);});
+test('validation rejects impossible dates, duplicate dates and inconsistent current weight',()=>{assert.throws(()=>W.validate({...p,weightHistoryV1:[{date:'2025-02-30',w:80}]}));assert.throws(()=>W.validate({...p,weightHistoryV1:[{date:'2025-01-01',w:80},{date:'2025-01-01',w:80}]}));assert.throws(()=>W.validate({...p,weightHistoryV1:[{date:'2025-01-01',w:81}]}));assert.throws(()=>W.modify(W.seed(p,'2026-01-01'),{date:'2099-01-01',w:80}));});
+test('calendar periods, empty and one-point metrics, signed variation',()=>{const a=[{date:'2025-08-30',w:84},{date:'2025-09-30',w:82},{date:'2025-10-31',w:80}];assert.deepEqual(W.select(a,'1','2025-10-31'),a.slice(1));assert.deepEqual(W.metrics([]),[null,null,null,null]);assert.deepEqual(W.metrics(a.slice(-1)),[80,80,null,null]);assert.equal(W.metrics(a)[2],-4);assert.equal(W.select(a,'all').length,3);});
+test('preferences not included in ordinary backup settings and timer not stored in profile',()=>{const fs=require('node:fs');for(const f of ['src/scripts/core/14-backup-export.js','src/storage/session.js','src/scripts/core/02-storage-and-integrity.js'])assert.ok(!fs.readFileSync(f,'utf8').includes(S.key));assert.ok(!W.save(null,p).weightHistoryV1.some(r=>Object.hasOwn(r,'timer')));});
+
+test('clock rollback preserves existing history and rejects new weight mutations',()=>{
+ const now=W.today(),future=new Date(Date.now()+86400000*14).toISOString().slice(0,10);
+ const saved={...p,weightHistoryV1:[{date:'2025-01-01',w:84},{date:future,w:80}]};
+ assert.doesNotThrow(()=>W.validate(saved));assert.deepEqual(W.seed(saved),saved);
+ assert.deepEqual(W.save(saved,{...p,profileName:'Novo nome'},now).weightHistoryV1,saved.weightHistoryV1);
+ assert.throws(()=>W.save(saved,{...p,profileWeight:'79'},now),/data do dispositivo/);
+ assert.throws(()=>W.modify(saved,{date:'2025-01-01',w:83,edit:true},now),/data do dispositivo/);
+ assert.throws(()=>W.modify(saved,{date:'2025-01-01',remove:true},now),/data do dispositivo/);
+ assert.throws(()=>W.save(null,p,future),/Data inválida/);assert.equal(saved.weightHistoryV1.length,2);
+});

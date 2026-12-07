@@ -6,7 +6,7 @@ const days=['Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
 
 let day=null;
 // O estado do controle geral é independente para cada dia da semana.
-const allExercisesCollapsedByDay=Object.fromEntries(days.map(workoutDay=>[workoutDay,true]));
+const allExercisesCollapsedByDay=Object.fromEntries(days.map(workoutDay=>[workoutDay,MeuTreinoLocalSettings.safe(localStorage).cards==='closed']));
 let allExercisesCollapsed=true;
 const exerciseCollapseOverrides=new Map();
 let editIndex=null;
@@ -468,8 +468,9 @@ if(!lib.current||!Array.isArray(lib.archived)||!Number.isSafeInteger(lib.next)||
 for(const t of [lib.current,...lib.archived]) libraryEnsurePeriods(t,t===lib.current);
 reconcileIdentities(x,legacyCatalogMigration);
 if(x.buildMode&&x.buildRollback&&x.buildRollback.cardCatalogDrafts===undefined)x.buildRollback.cardCatalogDrafts=[];
+MeuTreinoTrainingHistory.markUnknownHistoricalUnits(x);
 ensureUnits123(x);
-x.appSchema=113;
+x.appSchema=114;
 recordEvolutionVersions(x);
  const r=x.sameDayReturn;
  if(r&&(!Number.isSafeInteger(r.previousId)||!Number.isSafeInteger(r.newId)||r.previousId===r.newId||typeof r.date!=='string'||typeof r.week!=='string'||!Number.isFinite(r.createdAt)||!Number.isFinite(r.expiresAt)||r.expiresAt<=r.createdAt||!lib.archived.some(t=>t.id===r.previousId)))delete x.sameDayReturn;
@@ -592,7 +593,14 @@ function isValidWorkoutData(raw){
  const workouts=w=>obj(w)&&days.every(d=>Array.isArray(w[d])&&w[d].every(exercise));
  const checks=c=>obj(c)&&Object.values(c).every(v=>Array.isArray(v)&&v.every(x=>x===true||x===false||x===null));
  const session=v=>obj(v)&&['idle','active','paused','finished'].includes(v.status)&&(!isWorkoutOpenStatus(v.status)||(typeof v.startedAt==='string'&&Number.isFinite(Date.parse(v.startedAt))));
- if(!obj(raw)||!workouts(raw.workouts))return false;
+ if(!obj(raw)||!workouts(raw.workouts)||Number(raw.appSchema||0)>114||!MeuTreinoTrainingHistory.validEvidence(raw.performanceDays114,validStoredWorkoutCalendar))return false;
+ // Validate new history fields before normalization, including restart recovery.
+ const historyFieldsValid=w=>w==null||Array.isArray(w.exercises)&&w.exercises.every(e=>e&&(e.referenceUnitUncertain===undefined||e.referenceUnitUncertain===true)&&MeuTreinoTrainingHistory.validPlannedLoads(e,validUnitValue123));
+ if(Array.isArray(raw.completedWorkouts)&&!raw.completedWorkouts.every(historyFieldsValid))return false;
+ const historySnapshots=[raw,...(Array.isArray(raw.trainingLibrary?.archived)?raw.trainingLibrary.archived.map(t=>t?.snapshot):[]),raw.editRollback?.snapshot,raw.buildRollback?.snapshot];
+ for(const snap of historySnapshots)for(const v of Object.values(snap?.sessions||{})){
+  if(!historyFieldsValid(v?.actionRecovery?.record)||!historyFieldsValid(v?.preStartSnapshot?.sessionBefore?.actionRecovery?.record))return false;
+ }
  if(raw.muscleUnits123!==undefined&&(!obj(raw.muscleUnits123)||Object.values(raw.muscleUnits123).some(u=>!validMeasureType123(u))))return false;
  const validMeasure123=e=>e.measureUnit123===undefined||validMeasureType123(e.measureUnit123);
  if(Array.isArray(raw.completedWorkouts)&&raw.completedWorkouts.some(w=>Array.isArray(w?.exercises)&&w.exercises.some(e=>e&&!validMeasure123(e))))return false;
@@ -640,12 +648,12 @@ function loadState(){
  try{
   const stored=localStorage.getItem('smartWorkoutData');primaryRead=true;observedWorkoutRaw=stored;
   if(stored===null){const fresh=auditReadDraft138(freshWorkoutState());durableState=JSON.stringify(fresh);return fresh;}
-  const parsed=JSON.parse(stored);if(Number(parsed?.appSchema||0)>113){workoutStorageReadBlocked=true;setTimeout(()=>showCatalogNotice('Versão incompatível','Os dados foram gravados em uma versão mais recente. Atualize o aplicativo. Nenhum dado foi alterado.'),0);return freshWorkoutState();}if(!isValidWorkoutData(parsed))throw Error('Dados inválidos');
+  const parsed=JSON.parse(stored);if(Number(parsed?.appSchema||0)>114){workoutStorageReadBlocked=true;setTimeout(()=>showCatalogNotice('Versão incompatível','Os dados foram gravados em uma versão mais recente. Atualize o aplicativo. Nenhum dado foi alterado.'),0);return freshWorkoutState();}if(!isValidWorkoutData(parsed))throw Error('Dados inválidos');
   auditDeduplicate138(parsed);const normalized=normalizeState(parsed);if(!isValidWorkoutData(normalized))throw Error("Migração inválida");const issues=auditIntegrity138(normalized);if(issues.length){workoutStorageReadBlocked=true;setTimeout(()=>showCatalogNotice('Dados inconsistentes','Foram encontrados registros que precisam de revisão. Nenhum dado foi alterado. '+issues.slice(0,4).join('; ')),0);}auditReadDraft138(normalized);durableState=JSON.stringify(normalized);return normalized;
  }catch(error){
   if(String(error?.message||'').startsWith('Histórico inconsistente:')){workoutStorageReadBlocked=true;setTimeout(()=>showCatalogNotice('Histórico inconsistente','Há sessões conflitantes. Nenhum dado foi alterado.'),0);return freshWorkoutState();}
   if(!primaryRead){workoutStorageReadBlocked=true;return freshWorkoutState();}
-  try{const raw=localStorage.getItem('smartWorkoutRecoveryV2');const parsed=JSON.parse(raw);if(Number(parsed?.appSchema||0)>113||!isValidWorkoutData(parsed))throw Error('Sem recuperação');auditDeduplicate138(parsed);const recovered=normalizeState(parsed);if(!isValidWorkoutData(recovered)||auditIntegrity138(recovered).length)throw Error('Recuperação inválida');recovered.auditDraftGeneration138=newExerciseId('draft-base');const candidate=JSON.stringify(recovered);if(observedWorkoutRaw!==null){localStorage.setItem('meuTreinoRecoveryOriginal',observedWorkoutRaw);if(localStorage.getItem('meuTreinoRecoveryOriginal')!==observedWorkoutRaw)throw Error('Original não preservado');}localStorage.setItem('smartWorkoutData',candidate);if(localStorage.getItem('smartWorkoutData')!==candidate)throw Error('Recuperação não confirmada');durableState=JSON.stringify(recovered);observedWorkoutRaw=durableState;auditDraftAfterCommit138();storageRecoveryMessage='Foi recuperada a última cópia válida. Alterações mais recentes podem não ter sido preservadas.';setTimeout(()=>showCatalogNotice('Dados recuperados',storageRecoveryMessage),0);return recovered;}catch(_){workoutStorageReadBlocked=true;return freshWorkoutState();}
+  try{const raw=localStorage.getItem('smartWorkoutRecoveryV2');const parsed=JSON.parse(raw);if(Number(parsed?.appSchema||0)>114||!isValidWorkoutData(parsed))throw Error('Sem recuperação');auditDeduplicate138(parsed);const recovered=normalizeState(parsed);if(!isValidWorkoutData(recovered)||auditIntegrity138(recovered).length)throw Error('Recuperação inválida');recovered.auditDraftGeneration138=newExerciseId('draft-base');const candidate=JSON.stringify(recovered);if(observedWorkoutRaw!==null){localStorage.setItem('meuTreinoRecoveryOriginal',observedWorkoutRaw);if(localStorage.getItem('meuTreinoRecoveryOriginal')!==observedWorkoutRaw)throw Error('Original não preservado');}localStorage.setItem('smartWorkoutData',candidate);if(localStorage.getItem('smartWorkoutData')!==candidate)throw Error('Recuperação não confirmada');durableState=JSON.stringify(recovered);observedWorkoutRaw=durableState;auditDraftAfterCommit138();storageRecoveryMessage='Foi recuperada a última cópia válida. Alterações mais recentes podem não ter sido preservadas.';setTimeout(()=>showCatalogNotice('Dados recuperados',storageRecoveryMessage),0);return recovered;}catch(_){workoutStorageReadBlocked=true;return freshWorkoutState();}
  }
 }
 function showWorkoutStorageReadWarning(){
@@ -654,13 +662,19 @@ function showWorkoutStorageReadWarning(){
 if(workoutStorageReadBlocked) setTimeout(showWorkoutStorageReadWarning,0);
 
 // Prepara o candidato sem publicar o resultado ou tocar no armazenamento.
+function recordPerformanceDay114(x){
+ if(clockUnsafe110())return false;
+ const saved=futureCurrent(x),now=Date.now();
+ return MeuTreinoTrainingHistory.observeDay(x,saved?.meta,saved?.workouts,captureWorkoutCalendar(new Date(now)),now);
+}
 function prepareWorkoutForSave(state,selectedDay){
  if(state.emptyNewLibrary&&Object.values(state.workouts).some(a=>a.length))delete state.emptyNewLibrary;
  ensureUnits123(state);
- state.selectedDay=selectedDay;state.progressVersion=2;state.appSchema=113;
+ state.selectedDay=selectedDay;state.progressVersion=2;state.appSchema=114;
  if(state.sameDayReturn&&!clockUnsafe110()&&(state.sameDayReturn.date!==localDateKey()||Date.now()>=state.sameDayReturn.expiresAt))delete state.sameDayReturn;
  for(const d of days){const session=state.sessions?.[d];if(!isWorkoutOpenStatus(session?.status))continue;const marks=state.weeklyChecks?.[session.week||weekKey()]||{};session.performedLoads||={};(state.workouts[d]||[]).forEach((e,i)=>{const loads=session.performedLoads[e.id]||={};(marks[d+'_'+i]||[]).forEach((done,j)=>{if(done===true){if(loads[j]===undefined&&validLoad110(e,j,state))loads[j]=String(e.loads?.[j]??'');}else delete loads[j];});});}
  recordWeeklyPlan(state);
+ recordPerformanceDay114(state);
  futurePrune(state);
  return state;
 }

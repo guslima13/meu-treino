@@ -14,13 +14,14 @@ function validateBackupProfile(profile){
   const number=v=>/^\d+(?:[,.]\d+)?$/.test(v.trim())?Number(v.trim().replace(',','.')):NaN;
   let h=number(profile.profileHeight);if(h>=50&&h<=250){h/=100;profile.profileHeight=String(h).replace('.',',');}const w=number(profile.profileWeight),b=w/(h*h);
   if(!(h>0&&w>0&&b>0&&Number.isFinite(b)))throw new Error('Altura ou peso inválido');
+  MeuTreinoWeightHistory.validate(profile);
 }
 function prepareBackupPayload(source,profile,settings,now=new Date()){
  const x=structuredClone(source),p=structuredClone(profile);
  validateBackupProfile(p);validateBackupSettings(settings);
  if(!isValidWorkoutData(x)||auditIntegrity138(x).length)throw Error('Dados inconsistentes');
  for(const {exercise,index} of missingHistoricalLoads(x)){exercise.legacyMissingLoads||=[];if(!exercise.legacyMissingLoads.includes(index))exercise.legacyMissingLoads.push(index);}
- return {...x,appSchema:113,backupFormat:2,futureAdjustments:x.futureAdjustments||[],futureDraft:undefined,auditDraftGeneration138:undefined,backupProfile:p,backupSettings:structuredClone(settings),backupExportedAt:now.toISOString()};
+ return {...x,appSchema:114,backupFormat:2,futureAdjustments:x.futureAdjustments||[],futureDraft:undefined,auditDraftGeneration138:undefined,backupProfile:p,backupSettings:structuredClone(settings),backupExportedAt:now.toISOString()};
 }
 function requestIndexedDBBackupDownload(raw){
  let url=null;

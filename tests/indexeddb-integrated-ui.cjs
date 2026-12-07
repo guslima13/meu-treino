@@ -183,7 +183,9 @@ const settled=p=>p.waitForFunction(()=>!MeuTreinoWorkoutUI.busy,null,{timeout});
      await p.waitForFunction(()=>window.uiAbortInjected===true,null,{timeout});await p.close();
      const reopened=await ctx.newPage();await reopened.clock.setFixedTime(new Date('2026-12-04T15:00:00Z'));await reopened.goto(url);await ready(reopened);
      const persisted=await reopened.evaluate(async()=>{const repo=await MeuTreinoIndexedDB.open();try{return {snapshot:await repo.read(),legacy:Object.fromEntries(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)]))};}finally{repo.close();}});
-     assert.equal(persisted.snapshot.values.smartWorkoutData,before.snapshot.values.smartWorkoutData);assert.equal(persisted.snapshot.values.smartWorkoutRecoveryV2,before.snapshot.values.smartWorkoutRecoveryV2);assert.deepEqual(persisted.legacy,before.legacy);
+     const actualWorkout=JSON.parse(persisted.snapshot.values.smartWorkoutData),priorWorkout=JSON.parse(before.snapshot.values.smartWorkoutData);
+      const changedFields=[...new Set([...Object.keys(actualWorkout),...Object.keys(priorWorkout)])].filter(k=>JSON.stringify(actualWorkout[k])!==JSON.stringify(priorWorkout[k]));
+      assert.equal(persisted.snapshot.values.smartWorkoutData,before.snapshot.values.smartWorkoutData,'Campos divergentes após interrupção: '+changedFields.join(', '));assert.equal(persisted.snapshot.values.smartWorkoutRecoveryV2,before.snapshot.values.smartWorkoutRecoveryV2);assert.deepEqual(persisted.legacy,before.legacy);
      console.log(JSON.stringify({engine,quotaRoutes:['profile','draft','future-save','preference','navigation','restore'],abortedClose:true,legacyPreserved:true}));
     }
    }catch(e){failed++;report.push({viewport,stage,error:String(e.stack||e)});console.error('FAIL '+engine+' '+viewport.width+' '+stage+' '+e.stack);}finally{await ctx.close();}
