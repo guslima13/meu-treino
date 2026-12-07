@@ -18,8 +18,10 @@ const server=http.createServer((req,res)=>{const p=path.resolve(root,'.'+(new UR
    x.trainingLibrary.current.name='Ficha atual';x.trainingLibrary.next=4;
    x.trainingLibrary.archived=[{id:2,name:'Ficha arquivada',created:'01/11/2025',archived:'30/11/2025',periods:[{start:'01/11/2025',end:'30/11/2025'}],snapshot:librarySnapshot(x,'Quinta')}];
    const w=(id,ficha,name,date,done,n=3)=>({id,trainingId:ficha,trainingName:name,day:'Terça',week:cal(date).week,calendar:cal(date),startedAt:date+'T10:00:00Z',finishedAt:date+'T11:00:00Z',durationMs:3600000,exercises:[{exerciseId:e.id,exerciseName:e.name,muscle:e.muscle,equipment:e.equipment,execution:e.execution,grip:e.grip,measureUnit123:'kg',completedSets:Array.from({length:n},(_,i)=>i<done),loads:Array.from({length:n},(_,i)=>i<done?'20':''),plannedLoads:Array.from({length:n},(_,i)=>i<done?null:'25'),average:20}]});
-   x.completedWorkouts=[w('d1',1,'Ficha histórica A','2026-12-01',2),w('d2',3,'Ficha excluída','2026-12-01',1,1),w('d3',2,'Ficha antiga arquivada','2025-11-25',3)];
-   x.performanceDays114={'2026-12-02':{trainingId:1,trainingName:'Ficha atual',planned:true,calendar:cal('2026-12-02')},'2026-11-29':{trainingId:1,trainingName:'Ficha atual',planned:false,calendar:cal('2026-11-29')}};
+   // Separate certain evidence (Dec 2 / Nov 29) from an ambiguous legacy week.
+   const legacy=w('legacy',1,'Ficha sem data civil','2026-11-16',2);delete legacy.calendar;
+   x.completedWorkouts=[w('d1',1,'Ficha histórica A','2026-12-01',2),w('d2',3,'Ficha excluída','2026-12-01',1,1),w('d3',2,'Ficha antiga arquivada','2025-11-25',3),legacy];
+   x.performanceDays114={'2026-11-17':{trainingId:1,trainingName:'Ficha atual',planned:true,calendar:cal('2026-11-17')},'2026-12-02':{trainingId:1,trainingName:'Ficha atual',planned:true,calendar:cal('2026-12-02')},'2026-11-29':{trainingId:1,trainingName:'Ficha atual',planned:false,calendar:cal('2026-11-29')}};
    x.selectedDay=day;
   }))throw Error('Fixture inválida');
  });
@@ -30,6 +32,10 @@ const server=http.createServer((req,res)=>{const p=path.resolve(root,'.'+(new UR
  const order=await page.locator('#headerMenu .header-menu-item .menu-item-title').allTextContents();assert.equal(order[order.indexOf('MINHA EVOLUÇÃO')+1],'MEU DESEMPENHO');assert.equal(order[order.indexOf('MEU DESEMPENHO')+1],'AJUSTES FUTUROS');
  await item.click();const panel=page.locator('#performancePage114'),stats=panel.locator('#performanceMetrics114 strong'),period=panel.locator('#performancePeriodTitle114');
  assert.equal(await period.textContent(),'Dezembro de 2026');
+ assert.equal(await panel.locator('.evolution-info').getAttribute('open'),null);
+ await panel.locator('.evolution-info summary').click();assert.notEqual(await panel.locator('.evolution-info').getAttribute('open'),null);
+ await panel.locator('.evolution-info summary').click();
+ await panel.locator('#performanceUndatedButton114').click();await page.locator('#performanceDetails114').waitFor({state:'visible'});assert.match(await page.locator('#performanceDetails114').innerText(),/Ficha sem data civil/);assert.match(await page.locator('#performanceDetails114').innerText(),/UTC/);await page.locator('#performanceDetails114').getByRole('button',{name:'Fechar',exact:true}).click();
  assert.equal(await panel.evaluate(e=>!!e.closest('[inert]')),false,'Page remains interactive');
  assert.equal(await menu.evaluate(e=>!!e.closest('[inert]')),true,'Workout behind page is inert');
  assert.equal(await page.locator('#forgottenWorkoutConfirm').evaluate(e=>!!e.closest('[inert]')),false,'Existing warning can still open');
@@ -49,7 +55,7 @@ const server=http.createServer((req,res)=>{const p=path.resolve(root,'.'+(new UR
  assert.equal(await panel.locator('.performance-bar').count(),2);await panel.locator('[data-performance-bar="2026"]').click();assert.equal(await period.textContent(),'2026');assert.equal(await panel.locator('.performance-bar').count(),12);
  for(const m of ['days','durationMs','percent','sessions']){await choose('performanceMetric114',m);assert.equal(await panel.locator('.performance-bar').count(),12);assert.ok(Object.values(await fit()).every(v=>v<=1));}
  await choose('performanceMetric114','percent');assert.equal(await panel.locator('[data-performance-bar="10"] .performance-bar-value').textContent(),'—');
- await panel.locator('[data-performance-bar="11"]').click();assert.equal(await period.textContent(),'Novembro de 2026');assert.match(await day('2026-11-29').getAttribute('class'),/rest/);assert.match(await day('2026-11-28').getAttribute('class'),/unknown/);
+ await panel.locator('[data-performance-bar="11"]').click();assert.equal(await period.textContent(),'Novembro de 2026');assert.match(await day('2026-11-29').getAttribute('class'),/rest/);assert.match(await day('2026-11-28').getAttribute('class'),/unknown/);assert.match(await day('2026-11-17').getAttribute('class'),/unknown/);assert.equal(await day('2026-11-17').isDisabled(),true,'Ambiguous legacy week cannot be classified as a missed workout');
  await panel.locator('[data-performance-step="1"]').click();assert.equal(await period.textContent(),'Dezembro de 2026');assert.deepEqual(await stats.allTextContents(),['2','1','2h 0min','1h 0min','3/4','75%']);
  await page.addScriptTag({path:require.resolve('axe-core/axe.min.js')});const axe=async(sel)=>page.evaluate(async s=>(await window.axe.run(document.querySelector(s),{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}})).violations.filter(v=>['serious','critical'].includes(v.impact)).map(v=>({id:v.id,nodes:v.nodes.map(n=>({target:n.target,summary:n.failureSummary}))})),sel);
  assert.deepEqual(await axe('#performancePage114'),[]);

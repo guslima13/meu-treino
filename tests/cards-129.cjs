@@ -16,7 +16,7 @@ const path = require('node:path');
    const errors=[];page.on('pageerror',e=>errors.push(String(e)));
    await page.goto('http://127.0.0.1:'+server.address().port+'/?auditoria-legado=1');
    await page.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
-   assert.match(await page.locator('.menu-version').textContent(),/1\.1\.49/);
+   assert.match(await page.locator('.menu-version').textContent(),/1\.1\.50/);
    const ids=await page.locator('.confirm-backdrop[id]').evaluateAll(ns=>ns.map(n=>n.id));
    for(const id of ids){
     const overlay=page.locator('#'+id);
@@ -134,8 +134,9 @@ const path = require('node:path');
       assert.equal(Math.round((await card.boundingBox()).height),142,'Collapsed height');
     }
     const reference=cards.first().locator('.history-reference-btn');
-    assert.equal(await reference.isVisible(),true,'Reference visible collapsed');
-    assert.equal(await reference.isEnabled(),true,'Reference available collapsed');
+    assert.equal(await reference.isVisible(),false,'Reference hidden with the other actions in a collapsed card');
+    await page.evaluate(()=>toggleAllExerciseDetails());
+    assert.equal(await reference.isEnabled(),true,'Compatible history available expanded');
     assert.equal(await cards.nth(1).locator('.history-reference-btn').isDisabled(),true,'No history disabled');
     const before=await page.evaluate(()=>JSON.stringify(state));
     await reference.click();
@@ -155,7 +156,6 @@ const path = require('node:path');
     assert.equal(await page.evaluate(()=>scrollY),scrollBefore,'Background remains locked');
     await page.mouse.click(3,3);await modal.waitFor({state:'detached'});
     assert.equal(await reference.evaluate(e=>document.activeElement===e),true,'Outside tap restores focus');
-    await page.evaluate(()=>toggleAllExerciseDetails());
     for(const card of await cards.all()){
       assert.equal(Math.round((await card.boundingBox()).height),262,'Expanded height');
       assert.equal(await card.locator('h3').evaluate(e=>getComputedStyle(e).fontWeight),'800');

@@ -1,0 +1,83 @@
+// Real browser captures of the actual committed HTML, with isolated synthetic data.
+const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict'),{execFileSync}=require('node:child_process');
+const playwright=require('playwright'),engine=process.argv[2]||'chromium',root=path.resolve(__dirname,'..');
+const baseline='a36cd2efba3219e1ef032b385c5c21e0d06eca7b';
+const out=path.join(root,'audit-visual-evidence',engine);fs.mkdirSync(out,{recursive:true});
+const manifest=[];
+function serve(dir){return http.createServer((req,res)=>{const pathname=new URL(req.url,'http://localhost').pathname,file=path.resolve(dir,'.'+(pathname==='/'?'/index.html':pathname));if(!file.startsWith(dir+path.sep))return res.writeHead(403).end();try{res.writeHead(200,{'Content-Type':({'.html':'text/html; charset=utf-8','.js':'text/javascript','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.ico':'image/x-icon'})[path.extname(file)]||'application/octet-stream'});res.end(fs.readFileSync(file));}catch{return res.writeHead(404).end();}});}
+(async()=>{let browser,beforeDir;try{
+ browser=await playwright[engine].launch();
+ const versions=[{name:'depois',dir:root,sha:execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim(),strict:true}];
+ if(engine==='chromium'){beforeDir=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'mt-baseline-'));execFileSync('git',['worktree','add','--detach',beforeDir,baseline],{cwd:root});versions.unshift({name:'antes',dir:beforeDir,sha:baseline,strict:false});}
+ for(const v of versions){
+ const server=serve(v.dir);await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port+'/';
+ try{
+ for(const viewport of [{width:390,height:844},...(v.strict?[{width:320,height:640}]:[])]){
+ for(const mode of ['ativo','edicao','construcao']){
+ const ctx=await browser.newContext({viewport,timezoneId:'UTC',reducedMotion:'reduce',serviceWorkers:'block',deviceScaleFactor:1});try{
+ const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(String(e)));page.setDefaultTimeout(15000);
+ await page.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));
+ const ready=async()=>{await page.locator('#mtSessionGate').waitFor({state:'hidden',timeout:20000});await page.waitForFunction(()=>MeuTreinoWorkoutUI.active&&!MeuTreinoWorkoutUI.busy);};
+ const settled=()=>page.waitForFunction(()=>!MeuTreinoWorkoutUI.busy);
+ const capture=async label=>{if(engine!=='chromium'||viewport.width!==390)return;const filename=v.name+'-'+label+'.png';await page.screenshot({path:path.join(out,filename),animations:'disabled'});manifest.push({filename,commit:v.sha,viewport,mode});};
+ await page.goto(url+'?auditoria-legado=1');await page.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
+ await page.evaluate(()=>{
+  const e={id:'audit-reference-a',name:'Supino reto',muscle:'Peitoral',equipment:'Barra',execution:'Bilateral',grip:'Pronada',note:'',sets:3,loads:['20','25','30']};
+  const b={...e,id:'audit-reference-b',name:'Supino inclinado'};
+  day='Quinta';
+  if(!futureCommit(x=>{
+   const cal=d=>captureWorkoutCalendar(new Date(d+'T12:00:00Z'));
+   x.exerciseCatalog=[e,b];x.workouts=Object.fromEntries(days.map(d=>[d,[]]));x.workouts.Quinta=[structuredClone(e),structuredClone(b)];delete x.emptyNewLibrary;x.trainingLibrary.current.name='Ficha atual';x.selectedDay=day;
+   const make=(id,date)=>({id,trainingId:x.trainingLibrary.current.id,trainingName:'Ficha histórica',day:'Quinta',week:cal(date).week,calendar:cal(date),startedAt:date+'T10:00:00Z',finishedAt:date+'T11:00:00Z',durationMs:3600000,exercises:[{exerciseId:e.id,exerciseName:e.name,muscle:e.muscle,equipment:e.equipment,execution:e.execution,grip:e.grip,measureUnit123:'kg',completedSets:[true,true,false],loads:['20','25',''],plannedLoads:[null,null,'30'],average:22.5}]});
+   const legacy=make('audit-legacy','2026-11-16');delete legacy.calendar;
+   x.completedWorkouts=[make('audit-dated','2026-12-01'),legacy];x.performanceDays114={'2026-12-02':{trainingId:x.trainingLibrary.current.id,trainingName:'Ficha atual',planned:true,calendar:cal('2026-12-02')}};
+  }))throw Error('Fixture inválida');
+ });
+ await page.goto(url);await ready();
+ const cards=page.locator('#exerciseList .exercise'),ref=cards.first().locator('.history-reference-btn'),modal=page.locator('#lastWorkoutDialog114');
+ const expand=async()=>{if(await cards.first().evaluate(e=>e.classList.contains('is-collapsed')))await page.locator('#exerciseList .exercise-collapse-all-btn').click();await cards.first().waitFor({state:'visible'});};
+ const collapse=async()=>{if(!await cards.first().evaluate(e=>e.classList.contains('is-collapsed')))await page.locator('#exerciseList .exercise-collapse-all-btn').click();};
+ const check=async label=>{
+  await expand();await ref.scrollIntoViewIfNeeded();
+  const available=await ref.isEnabled(),visible=await ref.isVisible();
+  if(v.strict){assert.ok(visible&&available,label+' botão indisponível');if(await cards.count()>1)assert.equal(await cards.nth(1).locator('.history-reference-btn').isDisabled(),true,'Sem histórico não habilita');}
+  await capture(label+'-card');
+  if(visible&&available){
+   const before=await page.evaluate(()=>JSON.stringify(state));
+   await ref.click();await modal.waitFor({state:'visible'});
+   assert.match(await modal.innerText(),/Ficha histórica/);assert.match(await modal.innerText(),/20 kg/);assert.match(await modal.innerText(),/25 kg/);assert.match(await modal.innerText(),/30 kg/);assert.equal(await modal.locator('.history-reference-series-item').count(),3);
+   await capture(label+'-dialogo');
+   await modal.getByRole('button',{name:'Fechar',exact:true}).click();await modal.waitFor({state:'detached'});assert.equal(await page.evaluate(()=>JSON.stringify(state)),before,'Consulta não pode alterar dados');assert.equal(await ref.evaluate(e=>document.activeElement===e),true,'Foco restaurado');
+  }
+  await collapse();if(v.strict)assert.equal(await ref.isVisible(),false,label+' recolhido');await capture(label+'-recolhido');await expand();
+  manifest.push({commit:v.sha,viewport,mode,label,available,visible,readOnly:available&&visible});
+ };
+ if(mode==='ativo'){
+  await check('normal');
+  await page.evaluate(()=>openPerformance114());await page.locator('#performancePage114').waitFor({state:'visible'});await capture('desempenho');
+  const perf=page.locator('#performancePage114');const legacy=perf.locator('#performanceUndatedButton114');
+  if(await legacy.isVisible()){await legacy.scrollIntoViewIfNeeded();await legacy.click();await page.locator('#performanceDetails114').waitFor({state:'visible'});await capture('historico-sem-data');await page.locator('#performanceDetails114').getByRole('button',{name:'Fechar',exact:true}).click();}
+  const details=perf.locator('.evolution-info summary');if(await details.isVisible()){await details.scrollIntoViewIfNeeded();await capture('rodape-recolhido');await details.click();await capture('rodape-expandido');}
+  await page.evaluate(()=>closePerformance114());
+  await page.evaluate(()=>openSettings());await page.locator('#settingsPage').waitFor({state:'visible'});await capture('configuracoes');
+  await page.locator('#restTimerMode').evaluate(e=>{e.value='auto';e.dispatchEvent(new Event('change',{bubbles:true}));});await page.locator('#settingsSave').click();await page.evaluate(()=>{cancelSettings();closeHeaderMenu();});
+  await page.evaluate(()=>MeuTreinoWorkoutUI.route('start',{targetDay:'Quinta',selectedDay:'Quinta'}));await page.waitForFunction(()=>state.sessions.Quinta?.status==='active'&&!MeuTreinoWorkoutUI.busy);
+  await page.evaluate(()=>toggleSet(0,0,true));await page.waitForFunction(()=>state.weeklyChecks[state.sessions.Quinta.week].Quinta_0?.[0]===true&&!MeuTreinoWorkoutUI.busy);
+  await page.clock.setFixedTime(new Date('2026-12-03T15:00:15Z'));await page.waitForFunction(()=>document.querySelector('#restTimerButton b').textContent==='00:45');
+  await page.evaluate(()=>window.scrollTo(0,0));await capture('cronometro');
+ }else if(mode==='edicao'){
+  await page.evaluate(()=>beginWorkoutEditing());await page.waitForFunction(()=>!!state.editRollback&&editingWorkout&&!MeuTreinoWorkoutUI.busy);
+ }else{
+  await page.evaluate(()=>{requestLibrary('new');confirmLibraryAction();});await page.waitForFunction(()=>!!state.buildMode&&!MeuTreinoWorkoutUI.busy);
+  await page.evaluate(()=>{const e=structuredClone(state.exerciseCatalog.find(e=>e.id==='audit-reference-a'));MeuTreinoWorkoutUI.route('editCard',{targetDay:'Quinta',destination:'Quinta',exercise:e,adding:true,index:null,confirmed:true,selectedDay:'Quinta'},()=>auditRenderNavigation());});
+  await page.waitForFunction(()=>state.workouts.Quinta?.length===1&&!MeuTreinoWorkoutUI.busy);
+ }
+ await check(mode);assert.deepEqual(errors,[]);
+ console.log(JSON.stringify({version:v.name,sha:v.sha,engine,viewport,mode,consultation:'checked',errors:errors.length}));
+ }finally{await ctx.close();fs.writeFileSync(path.join(out,'manifest.json'),JSON.stringify(manifest,null,2));}
+ }
+ }
+ }finally{await new Promise(r=>server.close(r));}
+ }
+ }finally{await browser?.close();if(beforeDir){execFileSync('git',['worktree','remove','--force',beforeDir],{cwd:root});}}
+})().catch(e=>{console.error(e);process.exitCode=1;});

@@ -1,7 +1,7 @@
 name: Homologação — Configurações e Evolução do Peso
 on:
   push:
-    branches: ['audit/configuracoes-peso-homologacao']
+    branches: ['audit/configuracoes-peso-homologacao', 'audit/revisao-pos-149']
 permissions:
   contents: read
 jobs:
@@ -63,3 +63,41 @@ jobs:
           node tests/indexeddb-history-cleanup.cjs ${{ matrix.engine }}
           node tests/performance-ui-114.cjs ${{ matrix.engine }}
           node tests/workout-balance-114.cjs ${{ matrix.engine }}
+  rest-dock:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - run: node tests/rest-dock-browser.cjs ${{ matrix.engine }}
+  history-modes-visual:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - run: node tests/history-modes-visual.cjs ${{ matrix.engine }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: history-modes-visual-${{ matrix.engine }}
+          path: audit-visual-evidence/
+          retention-days: 30

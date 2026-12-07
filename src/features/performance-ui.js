@@ -64,7 +64,7 @@ function closePerformanceDetails114(){
  const overlay=performanceEl114('performanceDetails114');if(!overlay)return;
  const key=overlay.dataset.date;overlay.remove();
  renderPerformance114();
- const button=performanceEl114('performanceContent114').querySelector('[data-performance-date="'+key+'"]');
+ const button=key==='undated'?performanceEl114('performanceUndatedButton114'):performanceEl114('performanceContent114').querySelector('[data-performance-date="'+key+'"]');
  if(button&&!button.disabled)button.focus({preventScroll:true});
 }
 function openPerformanceDetails114(date){
@@ -72,10 +72,18 @@ function openPerformanceDetails114(date){
  const snap=performanceSnapshot114(),s=performanceQuery114(snap,performance114.year,performance114.month);
  const d=MeuTreinoTrainingHistory.dayStatus(snap,date,s.records,performance114.ficha,Date.now(),localDateKey());
  if(!d.finalized.length&&!d.running.length&&!['missed','rest'].includes(d.status))return;
+ showPerformanceDetails114(date,performanceDate114(date),d);
+}
+function openPerformanceUndated114(){
+ if(performanceEl114('performanceDetails114')||performanceEl114('performancePage114').hidden)return;
+ const records=performanceQuery114(performanceSnapshot114()).undatedRecords;
+ if(records.length)showPerformanceDetails114('undated','Data civil original não registrada · horários registrados em UTC',{finalized:records,running:[],evidence:null,status:'unknown'});
+}
+function showPerformanceDetails114(date,caption,d){
  const overlay=document.createElement('div');overlay.id='performanceDetails114';overlay.className='confirm-backdrop';overlay.dataset.date=date;
  const extra=d.running.map(r=>'<div class="performance-session"><strong>'+esc(r.trainingName||'Ficha não registrada')+'</strong><span class="performance-session-status running">Treino em andamento · ainda não contabilizado</span></div>').join('');
  const evidence=!d.finalized.length&&!d.running.length&&d.evidence?'<div class="performance-session"><strong>'+esc(d.evidence.trainingName)+'</strong><span class="performance-session-status '+d.status+'">'+performanceStatus114[d.status]+'</span></div>':'';
- overlay.innerHTML='<section class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="performanceDetailsTitle114"><h2 id="performanceDetailsTitle114">DETALHES DO TREINO</h2><p class="performance-detail-date">'+esc(performanceDate114(date))+'</p><div class="performance-session-list">'+d.finalized.map(performanceSummaryMarkup114).join('')+extra+evidence+'</div><div class="confirm-actions"><button type="button" class="btn primary">Fechar</button></div></section>';
+ overlay.innerHTML='<section class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="performanceDetailsTitle114"><h2 id="performanceDetailsTitle114">DETALHES DO TREINO</h2><p class="performance-detail-date">'+esc(caption)+'</p><div class="performance-session-list">'+d.finalized.map(r=>performanceSummaryMarkup114(r)+(date==='undated'?'<p class="performance-reference-time">Finalização registrada: '+esc(new Date(r.finishedAt).toISOString().replace('T',' ').replace('Z',' UTC'))+'</p>':'')).join('')+extra+evidence+'</div><div class="confirm-actions"><button type="button" class="btn primary">Fechar</button></div></section>';
  const close=overlay.querySelector('.confirm-actions .btn');close.onclick=closePerformanceDetails114;
  overlay.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closePerformanceDetails114();}else if(e.key==='Tab'){e.preventDefault();close.focus();}});
  let start=null;
@@ -130,6 +138,9 @@ function renderPerformance114(){
  if(s.missingDuration||s.missingSets)notes.push('— indica informação insuficiente; valores desconhecidos não foram tratados como zero.');
  if(p==='month')notes.push('Faltas e descansos dependem de planejamento observado na própria data; datas futuras são neutras.');
  performanceEl114('performanceCoverage114').textContent=notes.join(' ');
+ const legacy=performanceEl114('performanceUndated114');legacy.hidden=!s.undated;
+ performanceEl114('performanceUndatedNote114').textContent=s.undated?s.undated+' treino(s) sem data civil original comprovada. Consulte os registros abaixo; não foram atribuídas datas presumidas ao calendário.':'';
+ performanceEl114('performanceUndatedButton114').textContent='Consultar '+s.undated+' treino(s) sem data original';
 }
 function openPerformance114(){
  const page=performanceEl114('performancePage114');if(!page||!page.hidden||globalThis.MeuTreinoStartupPending||tabConflict||workoutStorageReadBlocked||unsaved110)return;
@@ -159,6 +170,7 @@ function closePerformance114(){
   const button=e.target.closest('button');if(!button||button.disabled)return;
   if(button.dataset.performancePeriod){performance114.period=button.dataset.performancePeriod;renderPerformance114();}
   else if(button.dataset.performanceStep){const n=Number(button.dataset.performanceStep);if(performance114.period==='year')performance114.year+=n;else{const index=(performance114.year-1)*12+performance114.month-1+n;performance114.year=Math.floor(index/12)+1;performance114.month=index%12+1;}renderPerformance114();}
+  else if(button.hasAttribute('data-performance-undated'))openPerformanceUndated114();
   else if(button.dataset.performanceDate)openPerformanceDetails114(button.dataset.performanceDate);
   else if(button.dataset.performanceBar){const n=Number(button.dataset.performanceBar);if(performance114.period==='all'){performance114.year=n;performance114.period='year';}else{performance114.month=n;performance114.period='month';}renderPerformance114();performanceEl114('performancePeriodTitle114').focus({preventScroll:true});}
  });

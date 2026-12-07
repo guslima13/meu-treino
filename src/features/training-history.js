@@ -24,7 +24,7 @@
   function signature(ex,historical,unit){
     if(!ex||!units.has(unit))return null;
     const name=key(historical?ex.exerciseName:ex.name);
-    const attrs=fields.map(f=>key(ex[f]));
+    const attrs=fields.map(f=>typeof ex[f]==='string'?(key(ex[f])||'-'):'');
     if(!name||attrs.some(a=>!a))return null;
     return JSON.stringify([name,...attrs,unit]);
   }
@@ -80,16 +80,16 @@
     for(const w of records)for(const e of w?.exercises||[])if(!units.has(e.measureUnit123))e.referenceUnitUncertain=true;
   }
   function compatibleHistorical(e,w,target){
-    if(e.referenceUnitUncertain===true||signature(e,true,e.measureUnit123)!==target)return false;
-    // Older normalizers could stamp a unit from the current catalog.
-    // Accept the newer recording path, or explicit historic unit evidence.
-    if(!w.calendar&&!Object.hasOwn(e,'plannedLoads')){
-      const values=(e.loads||[]).map(v=>String(v??'').trim());
-      if(e.measureUnit123==='mixed'&&!values.some(v=>key(v)==='corpo'))return false;
-      if(e.measureUnit123==='kg')return false;
-      if(e.measureUnit123==='time'&&!values.some(v=>/\d\s*(?::|h|m)/i.test(v)))return false;
-    }
-    return true;
+    if(e.referenceUnitUncertain===true||signature(e,true,e.measureUnit123)!==target)return null;
+    if(w.calendar||Object.hasOwn(e,'plannedLoads'))return {unitVerified:true};
+    const values=(e.loads||[]).map(v=>String(v??'').trim());
+    if(e.measureUnit123==='mixed'&&values.some(v=>key(v)==='corpo'))return {unitVerified:true};
+    if(e.measureUnit123==='time'&&values.some(v=>/\d\s*(?::|h|m)/i.test(v)))return {unitVerified:true};
+    // The legacy writer recorded the variation signature and a unit. Do not
+    // accept missing/mismatched evidence or reinterpret an ambiguous value.
+    // Its recorded numeric values may be consulted verbatim, clearly labelled.
+    const variant=JSON.stringify(JSON.parse(target).slice(0,5));
+    return e.variationSignature===variant?{unitVerified:false}:null;
   }
   function reference(snapshot,exercise,unit){
     const target=signature(exercise,false,unit);
@@ -98,18 +98,18 @@
     for(const w of historicalRecords(snapshot)){
       const time=finishedTime(w);
       if(time===null||time<latestTime)continue;
-      const matches=(w.exercises||[]).filter(e=>compatibleHistorical(e,w,target));
+      const matches=(w.exercises||[]).map(e=>({e,compat:compatibleHistorical(e,w,target)})).filter(m=>m.compat);
       if(!matches.length)continue;
       // No arbitrary choice between distinct sessions with equal timestamps
       // or multiple matching rows within the same session.
       if(time>latestTime){latestTime=time;latest=null;ambiguous=false;}
       else if(latest!==null||ambiguous){ambiguous=true;continue;}
       if(matches.length!==1){ambiguous=true;continue;}
-      const series=rows(matches[0]);
+      const series=rows(matches[0].e);
       if(!series){ambiguous=true;continue;}
       const done=series.filter(s=>s.done).length;
       latest={workoutId:w.id??null,trainingId:w.trainingId??null,trainingName:w.trainingName??null,
-        exerciseName:matches[0].exerciseName,date:recordedDate(w),day:w.day??null,finishedAt:w.finishedAt,unit,
+        exerciseName:matches[0].e.exerciseName,date:recordedDate(w),day:w.day??null,finishedAt:w.finishedAt,unit,unitVerified:matches[0].compat.unitVerified,
         status:done===series.length?'complete':done?'partial':'missed',done,planned:series.length,series};
     }
     return ambiguous?null:latest;
@@ -149,7 +149,9 @@
   function query(snapshot,{trainingId=null,year=null,month=null}={}){
     if(year!==null&&(!Number.isSafeInteger(year)||year<1||year>9999))throw Error('Ano inválido');
     if(month!==null&&(year===null||!Number.isSafeInteger(month)||month<1||month>12))throw Error('Mês inválido');
-    const all=historicalRecords(snapshot).filter(w=>trainingId===null||w.trainingId===trainingId).map(summarize).filter(Boolean);
+    const raw=historicalRecords(snapshot).filter(w=>trainingId===null||w.trainingId===trainingId);
+    const all=raw.map(summarize).filter(Boolean);
+    const undatedRecords=raw.filter(w=>!recordedDate(w)).map(w=>{const r=summarize(w);return r?{...r,finishedAt:w.finishedAt}:null;}).filter(Boolean).sort((a,b)=>stamp(b.finishedAt)-stamp(a.finishedAt));
     const prefix=year===null?null:String(year).padStart(4,'0')+(month===null?'':'-'+String(month).padStart(2,'0'));
     const selected=prefix===null?all:all.filter(w=>w.date&&w.date.startsWith(prefix));
     const dates=[...new Set(selected.map(w=>w.date).filter(Boolean))].sort();
@@ -163,7 +165,7 @@
       done:missingSets?null:knownDone,planned:missingSets?null:knownPlanned,
       percent:!missingSets&&knownPlanned?100*knownDone/knownPlanned:null,
       undated,missingDuration,missingSets,excludedUndated:prefix===null?0:undated,
-      firstDate:dates[0]??null,lastDate:dates.at(-1)??null,records:selected};
+      firstDate:dates[0]??null,lastDate:dates.at(-1)??null,records:selected,undatedRecords};
   }
   // Only direct, committed observation of a civil day, never backfill weekly plans.
   function validEvidence(map,validateCalendar){
