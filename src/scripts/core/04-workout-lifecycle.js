@@ -177,7 +177,13 @@ if(state.buildMode)return;
       save();render();
     };if(options.automatic)cancel();else ruleConfirm('Cancelar treino',session.actionRecovery?'Nenhuma série foi realizada. Ao cancelar, o registro da última finalização será restaurado.':'Nenhuma série foi concluída. Deseja cancelar o treino sem registrar a realização?',cancel);return;
   }
-  if(globalThis.MeuTreinoWorkoutUI?.route('finish',{targetDay,automatic:!!options.automatic,finishedAt:forcedFinishedAt,selectedDay:day}))return;
+  const receipt={day:targetDay,week:session.week||wk,startedAt:session.startedAt,trainingId:state.trainingLibrary.current.id,
+    replacementId:session.actionRecovery?.record?.id||session.replacesCompletedWorkoutId||null,
+    cutoffAt:+cutoff,automatic:!!options.automatic};
+  // Only an accepted manual command receives this callback. It survives a
+  // recoverable write failure and is consumed after confirmation, not on discard.
+  const onCommit=options.automatic?null:()=>showWorkoutBalance114(receipt);
+  if(globalThis.MeuTreinoWorkoutUI?.route('finish',{targetDay,automatic:!!options.automatic,finishedAt:forcedFinishedAt,selectedDay:day},onCommit))return;
   prepareFinishedWorkout(state,targetDay,options,forcedFinishedAt);
   if(!save())return;
   if(document.getElementById('forgottenWorkoutConfirm')) document.getElementById('forgottenWorkoutConfirm').hidden=true;

@@ -5575,6 +5575,21 @@ Salvar
       planned:unknownSets?null:planned,percent:!unknownSets&&planned?100*done/planned:null,
       status:unknownSets?'unknown':done===planned?'complete':'partial'};
   }
+  // A transient receipt is computed only for the accepted manual command's
+  // confirmed result. No persisted flag, historical duplicate or startup popup.
+  function manualFinishSummary(snapshot,receipt){
+    if(!receipt||receipt.automatic||receipt.cancellation||typeof receipt.startedAt!=='string')return null;
+    const s=snapshot?.sessions?.[receipt.day],end=stamp(s?.finishedAt);
+    if(s?.status!=='finished'||s.startedAt!==receipt.startedAt||s.week!==receipt.week||
+      !Number.isFinite(end)||s.returnExpiresAt!==end+600000||
+      (Number.isFinite(receipt.cutoffAt)&&end>=receipt.cutoffAt)||
+      snapshot.trainingLibrary?.current?.id!==receipt.trainingId)return null;
+    const records=(snapshot.completedWorkouts||[]).filter(w=>w.day===receipt.day&&w.week===receipt.week&&
+      w.trainingId===receipt.trainingId&&w.startedAt===receipt.startedAt&&w.finishedAt===s.finishedAt&&
+      (!receipt.replacementId||w.id===receipt.replacementId));
+    if(records.length!==1)return null;
+    return summarize(records[0]);
+  }
   function query(snapshot,{trainingId=null,year=null,month=null}={}){
     if(year!==null&&(!Number.isSafeInteger(year)||year<1||year>9999))throw Error('Ano inválido');
     if(month!==null&&(year===null||!Number.isSafeInteger(month)||month<1||month>12))throw Error('Mês inválido');
@@ -5655,7 +5670,7 @@ Salvar
     const dates=[...historicalRecords(snapshot).filter(w=>trainingId===null||w.trainingId===trainingId).map(recordedDate),...Object.entries(snapshot.performanceDays114||{}).filter(([,e])=>trainingId===null||e.trainingId===trainingId).map(([d])=>d),...activeDays(snapshot,trainingId).map(r=>r.date)];
     return [...new Set(dates.filter(Boolean).map(d=>Number(d.slice(0,4))))].sort((a,b)=>a-b);
   }
-  return {civilDate,recordedDate,capturePlannedLoads,validPlannedLoads,markUnknownHistoricalUnits,reference,summarize,query,validEvidence,observeDay,activeDays,dayStatus,fichaOptions,years};
+  return {civilDate,recordedDate,capturePlannedLoads,validPlannedLoads,markUnknownHistoricalUnits,reference,summarize,manualFinishSummary,query,validEvidence,observeDay,activeDays,dayStatus,fichaOptions,years};
 });
 
 
@@ -6659,7 +6674,13 @@ if(state.buildMode)return;
       save();render();
     };if(options.automatic)cancel();else ruleConfirm('Cancelar treino',session.actionRecovery?'Nenhuma série foi realizada. Ao cancelar, o registro da última finalização será restaurado.':'Nenhuma série foi concluída. Deseja cancelar o treino sem registrar a realização?',cancel);return;
   }
-  if(globalThis.MeuTreinoWorkoutUI?.route('finish',{targetDay,automatic:!!options.automatic,finishedAt:forcedFinishedAt,selectedDay:day}))return;
+  const receipt={day:targetDay,week:session.week||wk,startedAt:session.startedAt,trainingId:state.trainingLibrary.current.id,
+    replacementId:session.actionRecovery?.record?.id||session.replacesCompletedWorkoutId||null,
+    cutoffAt:+cutoff,automatic:!!options.automatic};
+  // Only an accepted manual command receives this callback. It survives a
+  // recoverable write failure and is consumed after confirmation, not on discard.
+  const onCommit=options.automatic?null:()=>showWorkoutBalance114(receipt);
+  if(globalThis.MeuTreinoWorkoutUI?.route('finish',{targetDay,automatic:!!options.automatic,finishedAt:forcedFinishedAt,selectedDay:day},onCommit))return;
   prepareFinishedWorkout(state,targetDay,options,forcedFinishedAt);
   if(!save())return;
   if(document.getElementById('forgottenWorkoutConfirm')) document.getElementById('forgottenWorkoutConfirm').hidden=true;
@@ -11329,6 +11350,36 @@ function performanceSummaryMarkup114(r){
  const rows=[['Duração',performanceDuration114(r.durationMs)],['Exercícios concluídos',performanceRatio114(r.exercisesDone,r.exercisesPlanned)],['Séries realizadas',performanceRatio114(r.done,r.planned)],['Realização',performancePercent114(r.percent)]];
  return '<div class="performance-session"><strong>'+esc(r.trainingName||'Ficha não registrada')+'</strong><span class="performance-session-status '+r.status+'">'+label+'</span>'+rows.map(([k,v])=>'<div class="performance-field"><span>'+k+'</span><b>'+esc(v)+'</b></div>').join('')+'</div>';
 }
+// Balance uses the same summary markup and metric definitions as day details.
+function showWorkoutBalance114(receipt){
+ if(globalThis.MeuTreinoStartupPending||tabConflict||workoutStorageReadBlocked||document.getElementById('workoutBalance114'))return;
+ const r=MeuTreinoTrainingHistory.manualFinishSummary(state,receipt);
+ if(!r)return;
+ const previous=document.activeElement,overlay=document.createElement('div');
+ overlay.id='workoutBalance114';overlay.className='confirm-backdrop';
+ const percent=r.percent,bar=percent===null?'':'<div class="summary-bar-track balance-progress114" role="progressbar" aria-label="Séries realizadas" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+Math.round(percent)+'"><i style="width:'+Math.max(0,Math.min(100,percent))+'%"></i></div>';
+ overlay.innerHTML='<section class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="workoutBalanceTitle114"><h2 id="workoutBalanceTitle114">TREINO FINALIZADO</h2><p class="performance-detail-date">'+esc(performanceDate114(r.date))+'</p><div class="performance-session-list">'+performanceSummaryMarkup114(r)+bar+'</div><div class="confirm-actions"><button type="button" class="btn primary">Fechar</button></div></section>';
+ const close=overlay.querySelector('.confirm-actions .btn');
+ function dismiss(){
+  if(!overlay.isConnected)return;
+  overlay.remove();
+  const available=el=>el?.isConnected&&!el.disabled&&!el.closest('[hidden],[inert]')&&el.getClientRects().length>0&&getComputedStyle(el).visibility!=='hidden';
+  const currentModal=[...document.querySelectorAll('.confirm-backdrop:not([hidden])')].filter(available).sort((a,b)=>(Number(getComputedStyle(b).zIndex)||0)-(Number(getComputedStyle(a).zIndex)||0))[0];
+  const visiblePage=[...document.querySelectorAll('.summary-page:not([hidden]),.catalog-page:not([hidden])')].filter(available).at(-1);
+  // Finalizar is hidden after success. Return focus to an existing safe control,
+  // never to a disabled button and never trigger Retomar/Reiniciar.
+  const candidates=currentModal?[...currentModal.querySelectorAll('button')]:visiblePage?[...visiblePage.querySelectorAll('.summary-back-btn,button')]:[previous,document.getElementById('pauseWorkoutBtn'),document.getElementById('headerMenuTrigger')];
+  candidates.find(available)?.focus({preventScroll:true});
+ }
+ close.onclick=dismiss;
+ overlay.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();dismiss();}else if(e.key==='Tab'){e.preventDefault();close.focus();}});
+ let start=null;
+ overlay.addEventListener('pointerdown',e=>{start=e.target===overlay?[e.pointerId,e.clientX,e.clientY]:null;});
+ overlay.addEventListener('pointermove',e=>{if(start&&Math.hypot(e.clientX-start[1],e.clientY-start[2])>=8)start=null;});
+ overlay.addEventListener('pointercancel',()=>{start=null;});
+ overlay.addEventListener('pointerup',e=>{const tap=start&&start[0]===e.pointerId&&e.target===overlay&&Math.hypot(e.clientX-start[1],e.clientY-start[2])<8;start=null;if(tap){e.preventDefault();setTimeout(()=>{if(overlay.isConnected)dismiss();},0);}});
+ document.body.append(overlay);close.focus({preventScroll:true});
+}
 function closePerformanceDetails114(){
  const overlay=performanceEl114('performanceDetails114');if(!overlay)return;
  const key=overlay.dataset.date;overlay.remove();
@@ -14422,10 +14473,10 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
 #performancePage114 .performance-day.today{outline:1px solid var(--accent);outline-offset:-1px}
 #performancePage114 .performance-legend{display:flex;flex-wrap:wrap;gap:6px 11px;margin-top:12px;font-size:11px;color:#b5c0b6}
 #performancePage114 .performance-legend b{font-size:12px;margin-right:2px}
-#performancePage114 .performance-legend .complete b,#performanceDetails114 .complete{color:#45d68b}
-#performancePage114 .performance-legend .partial b,#performanceDetails114 .partial{color:#eac54c}
-#performancePage114 .performance-legend .missed b,#performanceDetails114 .missed{color:#cf7474}
-#performancePage114 .performance-legend .running b,#performanceDetails114 .running{color:#d7ff00}
+#performancePage114 .performance-legend .complete b,:is(#performanceDetails114,#workoutBalance114) .complete{color:#45d68b}
+#performancePage114 .performance-legend .partial b,:is(#performanceDetails114,#workoutBalance114) .partial{color:#eac54c}
+#performancePage114 .performance-legend .missed b,:is(#performanceDetails114,#workoutBalance114) .missed{color:#cf7474}
+#performancePage114 .performance-legend .running b,:is(#performanceDetails114,#workoutBalance114) .running{color:#d7ff00}
 #performancePage114 .performance-coverage,#performancePage114 .performance-chart-note{margin:0;color:var(--muted);font-size:11px;line-height:1.5;overflow-wrap:anywhere}
 #performancePage114 .performance-chart-scroll{overflow-x:auto;overscroll-behavior-inline:contain;padding:5px 1px 8px}
 #performancePage114 .performance-chart{display:grid;grid-template-columns:repeat(var(--performance-bars),minmax(0,1fr));gap:3px;min-width:0}
@@ -14437,17 +14488,21 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
 #performancePage114 .performance-bar-value{font-variant-numeric:tabular-nums;font-size:10px;max-width:100%;text-align:center;margin-bottom:4px}
 #performancePage114 .performance-bar-label{font-size:10px;color:var(--muted);white-space:nowrap}
 #performancePage114 :is(button,.styled-select-trigger):focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-#performanceDetails114{z-index:12010}
-#performanceDetails114 .confirm-dialog{max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain}
-#performanceDetails114 .confirm-dialog>h2{color:var(--text,#f4f5f2)}
-#performanceDetails114 .performance-detail-date{font-size:13px;color:var(--muted)}
-#performanceDetails114 .performance-session-list{display:grid;gap:8px;margin-top:12px}
-#performanceDetails114 .performance-session{display:grid;gap:6px;background:#101514;border:1px solid #394743;border-radius:9px;padding:10px;font-size:13px;overflow-wrap:anywhere}
-#performanceDetails114 .performance-session-status{font-size:13px}
-#performanceDetails114 .performance-field{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:8px;line-height:1.4}
-#performanceDetails114 .performance-field span{color:var(--muted)}
-#performanceDetails114 .performance-field b{text-align:right;font-weight:650;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+:is(#performanceDetails114,#workoutBalance114){z-index:12010}
+:is(#performanceDetails114,#workoutBalance114) .confirm-dialog{max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain}
+:is(#performanceDetails114,#workoutBalance114) .confirm-dialog>h2{color:var(--text,#f4f5f2)}
+:is(#performanceDetails114,#workoutBalance114) .performance-detail-date{font-size:13px;color:var(--muted)}
+:is(#performanceDetails114,#workoutBalance114) .performance-session-list{display:grid;gap:8px;margin-top:12px}
+:is(#performanceDetails114,#workoutBalance114) .performance-session{display:grid;gap:6px;background:#101514;border:1px solid #394743;border-radius:9px;padding:10px;font-size:13px;overflow-wrap:anywhere}
+:is(#performanceDetails114,#workoutBalance114) .performance-session-status{font-size:13px}
+:is(#performanceDetails114,#workoutBalance114) .performance-field{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:8px;line-height:1.4}
+:is(#performanceDetails114,#workoutBalance114) .performance-field span{color:var(--muted)}
+:is(#performanceDetails114,#workoutBalance114) .performance-field b{text-align:right;font-weight:650;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 @media(max-width:350px){#performancePage114 .performance-panel{padding:9px}#performancePage114 .performance-calendar{gap:3px}#performancePage114 .performance-bar-label,#performancePage114 .performance-bar-value{font-size:9px}}
+
+/* Balance inherits the approved details/Variations geometry. */
+#workoutBalance114 .balance-progress114{margin-top:3px;height:8px;background:#303636}
+#workoutBalance114 .balance-progress114 i{background:var(--accent)}
 </style>
 <div id="mtSessionGate"><section role="status" aria-live="polite"><h1 id="mtSessionTitle">MEU TREINO</h1><p id="mtSessionMessage">Verificando a proteção dos dados...</p><button type="button" id="mtSessionRetry" hidden>Tentar novamente</button></section></div>
 <script id="mt-session-bootstrap">/* Meu Treino — camada IndexedDB em auditoria. Ainda não ligada à aplicação.

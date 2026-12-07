@@ -26,6 +26,36 @@ function performanceSummaryMarkup114(r){
  const rows=[['Duração',performanceDuration114(r.durationMs)],['Exercícios concluídos',performanceRatio114(r.exercisesDone,r.exercisesPlanned)],['Séries realizadas',performanceRatio114(r.done,r.planned)],['Realização',performancePercent114(r.percent)]];
  return '<div class="performance-session"><strong>'+esc(r.trainingName||'Ficha não registrada')+'</strong><span class="performance-session-status '+r.status+'">'+label+'</span>'+rows.map(([k,v])=>'<div class="performance-field"><span>'+k+'</span><b>'+esc(v)+'</b></div>').join('')+'</div>';
 }
+// Balance uses the same summary markup and metric definitions as day details.
+function showWorkoutBalance114(receipt){
+ if(globalThis.MeuTreinoStartupPending||tabConflict||workoutStorageReadBlocked||document.getElementById('workoutBalance114'))return;
+ const r=MeuTreinoTrainingHistory.manualFinishSummary(state,receipt);
+ if(!r)return;
+ const previous=document.activeElement,overlay=document.createElement('div');
+ overlay.id='workoutBalance114';overlay.className='confirm-backdrop';
+ const percent=r.percent,bar=percent===null?'':'<div class="summary-bar-track balance-progress114" role="progressbar" aria-label="Séries realizadas" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+Math.round(percent)+'"><i style="width:'+Math.max(0,Math.min(100,percent))+'%"></i></div>';
+ overlay.innerHTML='<section class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="workoutBalanceTitle114"><h2 id="workoutBalanceTitle114">TREINO FINALIZADO</h2><p class="performance-detail-date">'+esc(performanceDate114(r.date))+'</p><div class="performance-session-list">'+performanceSummaryMarkup114(r)+bar+'</div><div class="confirm-actions"><button type="button" class="btn primary">Fechar</button></div></section>';
+ const close=overlay.querySelector('.confirm-actions .btn');
+ function dismiss(){
+  if(!overlay.isConnected)return;
+  overlay.remove();
+  const available=el=>el?.isConnected&&!el.disabled&&!el.closest('[hidden],[inert]')&&el.getClientRects().length>0&&getComputedStyle(el).visibility!=='hidden';
+  const currentModal=[...document.querySelectorAll('.confirm-backdrop:not([hidden])')].filter(available).sort((a,b)=>(Number(getComputedStyle(b).zIndex)||0)-(Number(getComputedStyle(a).zIndex)||0))[0];
+  const visiblePage=[...document.querySelectorAll('.summary-page:not([hidden]),.catalog-page:not([hidden])')].filter(available).at(-1);
+  // Finalizar is hidden after success. Return focus to an existing safe control,
+  // never to a disabled button and never trigger Retomar/Reiniciar.
+  const candidates=currentModal?[...currentModal.querySelectorAll('button')]:visiblePage?[...visiblePage.querySelectorAll('.summary-back-btn,button')]:[previous,document.getElementById('pauseWorkoutBtn'),document.getElementById('headerMenuTrigger')];
+  candidates.find(available)?.focus({preventScroll:true});
+ }
+ close.onclick=dismiss;
+ overlay.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();dismiss();}else if(e.key==='Tab'){e.preventDefault();close.focus();}});
+ let start=null;
+ overlay.addEventListener('pointerdown',e=>{start=e.target===overlay?[e.pointerId,e.clientX,e.clientY]:null;});
+ overlay.addEventListener('pointermove',e=>{if(start&&Math.hypot(e.clientX-start[1],e.clientY-start[2])>=8)start=null;});
+ overlay.addEventListener('pointercancel',()=>{start=null;});
+ overlay.addEventListener('pointerup',e=>{const tap=start&&start[0]===e.pointerId&&e.target===overlay&&Math.hypot(e.clientX-start[1],e.clientY-start[2])<8;start=null;if(tap){e.preventDefault();setTimeout(()=>{if(overlay.isConnected)dismiss();},0);}});
+ document.body.append(overlay);close.focus({preventScroll:true});
+}
 function closePerformanceDetails114(){
  const overlay=performanceEl114('performanceDetails114');if(!overlay)return;
  const key=overlay.dataset.date;overlay.remove();

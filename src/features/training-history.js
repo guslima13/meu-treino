@@ -131,6 +131,21 @@
       planned:unknownSets?null:planned,percent:!unknownSets&&planned?100*done/planned:null,
       status:unknownSets?'unknown':done===planned?'complete':'partial'};
   }
+  // A transient receipt is computed only for the accepted manual command's
+  // confirmed result. No persisted flag, historical duplicate or startup popup.
+  function manualFinishSummary(snapshot,receipt){
+    if(!receipt||receipt.automatic||receipt.cancellation||typeof receipt.startedAt!=='string')return null;
+    const s=snapshot?.sessions?.[receipt.day],end=stamp(s?.finishedAt);
+    if(s?.status!=='finished'||s.startedAt!==receipt.startedAt||s.week!==receipt.week||
+      !Number.isFinite(end)||s.returnExpiresAt!==end+600000||
+      (Number.isFinite(receipt.cutoffAt)&&end>=receipt.cutoffAt)||
+      snapshot.trainingLibrary?.current?.id!==receipt.trainingId)return null;
+    const records=(snapshot.completedWorkouts||[]).filter(w=>w.day===receipt.day&&w.week===receipt.week&&
+      w.trainingId===receipt.trainingId&&w.startedAt===receipt.startedAt&&w.finishedAt===s.finishedAt&&
+      (!receipt.replacementId||w.id===receipt.replacementId));
+    if(records.length!==1)return null;
+    return summarize(records[0]);
+  }
   function query(snapshot,{trainingId=null,year=null,month=null}={}){
     if(year!==null&&(!Number.isSafeInteger(year)||year<1||year>9999))throw Error('Ano inválido');
     if(month!==null&&(year===null||!Number.isSafeInteger(month)||month<1||month>12))throw Error('Mês inválido');
@@ -211,5 +226,5 @@
     const dates=[...historicalRecords(snapshot).filter(w=>trainingId===null||w.trainingId===trainingId).map(recordedDate),...Object.entries(snapshot.performanceDays114||{}).filter(([,e])=>trainingId===null||e.trainingId===trainingId).map(([d])=>d),...activeDays(snapshot,trainingId).map(r=>r.date)];
     return [...new Set(dates.filter(Boolean).map(d=>Number(d.slice(0,4))))].sort((a,b)=>a-b);
   }
-  return {civilDate,recordedDate,capturePlannedLoads,validPlannedLoads,markUnknownHistoricalUnits,reference,summarize,query,validEvidence,observeDay,activeDays,dayStatus,fichaOptions,years};
+  return {civilDate,recordedDate,capturePlannedLoads,validPlannedLoads,markUnknownHistoricalUnits,reference,summarize,manualFinishSummary,query,validEvidence,observeDay,activeDays,dayStatus,fichaOptions,years};
 });

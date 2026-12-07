@@ -28,10 +28,10 @@
 #performancePage114 .performance-day.today{outline:1px solid var(--accent);outline-offset:-1px}
 #performancePage114 .performance-legend{display:flex;flex-wrap:wrap;gap:6px 11px;margin-top:12px;font-size:11px;color:#b5c0b6}
 #performancePage114 .performance-legend b{font-size:12px;margin-right:2px}
-#performancePage114 .performance-legend .complete b,#performanceDetails114 .complete{color:#45d68b}
-#performancePage114 .performance-legend .partial b,#performanceDetails114 .partial{color:#eac54c}
-#performancePage114 .performance-legend .missed b,#performanceDetails114 .missed{color:#cf7474}
-#performancePage114 .performance-legend .running b,#performanceDetails114 .running{color:#d7ff00}
+#performancePage114 .performance-legend .complete b,:is(#performanceDetails114,#workoutBalance114) .complete{color:#45d68b}
+#performancePage114 .performance-legend .partial b,:is(#performanceDetails114,#workoutBalance114) .partial{color:#eac54c}
+#performancePage114 .performance-legend .missed b,:is(#performanceDetails114,#workoutBalance114) .missed{color:#cf7474}
+#performancePage114 .performance-legend .running b,:is(#performanceDetails114,#workoutBalance114) .running{color:#d7ff00}
 #performancePage114 .performance-coverage,#performancePage114 .performance-chart-note{margin:0;color:var(--muted);font-size:11px;line-height:1.5;overflow-wrap:anywhere}
 #performancePage114 .performance-chart-scroll{overflow-x:auto;overscroll-behavior-inline:contain;padding:5px 1px 8px}
 #performancePage114 .performance-chart{display:grid;grid-template-columns:repeat(var(--performance-bars),minmax(0,1fr));gap:3px;min-width:0}
@@ -43,14 +43,18 @@
 #performancePage114 .performance-bar-value{font-variant-numeric:tabular-nums;font-size:10px;max-width:100%;text-align:center;margin-bottom:4px}
 #performancePage114 .performance-bar-label{font-size:10px;color:var(--muted);white-space:nowrap}
 #performancePage114 :is(button,.styled-select-trigger):focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-#performanceDetails114{z-index:12010}
-#performanceDetails114 .confirm-dialog{max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain}
-#performanceDetails114 .confirm-dialog>h2{color:var(--text,#f4f5f2)}
-#performanceDetails114 .performance-detail-date{font-size:13px;color:var(--muted)}
-#performanceDetails114 .performance-session-list{display:grid;gap:8px;margin-top:12px}
-#performanceDetails114 .performance-session{display:grid;gap:6px;background:#101514;border:1px solid #394743;border-radius:9px;padding:10px;font-size:13px;overflow-wrap:anywhere}
-#performanceDetails114 .performance-session-status{font-size:13px}
-#performanceDetails114 .performance-field{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:8px;line-height:1.4}
-#performanceDetails114 .performance-field span{color:var(--muted)}
-#performanceDetails114 .performance-field b{text-align:right;font-weight:650;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+:is(#performanceDetails114,#workoutBalance114){z-index:12010}
+:is(#performanceDetails114,#workoutBalance114) .confirm-dialog{max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain}
+:is(#performanceDetails114,#workoutBalance114) .confirm-dialog>h2{color:var(--text,#f4f5f2)}
+:is(#performanceDetails114,#workoutBalance114) .performance-detail-date{font-size:13px;color:var(--muted)}
+:is(#performanceDetails114,#workoutBalance114) .performance-session-list{display:grid;gap:8px;margin-top:12px}
+:is(#performanceDetails114,#workoutBalance114) .performance-session{display:grid;gap:6px;background:#101514;border:1px solid #394743;border-radius:9px;padding:10px;font-size:13px;overflow-wrap:anywhere}
+:is(#performanceDetails114,#workoutBalance114) .performance-session-status{font-size:13px}
+:is(#performanceDetails114,#workoutBalance114) .performance-field{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:8px;line-height:1.4}
+:is(#performanceDetails114,#workoutBalance114) .performance-field span{color:var(--muted)}
+:is(#performanceDetails114,#workoutBalance114) .performance-field b{text-align:right;font-weight:650;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 @media(max-width:350px){#performancePage114 .performance-panel{padding:9px}#performancePage114 .performance-calendar{gap:3px}#performancePage114 .performance-bar-label,#performancePage114 .performance-bar-value{font-size:9px}}
+
+/* Balance inherits the approved details/Variations geometry. */
+#workoutBalance114 .balance-progress114{margin-top:3px;height:8px;background:#303636}
+#workoutBalance114 .balance-progress114 i{background:var(--accent)}

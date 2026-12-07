@@ -156,3 +156,15 @@ test('sessão legada possivelmente no dia observado impede falsa falta',()=>{
  H.observeDay(x,{id:1,name:'A'},{'Terça':[current]},c,c.dayStartAt+3600000);
  assert.equal(H.dayStatus(x,c.date,[],null,Date.parse('2026-12-03T12:00Z'),'2026-12-03').status,'unknown');
 });
+
+test('balanço usa exclusivamente a finalização manual confirmada correspondente',()=>{
+ const w=rec('balance','2026-12-01',undefined,{day:'Terça',week:'2026-11-29'});
+ const x=state(w);x.trainingLibrary={current:{id:1,name:'Atual'}};x.sessions={Terça:{status:'finished',week:w.week,startedAt:w.startedAt,finishedAt:w.finishedAt,returnExpiresAt:Date.parse(w.finishedAt)+600000}};
+ const receipt={day:w.day,week:w.week,startedAt:w.startedAt,trainingId:1,cutoffAt:Date.parse('2026-12-01T23:59Z')};
+ const before=JSON.stringify(x);assert.deepEqual(H.manualFinishSummary(x,receipt),H.summarize(w));assert.equal(JSON.stringify(x),before);
+ for(const patch of [{automatic:true},{cancellation:true},{startedAt:'wrong'},{trainingId:2},{replacementId:'wrong'},{cutoffAt:Date.parse(w.finishedAt)}])assert.equal(H.manualFinishSummary(x,{...receipt,...patch}),null);
+ x.sessions.Terça.returnExpiresAt=null;assert.equal(H.manualFinishSummary(x,receipt),null);
+ x.sessions.Terça.returnExpiresAt=Date.parse(w.finishedAt)+600000;x.sessions.Terça.status='active';assert.equal(H.manualFinishSummary(x,receipt),null);
+ x.sessions.Terça.status='finished';x.completedWorkouts.push({...w,id:'ambiguous'});assert.equal(H.manualFinishSummary(x,receipt),null);
+ assert.equal(H.manualFinishSummary(x,{...receipt,replacementId:w.id}).id,w.id);
+});
