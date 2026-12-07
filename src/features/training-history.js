@@ -91,14 +91,14 @@
     const variant=JSON.stringify(JSON.parse(target).slice(0,5));
     return e.variationSignature===variant?{unitVerified:false}:null;
   }
-  function reference(snapshot,exercise,unit){
+  function reference(snapshot,exercise,unit,policy=null){
     const target=signature(exercise,false,unit);
     if(!target)return null;
     let latest=null,latestTime=-Infinity,ambiguous=false;
     for(const w of historicalRecords(snapshot)){
       const time=finishedTime(w);
       if(time===null||time<latestTime)continue;
-      const matches=(w.exercises||[]).map(e=>({e,compat:compatibleHistorical(e,w,target)})).filter(m=>m.compat);
+      const matches=(w.exercises||[]).map(e=>({e,compat:policy?policy.identity(e,snapshot)===policy.identity(exercise,snapshot)&&rows(e)?.some(s=>s.done)?{unitVerified:true,unit:policy.unitFor(e,snapshot)}:null:compatibleHistorical(e,w,target)})).filter(m=>m.compat);
       if(!matches.length)continue;
       // No arbitrary choice between distinct sessions with equal timestamps
       // or multiple matching rows within the same session.
@@ -109,7 +109,7 @@
       if(!series){ambiguous=true;continue;}
       const done=series.filter(s=>s.done).length;
       latest={workoutId:w.id??null,trainingId:w.trainingId??null,trainingName:w.trainingName??null,
-        exerciseName:matches[0].e.exerciseName,date:recordedDate(w),day:w.day??null,finishedAt:w.finishedAt,unit,unitVerified:matches[0].compat.unitVerified,
+        exerciseName:matches[0].e.exerciseName,date:policy?.dateFor?policy.dateFor(w):recordedDate(w),day:w.day??null,finishedAt:w.finishedAt,unit:matches[0].compat.unit??unit,unitVerified:matches[0].compat.unitVerified,
         status:done===series.length?'complete':done?'partial':'missed',done,planned:series.length,series};
     }
     return ambiguous?null:latest;
@@ -146,12 +146,12 @@
     if(records.length!==1)return null;
     return summarize(records[0]);
   }
-  function query(snapshot,{trainingId=null,year=null,month=null}={}){
+  function query(snapshot,{trainingId=null,year=null,month=null,dateFor=recordedDate}={}){
     if(year!==null&&(!Number.isSafeInteger(year)||year<1||year>9999))throw Error('Ano inválido');
     if(month!==null&&(year===null||!Number.isSafeInteger(month)||month<1||month>12))throw Error('Mês inválido');
     const raw=historicalRecords(snapshot).filter(w=>trainingId===null||w.trainingId===trainingId);
-    const all=raw.map(summarize).filter(Boolean);
-    const undatedRecords=raw.filter(w=>!recordedDate(w)).map(w=>{const r=summarize(w);return r?{...r,finishedAt:w.finishedAt}:null;}).filter(Boolean).sort((a,b)=>stamp(b.finishedAt)-stamp(a.finishedAt));
+    const all=raw.map(w=>{const r=summarize(w);if(!r)return null;const date=dateFor(w);return {...r,date,dateDerived:!!date&&!recordedDate(w)};}).filter(Boolean);
+    const undatedRecords=raw.filter(w=>!dateFor(w)).map(w=>{const r=summarize(w);return r?{...r,finishedAt:w.finishedAt}:null;}).filter(Boolean).sort((a,b)=>stamp(b.finishedAt)-stamp(a.finishedAt));
     const prefix=year===null?null:String(year).padStart(4,'0')+(month===null?'':'-'+String(month).padStart(2,'0'));
     const selected=prefix===null?all:all.filter(w=>w.date&&w.date.startsWith(prefix));
     const dates=[...new Set(selected.map(w=>w.date).filter(Boolean))].sort();
@@ -196,7 +196,7 @@
     }
     return result;
   }
-  function dayStatus(snapshot,date,records,trainingId,now,today){
+  function dayStatus(snapshot,date,records,trainingId,now,today,dateFor=recordedDate){
     const finalized=records.filter(r=>r.date===date),running=activeDays(snapshot,trainingId).filter(r=>r.date===date);
     const e=snapshot.performanceDays114?.[date],evidence=e&&(trainingId===null||e.trainingId===trainingId)?e:null;
     let status='unknown';
@@ -204,7 +204,7 @@
     else if(running.length)status='running';
     else if(date<today&&evidence&&now>=evidence.calendar.cutoffAt){
       const undatedPossible=historicalRecords(snapshot).some(w=>{
-        if(recordedDate(w)||(trainingId!==null&&w.trainingId!==trainingId))return false;
+        if(dateFor(w)||(trainingId!==null&&w.trainingId!==trainingId))return false;
         const t=finishedTime(w),d=Date.parse(date+'T00:00:00Z');
         return t===null||w.week===evidence.calendar.week||t>=d-14*3600000&&t<d+38*3600000;
       });
@@ -224,8 +224,8 @@
     const c=snapshot.trainingLibrary?.current;if(c)byId.set(c.id,{id:c.id,name:c.name,kind:'current'});
     return [...byId.values()].sort((a,b)=>['current','archived','deleted'].indexOf(a.kind)-['current','archived','deleted'].indexOf(b.kind)||String(a.name).localeCompare(String(b.name),'pt-BR')||a.id-b.id);
   }
-  function years(snapshot,trainingId=null){
-    const dates=[...historicalRecords(snapshot).filter(w=>trainingId===null||w.trainingId===trainingId).map(recordedDate),...Object.entries(snapshot.performanceDays114||{}).filter(([,e])=>trainingId===null||e.trainingId===trainingId).map(([d])=>d),...activeDays(snapshot,trainingId).map(r=>r.date)];
+  function years(snapshot,trainingId=null,dateFor=recordedDate){
+    const dates=[...historicalRecords(snapshot).filter(w=>trainingId===null||w.trainingId===trainingId).map(dateFor),...Object.entries(snapshot.performanceDays114||{}).filter(([,e])=>trainingId===null||e.trainingId===trainingId).map(([d])=>d),...activeDays(snapshot,trainingId).map(r=>r.date)];
     return [...new Set(dates.filter(Boolean).map(d=>Number(d.slice(0,4))))].sort((a,b)=>a-b);
   }
   return {civilDate,recordedDate,capturePlannedLoads,validPlannedLoads,markUnknownHistoricalUnits,reference,summarize,manualFinishSummary,query,validEvidence,observeDay,activeDays,dayStatus,fichaOptions,years};

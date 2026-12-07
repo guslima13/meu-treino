@@ -19,3 +19,6 @@
 #futureEditor.future-vp-short .future-context,#futureEditor.future-vp-short #futureEditorError{flex:none}
 #futureEditor.future-vp-short textarea{flex:1 1 auto;min-height:64px;height:clamp(64px,calc(var(--future-vp-height) - 165px),112px);resize:none}
 #futureEditor.future-vp-short .confirm-actions{flex:none;margin-top:8px!important}
+
+#futurePage .future-attrs .history-meta-label{position:absolute!important;clip:rect(0,0,0,0)!important;clip-path:inset(50%)!important;width:1px!important;height:1px!important;overflow:hidden!important;white-space:nowrap!important}
+#futurePage .future-attrs .history-meta-icon{display:inline-block;width:14px;height:14px;margin-right:6px;vertical-align:-3px;fill:none;stroke:#b5c0b6;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}

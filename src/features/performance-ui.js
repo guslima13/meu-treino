@@ -11,8 +11,9 @@ function performanceDuration114(ms){if(ms===null||!Number.isFinite(ms))return '�
 function performancePercent114(n){return n===null?'—':Math.round(n)+'%';}
 function performanceRatio114(n,d){return n===null||d===null?'—':n+'/'+d;}
 function performanceDateKey114(y,m,d){return String(y).padStart(4,'0')+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0');}
+function historicalDisplayDate151(w){const original=MeuTreinoTrainingHistory.recordedDate(w);if(original)return original;const raw=w?.finishedAt;if(typeof raw!=='string'||!raw.trim()||!Number.isFinite(Date.parse(raw)))return null;return MeuTreinoTrainingHistory.civilDate(weeklyDateKey(new Date(raw)));}
 function performanceSnapshot114(){return state;}
-function performanceQuery114(snapshot,year=null,month=null){return MeuTreinoTrainingHistory.query(snapshot,{trainingId:performance114.ficha,year,month});}
+function performanceQuery114(snapshot,year=null,month=null){return MeuTreinoTrainingHistory.query(snapshot,{trainingId:performance114.ficha,year,month,dateFor:historicalDisplayDate151});}
 function performancePicker114(id,options,value){
  const select=performanceEl114(id),markup=options.map(([v,t])=>'<option value="'+esc(String(v))+'">'+esc(t)+'</option>').join('');
  if(select.dataset.optionSignature!==markup){select.innerHTML=markup;select.dataset.optionSignature=markup;}
@@ -70,7 +71,7 @@ function closePerformanceDetails114(){
 function openPerformanceDetails114(date){
  if(performanceEl114('performanceDetails114')||performanceEl114('performancePage114').hidden||!MeuTreinoTrainingHistory.civilDate(date))return;
  const snap=performanceSnapshot114(),s=performanceQuery114(snap,performance114.year,performance114.month);
- const d=MeuTreinoTrainingHistory.dayStatus(snap,date,s.records,performance114.ficha,Date.now(),localDateKey());
+ const d=MeuTreinoTrainingHistory.dayStatus(snap,date,s.records,performance114.ficha,Date.now(),localDateKey(),historicalDisplayDate151);
  if(!d.finalized.length&&!d.running.length&&!['missed','rest'].includes(d.status))return;
  showPerformanceDetails114(date,performanceDate114(date),d);
 }
@@ -83,7 +84,7 @@ function showPerformanceDetails114(date,caption,d){
  const overlay=document.createElement('div');overlay.id='performanceDetails114';overlay.className='confirm-backdrop';overlay.dataset.date=date;
  const extra=d.running.map(r=>'<div class="performance-session"><strong>'+esc(r.trainingName||'Ficha não registrada')+'</strong><span class="performance-session-status running">Treino em andamento · ainda não contabilizado</span></div>').join('');
  const evidence=!d.finalized.length&&!d.running.length&&d.evidence?'<div class="performance-session"><strong>'+esc(d.evidence.trainingName)+'</strong><span class="performance-session-status '+d.status+'">'+performanceStatus114[d.status]+'</span></div>':'';
- overlay.innerHTML='<section class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="performanceDetailsTitle114"><h2 id="performanceDetailsTitle114">DETALHES DO TREINO</h2><p class="performance-detail-date">'+esc(caption)+'</p><div class="performance-session-list">'+d.finalized.map(r=>performanceSummaryMarkup114(r)+(date==='undated'?'<p class="performance-reference-time">Finalização registrada: '+esc(new Date(r.finishedAt).toISOString().replace('T',' ').replace('Z',' UTC'))+'</p>':'')).join('')+extra+evidence+'</div><div class="confirm-actions"><button type="button" class="btn primary">Fechar</button></div></section>';
+ overlay.innerHTML='<section class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="performanceDetailsTitle114"><h2 id="performanceDetailsTitle114">DETALHES DO TREINO</h2><p class="performance-detail-date">'+esc(caption)+'</p><div class="performance-session-list">'+d.finalized.map(r=>performanceSummaryMarkup114(r)+(r.dateDerived?'<p class="performance-reference-time">Data da finalização registrada, no fuso deste dispositivo.</p>':date==='undated'&&Number.isFinite(Date.parse(r.finishedAt))?'<p class="performance-reference-time">Finalização registrada: '+esc(new Date(r.finishedAt).toISOString().replace('T',' ').replace('Z',' UTC'))+'</p>':'')).join('')+extra+evidence+'</div><div class="confirm-actions"><button type="button" class="btn primary">Fechar</button></div></section>';
  const close=overlay.querySelector('.confirm-actions .btn');close.onclick=closePerformanceDetails114;
  overlay.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closePerformanceDetails114();}else if(e.key==='Tab'){e.preventDefault();close.focus();}});
  let start=null;
@@ -99,7 +100,7 @@ function performanceCalendar114(snapshot,records){
  const length=y===9999&&m===12?31:Math.round((Date.parse(next+'T00:00:00Z')-Date.parse(performanceDateKey114(y,m,1)+'T00:00:00Z'))/86400000);
  let markup='<div class="performance-calendar" aria-label="Calendário mensal">'+['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'].map(x=>'<span class="performance-weekday">'+x+'</span>').join('')+'<span aria-hidden="true"></span>'.repeat(first);
  for(let i=1;i<=length;i++){
-  const date=performanceDateKey114(y,m,i),d=MeuTreinoTrainingHistory.dayStatus(snapshot,date,records,performance114.ficha,now,today);
+  const date=performanceDateKey114(y,m,i),d=MeuTreinoTrainingHistory.dayStatus(snapshot,date,records,performance114.ficha,now,today,historicalDisplayDate151);
   const enabled=d.finalized.length||d.running.length||['missed','rest'].includes(d.status);
   const count=d.finalized.length,extra=d.running.length&&d.status!=='running'?' · Em andamento também':'';
   const glyph=performanceGlyph114[d.status]+(count>1?' '+count:'')+(extra?' ◷':'');
@@ -111,7 +112,7 @@ function performanceCalendar114(snapshot,records){
 }
 function performanceGraph114(snapshot){
  const metric=performance114.metric,annual=performance114.period==='year';
- const points=annual?performanceShort114.map((label,i)=>({key:i+1,label,s:performanceQuery114(snapshot,performance114.year,i+1)})):MeuTreinoTrainingHistory.years(snapshot,performance114.ficha).map(y=>({key:y,label:String(y),s:performanceQuery114(snapshot,y,null)}));
+ const points=annual?performanceShort114.map((label,i)=>({key:i+1,label,s:performanceQuery114(snapshot,performance114.year,i+1)})):MeuTreinoTrainingHistory.years(snapshot,performance114.ficha,historicalDisplayDate151).map(y=>({key:y,label:String(y),s:performanceQuery114(snapshot,y,null)}));
  if(!points.length)return '<p class="summary-empty-state">Nenhum período com data comprovada disponível.</p>';
  const max=metric==='percent'?100:Math.max(1,...points.map(p=>p.s[metric]??0));
  const label=(v)=>v===null?'—':metric==='percent'?performancePercent114(v):metric==='durationMs'?performanceDuration114(v):String(v);
@@ -133,6 +134,7 @@ function renderPerformance114(){
  if(p!=='month')performancePicker114('performanceMetric114',[['sessions','Treinos realizados'],['days','Dias treinados'],['durationMs','Tempo de treino'],['percent','Percentual de realização']],performance114.metric);
  performanceEl114('performanceContent114').innerHTML=p==='month'?performanceCalendar114(snapshot,s.records):performanceGraph114(snapshot);
  const notes=['Indicadores calculados sobre sessões finalizadas e registros disponíveis. Ausência de registro não comprova falta. Percentual: séries concluídas ÷ séries previstas nessas sessões.'];
+ if(s.records.some(r=>r.dateDerived))notes.push('Registros antigos sem data civil usam a data da finalização registrada no fuso deste dispositivo, sem modificar o histórico.');
  if(s.firstDate)notes.push('Treinos registrados neste período: '+performanceDate114(s.firstDate)+' a '+performanceDate114(s.lastDate)+'.');
  if(s.undated)notes.push(s.undated+' sessão(ões) sem data original comprovada'+(s.excludedUndated?' fora deste recorte.':'; dias únicos podem estar incompletos.'));
  if(s.missingDuration||s.missingSets)notes.push('— indica informação insuficiente; valores desconhecidos não foram tratados como zero.');
