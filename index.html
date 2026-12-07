@@ -10132,6 +10132,9 @@ function prepareBackupRestore(preview,local,choices){
  // Ordinary exports omit drafts; emergency exports may contain a valid draft.
  if(imported.futureDraft!=null&&!auditDraftValid138(imported,imported.futureDraft))throw Error('Rascunho incompatível');
  imported.skipWeeklyGapRecovery=true;recordWeeklyPlan(imported);
+ // Observe only the current civil day of the restored, confirmed plan in the
+ // same atomic restore; reopening must not need a second workout write.
+ recordPerformanceDay114(imported);
  const problems=auditIntegrity138(imported);if(problems.length||!isValidWorkoutData(imported))throw Error('Dados inconsistentes: '+problems.slice(0,5).join('; '));
  const settings={...preview.settings};if(choices.layout!==true){delete settings.smartWorkoutUiState_v1;delete settings.meuTreinoMenuDescriptionsExpanded;}
  const metadata={...settings};

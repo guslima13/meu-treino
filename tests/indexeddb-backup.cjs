@@ -50,6 +50,9 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+(new
   const restore=(choices,revision=session.revision)=>session.restoreBackup({raw:input,choices,expectedRevision:revision,confirmed:true});
   await rejects(()=>restore({future:true},revision0));
   await rejects(()=>session.restoreBackup({raw:input,choices:{},expectedRevision:session.revision}));
+  const todayCalendar=captureWorkoutCalendar(new Date());
+  const expectedEvidence={...target.performanceDays114,[todayCalendar.date]:{trainingId:original.trainingLibrary.current.id,trainingName:original.trainingLibrary.current.name,planned:false,calendar:todayCalendar}};
+  check(todayCalendar.date==='2026-12-03','Data civil fixa da observação atual');
   const before=session.storage.snapshot(),originalPut=IDBObjectStore.prototype.put;
   IDBObjectStore.prototype.put=function(...args){const req=originalPut.apply(this,args);this.transaction.abort();return req;};
   try{await rejects(()=>restore({future:true,layout:true,profile:true}));}finally{IDBObjectStore.prototype.put=originalPut;}
@@ -58,13 +61,13 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+(new
   await session.retry();
   const after=session.storage.snapshot(),confirmed=session.confirmed();
   check(confirmed.workouts.Segunda[0].loads[0]==='30'&&confirmed.futureAdjustments[0].text==='Ajuste do backup','Dados restaurados');
-  check(auditCanonical138(confirmed.performanceDays114)===auditCanonical138(target.performanceDays114),'Planejamento diário restaurado sem preencher lacunas');
+  check(auditCanonical138(confirmed.performanceDays114)===auditCanonical138(expectedEvidence),'Planejamento diário restaurado sem preencher lacunas históricas; apenas observação de hoje');
   check(JSON.stringify(confirmed.completedWorkouts[0].exercises[0].plannedLoads)==='[null,"25"]'&&confirmed.completedWorkouts[0].exercises[0].average===20,'Restauração efetiva preserva carga planejada separada');
   check(JSON.parse(after.values[P]).profileName==='Teste'&&JSON.parse(after.values.smartWorkoutUiState_v1).selectedDay==='Terça','Perfil e interface restaurados');
   check(after.values[R]===before.values[K]&&!confirmed.futureDraft&&!after.values[D]&&!after.values.smartWorkoutImportJournalV2,'Recuperação e limpeza atômicas');
   const revision=session.revision;session.close();repository=await MeuTreinoIndexedDB.open({name});({session}=await MeuTreinoStorageSession.open({repository,legacyStorage:localStorage,rules}));
   check(session.revision===revision&&session.confirmed().futureAdjustments[0].text==='Ajuste do backup','Reabrir restauração');
-  check(auditCanonical138(session.confirmed().performanceDays114)===auditCanonical138(target.performanceDays114),'Planejamento diário após reabertura');
+  check(auditCanonical138(session.confirmed().performanceDays114)===auditCanonical138(expectedEvidence),'Planejamento diário após reabertura');
   check(JSON.stringify(session.confirmed().completedWorkouts[0].exercises[0].plannedLoads)==='[null,"25"]','Planejadas duráveis após reabertura');
   const second=structuredClone(target);second.futureAdjustments[0].text='Não substituir';second.backupProfile.profileName='Outro';second.backupSettings.smartWorkoutUiState_v1=JSON.stringify({selectedDay:'Quarta'});
   await session.restoreBackup({raw:JSON.stringify(second),choices:{future:false,layout:false,profile:false},expectedRevision:session.revision,confirmed:true});
