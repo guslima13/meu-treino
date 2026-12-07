@@ -55,6 +55,7 @@ function serve(dir){return http.createServer((req,res)=>{const pathname=new URL(
  if(mode==='ativo'){
   await check('normal');
   if(v.strict){
+   await page.evaluate(()=>{const form=document.getElementById('exerciseForm');let submissions=0;const intercept=e=>{if(e.target===form){submissions++;e.preventDefault();e.stopImmediatePropagation();}};document.addEventListener('submit',intercept,true);try{const submit=()=>form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));auditRememberForm(form.id);submit();submit();if(submissions!==1)throw Error('Duplicate submission in same opening not blocked');auditRememberForm(form.id);submit();if(submissions!==2)throw Error('New opening incorrectly blocked');}finally{document.removeEventListener('submit',intercept,true);}});
    const before=await page.evaluate(()=>structuredClone(state));
    await page.evaluate(()=>editExercise(0));await page.locator('#modal').waitFor({state:'visible'});
    assert.equal(await page.locator('#fSets').isDisabled(),false);assert.equal(await page.locator('#fNote').isDisabled(),true);

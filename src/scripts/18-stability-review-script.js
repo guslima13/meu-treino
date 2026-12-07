@@ -26,5 +26,6 @@
  function allow(key){if(!key)return true;const now=performance.now(),last=recent.get(key);if(last!==undefined&&now-last<interval)return false;recent.set(key,now);for(const [k,t] of recent)if(now-t>=interval)recent.delete(k);return true;}
  function prevent(e){if(e.cancelable)e.preventDefault();e.stopImmediatePropagation();}
  window.addEventListener('click',e=>{const btn=e.target instanceof Element?e.target.closest('button'):null;if(!allow(keyFor(btn)))prevent(e);},{capture:true});
- window.addEventListener('submit',e=>{if(forms.has(e.target.id)&&!allow('form:'+e.target.id))prevent(e);},{capture:true});
+ // A newly opened form is a new user action. Keep duplicate protection within that opening.
+ window.addEventListener('submit',e=>{if(forms.has(e.target.id)&&!allow('form:'+e.target.id+':'+(e.target.dataset.auditOpening||'0')))prevent(e);},{capture:true});
 })();
