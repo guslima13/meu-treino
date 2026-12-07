@@ -45,7 +45,7 @@ function serve(dir){return http.createServer((req,res)=>{const pathname=new URL(
   if(visible&&available){
    const before=await page.evaluate(()=>JSON.stringify(state));
    await ref.click();await modal.waitFor({state:'visible'});
-   const dialogText=await modal.innerText();assert.match(dialogText,latest?/Ficha atual/:/Ficha histórica/);assert.match(dialogText,latest?/27 kg/:/20 kg/);assert.match(dialogText,/25 kg/);assert.match(dialogText,/30 kg/);assert.equal(await modal.locator('.history-reference-series-item').count(),3);
+   const dialogText=await modal.innerText();assert.match(dialogText,latest?/Ficha atual/:/Ficha histórica/);assert.match(dialogText,latest?/27 kg/:/20 kg/);assert.match(dialogText,/25 kg/);assert.match(dialogText,/30 kg/);assert.equal(await modal.locator('.history-reference-series-item').count(),3);assert.equal(await modal.locator('.history-series-caption.missed').innerText(),'Não realizada');
    await capture(label+'-dialogo');
    await modal.getByRole('button',{name:'Fechar',exact:true}).click();await modal.waitFor({state:'detached'});assert.equal(await page.evaluate(()=>JSON.stringify(state)),before,'Consulta não pode alterar dados');assert.equal(await ref.evaluate(e=>document.activeElement===e),true,'Foco restaurado');
   }
