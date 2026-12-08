@@ -243,28 +243,28 @@ function weeklyMean120(records,aerobic){
 }
 // Ephemeral query scope: no persistent index, no stale state after edits,
 // migration or week rollover. Preserve original order and legacy date fallback.
-function weeklyQueryWorkouts(periods){
+function weeklyQueryWorkouts(periods,x=state){
  const ranges=periods.map(d=>{const end=new Date(d);end.setDate(end.getDate()+7);return {key:weeklyDateKey(d),start:d,end};});
  const buckets=new Map(ranges.map(r=>[r.key,[]]));
- for(const w of state.completedWorkouts||[]){
+ for(const w of MeuTreinoTrainingHistory.historicalRecords(x)){
   if(w.week){buckets.get(w.week)?.push(w);continue;}
   const t=new Date(w.finishedAt||w.startedAt||'');
   for(const r of ranges)if(t>=r.start&&t<r.end)buckets.get(r.key).push(w);
  }
  return buckets;
 }
-function weeklyRecords(group,weekDate,candidates=null){
+function weeklyRecords(group,weekDate,candidates=null,x=state){
  const key=weeklyDateKey(weekDate),end=new Date(weekDate);end.setDate(end.getDate()+7);const records=[];
- (candidates??state.completedWorkouts??[]).forEach(workout=>{const t=new Date(workout.finishedAt||workout.startedAt||'');if(workout.week?workout.week!==key:!(t>=weekDate&&t<end))return;(workout.exercises||[]).filter(ex=>group.ids.includes(weeklyEvolutionIdentity(ex))).forEach(ex=>records.push({date:t,loads:ex.loads||[],done:ex.completedSets||[],day:workout.day,trainingId:workout.trainingId,planningCycle:planningCycle122(workout),trainingName:workout.trainingName,aerobic:historicalUnit123(ex,state)==='time'}));});
- records.sort((a,b)=>a.date-b.date);const aerobic=isAerobicExercise(group),sessions=consultationSessions120(),ficha=weeklyCurrentFichaId();
- const planned=(state.weeklyPlans?.[key]||[]).filter(e=>group.ids.includes(weeklyEvolutionIdentity(e)));const known=Object.hasOwn(state.weeklyPlans||{},key);const current=key===weekKey();
- const cycle=planningCycle122(futureCurrent(state)?.meta);
+ (candidates??MeuTreinoTrainingHistory.historicalRecords(x)).forEach(workout=>{const t=new Date(workout.finishedAt||workout.startedAt||'');if(workout.week?workout.week!==key:!(t>=weekDate&&t<end))return;(workout.exercises||[]).filter(ex=>group.ids.includes(weeklyEvolutionIdentity(ex,x))).forEach(ex=>records.push({date:t,displayDate:historicalDisplayDate151(workout),workout,exercise:ex,identity:weeklyEvolutionIdentity(ex,x),loads:ex.loads||[],done:ex.completedSets||[],day:workout.day,trainingId:workout.trainingId,planningCycle:planningCycle122(workout),trainingName:workout.trainingName,aerobic:historicalUnit123(ex,x)==='time'}));});
+ records.sort((a,b)=>a.date-b.date);const aerobic=isAerobicExercise(group,x),sessions=consultationSessions120(x),ficha=futureCurrent(x)?.meta?.id??null;
+ const planned=(x.weeklyPlans?.[key]||[]).filter(e=>group.ids.includes(weeklyEvolutionIdentity(e,x)));const known=Object.hasOwn(x.weeklyPlans||{},key);const current=key===weekKey();
+ const cycle=planningCycle122(futureCurrent(x)?.meta);
  const pendingPlans=current?planned.filter(p=>!(p.finalized===true||((p.trainingId===undefined||p.trainingId===ficha)&&planningCycle122(p)===cycle&&sessions?.[p.day]?.week===key&&sessions[p.day].status==='finished'))):[];
  // A finalized plan without an exercise record can be recovered from legacy planning, even this week.
  // Pending plans must never consume a record from a previous completed session.
  const eligiblePlans=current?planned.filter(p=>!pendingPlans.includes(p)):planned;
  const coveredPlans=new Set(),usedRecords=new Set();
- for(const exact of [true,false])for(const p of eligiblePlans){if(coveredPlans.has(p))continue;const i=records.findIndex((r,i)=>!usedRecords.has(i)&&r.day===p.day&&planningCycle122(r)===planningCycle122(p)&&(exact?r.trainingId===p.trainingId:r.trainingId===undefined||p.trainingId===undefined));if(i>=0){coveredPlans.add(p);usedRecords.add(i);const count=Number(p.sets);if(Number.isSafeInteger(count)&&count>0)records[i].plannedSets=count;}}
+ for(const exact of [true,false])for(const p of eligiblePlans){if(coveredPlans.has(p))continue;const i=records.findIndex((r,i)=>!usedRecords.has(i)&&r.identity===weeklyEvolutionIdentity(p,x)&&r.day===p.day&&planningCycle122(r)===planningCycle122(p)&&(exact?r.trainingId===p.trainingId:r.trainingId===undefined||p.trainingId===undefined));if(i>=0){coveredPlans.add(p);usedRecords.add(i);const count=Number(p.sets);if(Number.isSafeInteger(count)&&count>0)records[i].plannedSets=count;}}
  const missedPlans=eligiblePlans.filter(p=>!coveredPlans.has(p));
  const finished=current&&planned.length>0&&pendingPlans.length===0;
  return {key,records,finished,average:weeklyMean120(records,aerobic),planned,pendingPlans,missedPlans,known,current};
@@ -285,7 +285,7 @@ function weeklyMissingIcon(pending){return `<svg class="weekly-series-status${pe
 function weeklyFmtAvg(v,aerobic=false){return v===null?'Sem média':aerobic?formatDurationLabel(v):v.toLocaleString('pt-BR',{maximumFractionDigits:2})+' kg';}
 // A quantidade planejada pertence à sessão pareada, não a outras sessões da semana.
 function weeklyRecordedSeriesCount135(r){
-  return Math.max(r.loads.length,r.done.length,r.plannedSets||0);
+  return MeuTreinoTrainingHistory.recordedSeriesCount(r.loads,r.done,r.plannedSets);
 }
 function weeklyRecordIncomplete135(r){
   const count=weeklyRecordedSeriesCount135(r);
@@ -298,6 +298,52 @@ function weeklyExerciseStatus(w){
   if(done)return incomplete?'partial':'done';
   if(w.planned.length||w.records.length)return w.pendingPlans.length?'pending':'not-done';
   return w.known?'not-planned':'unknown';
+}
+// Read-only previous-week reference, built from exactly the same paired sessions as Evolução.
+function weeklyHistoryReference152(ex,x=state){
+ const period=weeklyPeriods()[1],key=weeklyDateKey(period),end=new Date(period);end.setDate(end.getDate()+6);
+ const identity=weeklyEvolutionIdentity(ex,x),group={...ex,ids:[identity]};
+ const history=MeuTreinoTrainingHistory.historicalRecords(x);
+ const w=weeklyRecords(group,period,history,x);
+ if(!w.records.length&&!w.planned.length&&!history.some(r=>(r.exercises||[]).some(e=>weeklyEvolutionIdentity(e,x)===identity)))return null;
+ const value=v=>v==null||String(v).trim()===''?null:String(v).trim();
+ const sections=w.records.map(r=>({trainingName:r.trainingName,day:r.day,date:r.displayDate,unit:r.aerobic?'time':'kg',
+  series:Array.from({length:weeklyRecordedSeriesCount135(r)},(_,i)=>{const done=r.done[i]===true;return {number:i+1,done,value:value(done?r.loads[i]:r.exercise.plannedLoads?.[i])};})}));
+ for(const p of w.missedPlans){
+  const name=p.trainingId===undefined?null:futurePlans(x).find(t=>t.meta.id===p.trainingId)?.meta.name;
+  sections.push({trainingName:name,day:p.day,date:null,plannedOnly:true,unit:isAerobicExercise(p,x)?'time':'kg',series:Array.from({length:Number(p.sets)||0},(_,i)=>({number:i+1,done:false,value:null}))});
+ }
+ const status=weeklyExerciseStatus(w),done=sections.reduce((n,s)=>n+s.series.filter(v=>v.done).length,0),planned=sections.reduce((n,s)=>n+s.series.length,0);
+ return {exerciseName:ex.name,week:key,weekEnd:weeklyDateKey(end),sections,status,done,planned};
+}
+// Reuse the identical identity/day/ficha/cycle matching for daily session totals.
+// Only a uniquely attributable omitted exercise can increase a session's denominator.
+function weeklyPerformanceSummarizer152(x){
+ const history=MeuTreinoTrainingHistory.historicalRecords(x),buckets=new Map(),planning=new Map();
+ for(const w of history){
+  const stamp=new Date(w.finishedAt||w.startedAt||'');
+  const key=w.week||(Number.isFinite(+stamp)?weeklyDateKey(weeklyStart(stamp)):null);
+  if(!key||!MeuTreinoTrainingHistory.civilDate(key))continue;
+  if(!buckets.has(key))buckets.set(key,[]);buckets.get(key).push(w);
+ }
+ for(const [key,records] of buckets){
+  const date=new Date(key+'T00:00:00');
+  const ids=[...new Set([...records.flatMap(w=>(w.exercises||[]).map(e=>weeklyEvolutionIdentity(e,x))),...(x.weeklyPlans?.[key]||[]).map(p=>weeklyEvolutionIdentity(p,x))])];
+  const w=weeklyRecords({ids,muscle:''},date,records,x);
+  for(const r of w.records){
+   if(!planning.has(r.workout))planning.set(r.workout,{counts:new Map(),missed:[]});
+   if(r.plannedSets)planning.get(r.workout).counts.set(r.exercise,r.plannedSets);
+  }
+  for(const p of w.missedPlans){
+   // Unknown ficha or multiple sessions cannot establish which day/session omitted the exercise.
+   if(!Number.isSafeInteger(p.trainingId)||!Number.isSafeInteger(Number(p.sets))||Number(p.sets)<1)continue;
+   const matches=records.filter(r=>r.trainingId===p.trainingId&&r.day===p.day&&planningCycle122(r)===planningCycle122(p));
+   if(matches.length!==1)continue;
+   const record=matches[0];if(!planning.has(record))planning.set(record,{counts:new Map(),missed:[]});
+   planning.get(record).missed.push(Number(p.sets));
+  }
+ }
+ return w=>MeuTreinoTrainingHistory.summarize(w,planning.get(w));
 }
 function weeklyExerciseStatusLabel(status){
   if(status==='partial')return 'Exercício parcialmente concluído.';
@@ -469,7 +515,7 @@ function renderWeeklyEvolution(mode='all'){
       const visible=[...new Set([...Array.from({length:Math.max(plannedCount,recordedCount)},(_,j)=>j),...latest.keys()])].sort((a,b)=>a-b);
       const items=visible.map(j=>latest.has(j)?seriesBlock(j,true,latest.get(j).load,latest.get(j).aerobic):seriesBlock(j,false,'',aerobic,pending&&w.missedPlans.length===0&&j>=recordedCount));
       const multiple=w.records.length+w.pendingPlans.length+w.missedPlans.length>1;
-      const sessionDetails=multiple?w.records.map((r,n)=>`<div class="weekly-session-detail"><small class="weekly-session-title">Sessão ${n+1}${r.day?' · '+esc(r.day):''} · ${esc(r.date.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'}))}${r.trainingName?' · '+esc(r.trainingName):''}</small><div class="weekly-series">${Array.from({length:weeklyRecordedSeriesCount135(r)},(_,j)=>seriesBlock(j,r.done[j]===true,r.loads[j],r.aerobic,false)).join('')}</div></div>`).join(''):'';
+      const sessionDetails=multiple?w.records.map((r,n)=>`<div class="weekly-session-detail"><small class="weekly-session-title">Sessão ${n+1}${r.day?' · '+esc(r.day):''} · ${esc(r.displayDate?r.displayDate.slice(5).split('-').reverse().join('/'):'Data não registrada')}${r.trainingName?' · '+esc(r.trainingName):''}</small><div class="weekly-series">${Array.from({length:weeklyRecordedSeriesCount135(r)},(_,j)=>seriesBlock(j,r.done[j]===true,r.loads[j],r.aerobic,false)).join('')}</div></div>`).join(''):'';
       const pendingDetails=multiple?w.pendingPlans.map(p=>{const name=futurePlans(state).find(t=>t.meta.id===(p.trainingId??weeklyCurrentFichaId()))?.meta.name;return `<div class="weekly-session-detail"><small class="weekly-session-title">Sessão pendente · ${esc(p.day)}${name?' · '+esc(name):''}</small><div class="weekly-series">${Array.from({length:Number(p.sets)||1},(_,j)=>seriesBlock(j,false,'',aerobic,true)).join('')}</div></div>`;}).join(''):'';
       const missedDetails=multiple?w.missedPlans.map(p=>{const name=p.trainingId===undefined?null:futurePlans(state).find(t=>t.meta.id===p.trainingId)?.meta.name;return `<div class="weekly-session-detail"><small class="weekly-session-title">Sessão não realizada · ${esc(p.day)}${name?' · '+esc(name):''}</small><div class="weekly-series">${Array.from({length:Number(p.sets)||1},(_,j)=>seriesBlock(j,false,'',aerobic,false)).join('')}</div></div>`;}).join(''):'';
       // O resultado das séries já aparece nos próprios boxes; manter aviso apenas sem séries visíveis.

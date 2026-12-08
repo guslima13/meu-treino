@@ -21,7 +21,7 @@ function serve(dir){return http.createServer((req,res)=>{const pathname=new URL(
  const settled=()=>page.waitForFunction(()=>!MeuTreinoWorkoutUI.busy);
  const capture=async label=>{if(engine!=='chromium'||viewport.width!==390)return;const filename=v.name+'-'+label+'.png';await page.screenshot({path:path.join(out,filename),animations:'disabled'});manifest.push({filename,commit:v.sha,viewport,mode});};
  await page.goto(url+'?auditoria-legado=1');await page.locator('#mtSessionGate').waitFor({state:'hidden',timeout:15000});
- await page.evaluate(()=>{
+ await page.evaluate(strict=>{
   const e={id:'audit-reference-a',name:'Supino reto',muscle:'Peitoral',equipment:'Barra',execution:'Bilateral',grip:'Pronada',note:'',sets:3,loads:['20','25','30']};
   const b={...e,id:'audit-reference-b',name:'Supino inclinado'};
   day='Quinta';
@@ -30,9 +30,9 @@ function serve(dir){return http.createServer((req,res)=>{const pathname=new URL(
    x.exerciseCatalog=[e,b];x.workouts=Object.fromEntries(days.map(d=>[d,[]]));x.workouts.Quinta=[structuredClone(e),structuredClone(b)];delete x.emptyNewLibrary;x.trainingLibrary.current.name='Ficha atual';x.selectedDay=day;
    const make=(id,date)=>({id,trainingId:x.trainingLibrary.current.id,trainingName:'Ficha histórica',day:'Quinta',week:cal(date).week,calendar:cal(date),startedAt:date+'T10:00:00Z',finishedAt:date+'T11:00:00Z',durationMs:3600000,exercises:[{exerciseId:e.id,exerciseName:e.name,muscle:e.muscle,equipment:e.equipment,execution:e.execution,grip:e.grip,measureUnit123:'kg',completedSets:[true,true,false],loads:['20','25',''],plannedLoads:[null,null,'30'],average:22.5}]});
    const legacy=make('audit-legacy','2026-11-16');delete legacy.calendar;
-   x.completedWorkouts=[make('audit-dated','2026-12-01'),legacy];x.performanceDays114={'2026-12-02':{trainingId:x.trainingLibrary.current.id,trainingName:'Ficha atual',planned:true,calendar:cal('2026-12-02')}};
+   x.completedWorkouts=[make('audit-dated',strict?'2026-11-26':'2026-12-01'),legacy];if(strict){const current=make('audit-current','2026-12-01');current.exercises[0].loads=['99','99',''];x.completedWorkouts.push(current);}x.performanceDays114={'2026-12-02':{trainingId:x.trainingLibrary.current.id,trainingName:'Ficha atual',planned:true,calendar:cal('2026-12-02')}};
   }))throw Error('Fixture inválida');
- });
+ },v.strict);
  await page.goto(url);await ready();
  const cards=page.locator('#exerciseList .exercise'),ref=cards.first().locator('.history-reference-btn'),modal=page.locator('#lastWorkoutDialog114');
  const expand=async()=>{if(await cards.first().evaluate(e=>e.classList.contains('is-collapsed')))await page.locator('#exerciseList .exercise-collapse-all-btn').click();await cards.first().waitFor({state:'visible'});};
@@ -45,7 +45,7 @@ function serve(dir){return http.createServer((req,res)=>{const pathname=new URL(
   if(visible&&available){
    const before=await page.evaluate(()=>JSON.stringify(state));
    await ref.click();await modal.waitFor({state:'visible'});
-   const dialogText=await modal.innerText();assert.match(dialogText,latest?/Ficha atual/:/Ficha histórica/);assert.match(dialogText,latest?/27 kg/:/20 kg/);assert.match(dialogText,/25 kg/);assert.match(dialogText,/30 kg/);assert.equal(await modal.locator('.history-reference-series-item').count(),3);assert.equal(await modal.locator('.history-series-caption.missed').innerText(),'Não realizada');
+   const dialogText=await modal.innerText();assert.match(dialogText,/Ficha histórica/);assert.match(dialogText,/20 kg/);assert.match(dialogText,/25 kg/);assert.match(dialogText,/30 kg/);assert.equal(await modal.locator('.history-reference-series-item').count(),3);if(v.strict){assert.equal(await modal.locator('.history-series-caption.missed').innerText(),'Não realizada');assert.match(dialogText,/26\/11\/2026/);assert.doesNotMatch(dialogText,/99 kg|Valor histórico não registrado/);}
    await capture(label+'-dialogo');
    await modal.getByRole('button',{name:'Fechar',exact:true}).click();await modal.waitFor({state:'detached'});assert.equal(await page.evaluate(()=>JSON.stringify(state)),before,'Consulta não pode alterar dados');assert.equal(await ref.evaluate(e=>document.activeElement===e),true,'Foco restaurado');
   }
@@ -91,7 +91,7 @@ function serve(dir){return http.createServer((req,res)=>{const pathname=new URL(
   await page.evaluate(()=>{const e=structuredClone(state.exerciseCatalog.find(e=>e.id==='audit-reference-a'));MeuTreinoWorkoutUI.route('editCard',{targetDay:'Quinta',destination:'Quinta',exercise:e,adding:true,index:null,confirmed:true,selectedDay:'Quinta'},()=>auditRenderNavigation());});
   await page.waitForFunction(()=>state.workouts.Quinta?.length===1&&!MeuTreinoWorkoutUI.busy);
  }
- await check(mode,v.strict&&mode==='ativo');assert.deepEqual(errors,[]);
+ await check(mode);assert.deepEqual(errors,[]);
  console.log(JSON.stringify({version:v.name,sha:v.sha,engine,viewport,mode,consultation:'checked',errors:errors.length}));
  }finally{await ctx.close();fs.writeFileSync(path.join(out,'manifest.json'),JSON.stringify(manifest,null,2));}
  }

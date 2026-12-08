@@ -114,20 +114,26 @@
     }
     return ambiguous?null:latest;
   }
-  function summarize(w){
+  function recordedSeriesCount(loads,done,planned=0){
+    return Math.max(Array.isArray(loads)?loads.length:0,Array.isArray(done)?done.length:0,Number.isSafeInteger(planned)&&planned>0?planned:0);
+  }
+  function summarize(w,planning=null){
     if(finishedTime(w)===null||!Array.isArray(w.exercises)||!w.exercises.length)return null;
     let done=0,planned=0,exercisesDone=0,unknownSets=0;
     for(const e of w.exercises){
-      const series=rows(e);
-      if(!series){unknownSets++;continue;}
-      const n=series.filter(s=>s.done).length;
-      done+=n;planned+=series.length;if(n===series.length)exercisesDone++;
+      const marks=e?.completedSets,loads=e?.loads;
+      if(!Array.isArray(marks)||!marks.length||!marks.every(v=>typeof v==='boolean')||!Array.isArray(loads)){unknownSets++;continue;}
+      const count=recordedSeriesCount(loads,marks,planning?.counts?.get(e));
+      const n=marks.filter(v=>v===true).length;
+      done+=n;planned+=count;if(n===count)exercisesDone++;
     }
+    const missed=planning?.missed||[];
+    for(const count of missed)if(Number.isSafeInteger(count)&&count>0)planned+=count;
     if(!done&&!unknownSets)return null; // a canceled empty session isn't a workout
     const duration=Number.isFinite(w.durationMs)&&w.durationMs>=0&&
       (!Number.isFinite(stamp(w.startedAt))||w.durationMs<=finishedTime(w)-stamp(w.startedAt))?w.durationMs:null;
     return {id:w.id??null,trainingId:w.trainingId??null,trainingName:w.trainingName??null,date:recordedDate(w),durationMs:duration,
-      exercisesDone:unknownSets?null:exercisesDone,exercisesPlanned:w.exercises.length,done:unknownSets?null:done,
+      exercisesDone:unknownSets?null:exercisesDone,exercisesPlanned:w.exercises.length+missed.length,done:unknownSets?null:done,
       planned:unknownSets?null:planned,percent:!unknownSets&&planned?100*done/planned:null,
       status:unknownSets?'unknown':done===planned?'complete':'partial'};
   }
@@ -146,12 +152,12 @@
     if(records.length!==1)return null;
     return summarize(records[0]);
   }
-  function query(snapshot,{trainingId=null,year=null,month=null,dateFor=recordedDate}={}){
+  function query(snapshot,{trainingId=null,year=null,month=null,dateFor=recordedDate,summaryFor=summarize}={}){
     if(year!==null&&(!Number.isSafeInteger(year)||year<1||year>9999))throw Error('Ano inválido');
     if(month!==null&&(year===null||!Number.isSafeInteger(month)||month<1||month>12))throw Error('Mês inválido');
     const raw=historicalRecords(snapshot).filter(w=>trainingId===null||w.trainingId===trainingId);
-    const all=raw.map(w=>{const r=summarize(w);if(!r)return null;const date=dateFor(w);return dateFor===recordedDate?r:{...r,date,dateDerived:!!date&&!recordedDate(w)};}).filter(Boolean);
-    const undatedRecords=raw.filter(w=>!dateFor(w)).map(w=>{const r=summarize(w);return r?{...r,finishedAt:w.finishedAt}:null;}).filter(Boolean).sort((a,b)=>stamp(b.finishedAt)-stamp(a.finishedAt));
+    const all=raw.map(w=>{const r=summaryFor(w);if(!r)return null;const date=dateFor(w);return dateFor===recordedDate?r:{...r,date,dateDerived:!!date&&!recordedDate(w)};}).filter(Boolean);
+    const undatedRecords=raw.filter(w=>!dateFor(w)).map(w=>{const r=summaryFor(w);return r?{...r,finishedAt:w.finishedAt}:null;}).filter(Boolean).sort((a,b)=>stamp(b.finishedAt)-stamp(a.finishedAt));
     const prefix=year===null?null:String(year).padStart(4,'0')+(month===null?'':'-'+String(month).padStart(2,'0'));
     const selected=prefix===null?all:all.filter(w=>w.date&&w.date.startsWith(prefix));
     const dates=[...new Set(selected.map(w=>w.date).filter(Boolean))].sort();
@@ -200,7 +206,7 @@
     const finalized=records.filter(r=>r.date===date),running=activeDays(snapshot,trainingId).filter(r=>r.date===date);
     const e=snapshot.performanceDays114?.[date],evidence=e&&(trainingId===null||e.trainingId===trainingId)?e:null;
     let status='unknown';
-    if(finalized.length)status=finalized.some(r=>r.status==='unknown')?'unknown':finalized.some(r=>r.status==='partial')?'partial':'complete';
+    if(finalized.length)status=finalized.some(r=>r.status==='unknown')?'unknown':finalized.some(r=>r.status==='partial')?'partial':running.length?'running':'complete';
     else if(running.length)status='running';
     else if(date<today&&evidence&&now>=evidence.calendar.cutoffAt){
       const undatedPossible=historicalRecords(snapshot).some(w=>{
@@ -228,5 +234,5 @@
     const dates=[...historicalRecords(snapshot).filter(w=>trainingId===null||w.trainingId===trainingId).map(dateFor),...Object.entries(snapshot.performanceDays114||{}).filter(([,e])=>trainingId===null||e.trainingId===trainingId).map(([d])=>d),...activeDays(snapshot,trainingId).map(r=>r.date)];
     return [...new Set(dates.filter(Boolean).map(d=>Number(d.slice(0,4))))].sort((a,b)=>a-b);
   }
-  return {civilDate,recordedDate,capturePlannedLoads,validPlannedLoads,markUnknownHistoricalUnits,reference,summarize,manualFinishSummary,query,validEvidence,observeDay,activeDays,dayStatus,fichaOptions,years};
+  return {civilDate,recordedDate,historicalRecords,recordedSeriesCount,capturePlannedLoads,validPlannedLoads,markUnknownHistoricalUnits,reference,summarize,manualFinishSummary,query,validEvidence,observeDay,activeDays,dayStatus,fichaOptions,years};
 });

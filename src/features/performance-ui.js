@@ -13,7 +13,7 @@ function performanceRatio114(n,d){return n===null||d===null?'—':n+'/'+d;}
 function performanceDateKey114(y,m,d){return String(y).padStart(4,'0')+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0');}
 function historicalDisplayDate151(w){const original=MeuTreinoTrainingHistory.recordedDate(w);if(original)return original;const raw=w?.finishedAt;if(typeof raw!=='string'||!raw.trim()||!Number.isFinite(Date.parse(raw)))return null;return MeuTreinoTrainingHistory.civilDate(weeklyDateKey(new Date(raw)));}
 function performanceSnapshot114(){return state;}
-function performanceQuery114(snapshot,year=null,month=null){return MeuTreinoTrainingHistory.query(snapshot,{trainingId:performance114.ficha,year,month,dateFor:historicalDisplayDate151});}
+function performanceQuery114(snapshot,year=null,month=null){return MeuTreinoTrainingHistory.query(snapshot,{trainingId:performance114.ficha,year,month,dateFor:historicalDisplayDate151,summaryFor:weeklyPerformanceSummarizer152(snapshot)});}
 function performancePicker114(id,options,value){
  const select=performanceEl114(id),markup=options.map(([v,t])=>'<option value="'+esc(String(v))+'">'+esc(t)+'</option>').join('');
  if(select.dataset.optionSignature!==markup){select.innerHTML=markup;select.dataset.optionSignature=markup;}

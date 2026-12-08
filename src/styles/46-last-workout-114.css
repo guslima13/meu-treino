@@ -23,6 +23,8 @@
 #lastWorkoutDialog114 .history-reference-series-item b{font-size:14px;font-weight:800;font-variant-numeric:tabular-nums}
 #lastWorkoutDialog114 .history-series-mark svg{display:block;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #lastWorkoutDialog114 .history-series-caption{font-size:10px;line-height:1.3}
+#lastWorkoutDialog114 .history-reference-session{display:grid;gap:6px;margin:10px 0}
+#lastWorkoutDialog114 .history-reference-session+.history-reference-session{padding-top:10px;border-top:1px solid #394743}
 #lastWorkoutDialog114 .history-reference-note{font-size:11px;color:var(--muted);margin:10px 0 0}
 #lastWorkoutDialog114 .confirm-dialog{max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain}
 @media(max-width:350px){#lastWorkoutDialog114 .history-reference-series{grid-template-columns:repeat(min(var(--history-columns),3),minmax(0,1fr))}}

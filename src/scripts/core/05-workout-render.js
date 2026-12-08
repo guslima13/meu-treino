@@ -182,7 +182,7 @@ window.addEventListener('blur',closeDayWorkoutPreview);
 /* Read-only reference from the confirmed UI snapshot; never writes history. */
 function historyReference114(e){
  if(!e||workoutStorageReadBlocked||tabConflict||unsaved110||globalThis.MeuTreinoStartupPending)return null;
- return MeuTreinoTrainingHistory.reference(state,e,exerciseUnit123(e,state),{identity:weeklyEvolutionIdentity,unitFor:historicalUnit123,dateFor:historicalDisplayDate151});
+ return weeklyHistoryReference152(e,state);
 }
 function refreshHistoryReferences114(){
  for(const card of document.querySelectorAll('#exerciseList .exercise[data-exercise-index]')){
@@ -203,12 +203,16 @@ function openLastWorkout114(index,anchor){
  if(document.getElementById('lastWorkoutDialog114')||!anchor?.isConnected||anchor.disabled)return;
  const e=state.workouts[day]?.[index],r=historyReference114(e);if(!r)return;
  const overlay=document.createElement('div');overlay.id='lastWorkoutDialog114';overlay.className='confirm-backdrop';overlay._referenceAnchor=anchor;
- const status={complete:'Realizado',partial:'Parcialmente realizado',missed:'Não realizado'}[r.status];
- const date=r.date?r.date.split('-').reverse().join('/'):'Data original não registrada';
- const value=s=>s.value===null?'—':r.unit==='time'?formatTimeValue(s.value):s.value+(weeklyNumber(s.value)!==null?' kg':'');
+ const status={done:'Realizado',partial:'Parcialmente realizado','not-done':'Não realizado','not-planned':'Exercício não previsto nesta semana',unknown:'Sem registro do planejamento desta semana',pending:'Pendente'}[r.status];
+ const tone={done:'complete',partial:'partial','not-done':'missed'}[r.status]||'';
+ const date=v=>v?v.split('-').reverse().join('/'):'Data original não registrada';
  const check='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5 9.2 18 20 6"/></svg>';
  const cross='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
- overlay.innerHTML='<section class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="lastWorkoutTitle114"><h2 id="lastWorkoutTitle114">ÚLTIMO TREINO</h2><div class="history-reference-context"><strong>'+esc(r.exerciseName)+'</strong><span>Ficha: '+esc(r.trainingName||'Não registrada')+'</span><span>'+esc(date)+'</span>'+(r.day?'<span>Dia da ficha: '+esc(r.day)+'</span>':'')+'</div><div class="history-reference-status '+r.status+'"><span>'+status+'</span><span>'+r.done+'/'+r.planned+' séries</span></div><div class="history-reference-series" style="--history-columns:'+Math.min(5,r.planned)+'">'+r.series.map(s=>'<div class="history-reference-series-item"><small>Série '+s.number+'</small><b>'+esc(value(s))+'</b><span class="history-series-mark '+(s.done?'complete':'missed')+'">'+(s.done?check:cross)+'</span><span class="history-series-caption '+(s.done?'complete':'missed')+'">'+(s.done?'Realizada':'Não realizada')+'</span></div>').join('')+'</div>'+(r.series.some(s=>s.done&&s.value===null)?'<p class="history-reference-note">— Valor histórico não registrado.</p>':'')+'<div class="confirm-actions"><button type="button" class="btn primary">Fechar</button></div></section>';
+ const sections=r.sections.map((s,i)=>{
+  const values=s.series.map(v=>'<div class="history-reference-series-item"><small>Série '+v.number+'</small><b>'+(v.value===null?'—':weeklyFormatLoad(v.value,s.unit==='time'))+'</b><span class="history-series-mark '+(v.done?'complete':'missed')+'">'+(v.done?check:cross)+'</span><span class="history-series-caption '+(v.done?'complete':'missed')+'">'+(v.done?'Realizada':'Não realizada')+'</span></div>').join('');
+  return '<section class="history-reference-session"><div class="history-reference-context">'+(r.sections.length>1?'<strong>Sessão '+(i+1)+'</strong>':'')+(s.plannedOnly?'<span>Treino não realizado</span>':'<span>'+esc(date(s.date))+'</span>')+(s.trainingName?'<span>Ficha: '+esc(s.trainingName)+'</span>':'')+(s.day?'<span>Dia da ficha: '+esc(s.day)+'</span>':'')+'</div>'+(s.series.length?'<div class="history-reference-series" style="--history-columns:'+Math.min(5,s.series.length)+'">'+values+'</div>':'')+'</section>';
+ }).join('');
+ overlay.innerHTML='<section class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="lastWorkoutTitle114"><h2 id="lastWorkoutTitle114">ÚLTIMO TREINO</h2><div class="history-reference-context"><strong>'+esc(r.exerciseName)+'</strong><span>Semana anterior: '+esc(date(r.week))+' a '+esc(date(r.weekEnd))+'</span></div><div class="history-reference-status '+tone+'"><span>'+esc(status)+'</span>'+(r.planned?'<span>'+r.done+'/'+r.planned+' séries</span>':'')+'</div>'+sections+(r.sections.some(s=>s.series.some(v=>v.done&&v.value===null))?'<p class="history-reference-note">— Valor histórico não registrado.</p>':'')+'<div class="confirm-actions"><button type="button" class="btn primary">Fechar</button></div></section>';
  const close=overlay.querySelector('.confirm-actions button');close.onclick=closeLastWorkout114;
  overlay.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();closeLastWorkout114();}else if(event.key==='Tab'){event.preventDefault();close.focus();}});
  // Shared modal guard suppresses backdrop clicks; only close after a stationary
