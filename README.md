@@ -2,7 +2,7 @@
 
 Aplicativo PWA de treino com fichas, planejamento, execução, histórico, evolução, ajustes e backup, com dados locais ao navegador/dispositivo.
 
-**Oficial: 1.1.51/cache v62 (main `0a886f29193e1af2b81f32c2cbe72426f4d2ff6f`). Candidata: 1.1.52/cache v63, sem autorização de publicação.** Endereço: https://guslima13.github.io/meu-treino/
+**Oficial: 1.1.52/cache v63 (main `67f495e7922b97d188a0549f4952ae86edbde491`). Candidata: 1.1.53/cache v64, sem autorização de publicação.** Endereço: https://guslima13.github.io/meu-treino/
 
 **Revisão em auditoria:** `audit/revisao-pos-151`. A candidata preserva IndexedDB v1, schema 114, backup formato 2, identidade e endereço do aplicativo. A publicação depende de autorização expressa, PR e workflow de GitHub Pages. Os registros datados abaixo são históricos; aprovação automatizada não equivale à autorização nem à homologação física.
 
@@ -62,3 +62,17 @@ Nove apontamentos da homologação física, incluindo a autorização de alterar
 
 ## Candidata 1.1.52/v63 — revisão pós-1.1.51
 Oito ajustes: consulta da semana anterior e valores históricos alinhados à Evolução, rótulo Não realizada, dimensões dos controles do cronômetro, equipamentos em verde-limão no resumo, critérios do calendário, espaçamento dos controles Reiniciar/Retomar e simetria dos cards recolhidos. Os 19 jobs do commit `0b255f5884614bce19bb7edf058bd10247804600` passaram antes da numeração definitiva. A nova bateria inclui atualização direta de 1.1.51/v62, com comparação integral do armazenamento, bloqueio durante treino, preservação dos caches alheios e reabertura offline. Resultados do novo commit ainda pendentes. Sem merge ou publicação sem autorização expressa.
+
+## Revisão isolada das 53 decisões — 08/12/2026
+Oficial 1.1.52/v63, main `67f495e7922b97d188a0549f4952ae86edbde491`, PR #25, [publicação 47981122053](https://github.com/guslima13/meu-treino/actions/runs/47981122053) aprovada. Consolidação 50–53 na branch `audit/decisoes-50-53`, commit `894239a3c3e35192b4452bb137ab64130882e4d1`, workflows 48078861384 e 48078861285: 19/19. [Auditoria integral](docs/AUDITORIA_53_DECISOES.md), revisão de aderência e nova validação pendente; sem autorização de publicação.
+
+**Resultado da revisão isolada:** base executável `ada4522e53df9654602104ad1e3a926aed55d05a`, regressão 48081501070 (5/5) e homologação 48081501203 (14/14), ambas aprovadas. Matriz atualizada com ressalvas físicas e próxima identificação/atualização ainda pendentes. Não publicada.
+
+## Candidata 1.1.53/v64 — preparação de distribuição (08/12/2026)
+Base funcional homologada `ada4522e53df9654602104ad1e3a926aed55d05a` (19/19 jobs, 54/54 contratos). Identificação nova e teste direto da oficial 1.1.52/v63 em Chromium, Firefox e WebKit, preservando snapshot integral, preferências locais, origem legada, guard, caches alheios, consentimento e offline. Sem alteração de schema 114, formato de backup 2, IndexedDB v1 ou regras funcionais homologadas. Nova bateria pendente; nenhuma integração/publicação autorizada. Homologação física permanece distinta.
+
+### Resultado final da candidata 1.1.53/v64 — 08/12/2026
+Commit validado `74df4902e7005456600184974c0a12b8a5e1fe73`. Regressão 48091756239: 5/5; homologação 48091756247: 14/14; total 19/19 aprovados, sem falhas ou cancelamentos na execução final. Logs da atualização direta da oficial 1.1.52/v63 confirmados em Chromium, Firefox e WebKit: consentimento, bloqueio durante treino, igualdade integral do snapshot e origem legada, preferências locais preservadas, guard e cache alheio preservados, reabertura offline. Primeira execução teve divergências exclusivamente nas expectativas/fixture de testes, corrigidas sem alterar executável. 53 decisões rastreadas, sem novas decisões necessárias no escopo. Pendências físicas e de acessibilidade manual não substituídas por homologação automatizada. Base oficial main `67f495e7922b97d188a0549f4952ae86edbde491` inalterada. Consolidação documental posterior à execução, sem nova bateria solicitada; publicação não autorizada.
+
+### Autorização de publicação — 08/12/2026
+O responsável autorizou expressamente a publicação oficial de 1.1.53/v64 e dispensou a homologação física desta candidata. A dispensa não equivale à aprovação física: permanecem riscos residuais de dispositivos reais, acessibilidade manual, quota física e interrupção física. Preservar todas as proteções existentes, schema 114, backup formato 2 e dados locais; publicação condicionada aos checks obrigatórios do PR e do deploy, sem bypass ou custos adicionais contratados. Base executável validada 74df4902e7005456600184974c0a12b8a5e1fe73, 19/19 jobs. Verificar após deploy; não declarar publicação antes de sucesso.
