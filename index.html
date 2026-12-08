@@ -7229,7 +7229,7 @@ function openLastWorkout114(index,anchor){
   const values=s.series.map(v=>'<div class="history-reference-series-item"><small>Série '+v.number+'</small><b>'+(v.value===null?'—':weeklyFormatLoad(v.value,s.unit==='time'))+'</b><span class="history-series-mark '+(v.done?'complete':'missed')+'">'+(v.done?check:cross)+'</span><span class="history-series-caption '+(v.done?'complete':'missed')+'">'+(v.done?'Realizada':'Não realizada')+'</span></div>').join('');
   return '<section class="history-reference-session"><div class="history-reference-context">'+(r.sections.length>1?'<strong>Sessão '+(i+1)+'</strong>':'')+(s.plannedOnly?'<span>Treino não realizado</span>':'<span>'+esc(date(s.date))+'</span>')+(s.trainingName?'<span>Ficha: '+esc(s.trainingName)+'</span>':'')+(s.day?'<span>Dia da ficha: '+esc(s.day)+'</span>':'')+'</div>'+(s.series.length?'<div class="history-reference-series" style="--history-columns:'+Math.min(5,s.series.length)+'">'+values+'</div>':'')+'</section>';
  }).join('');
- overlay.innerHTML='<section class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="lastWorkoutTitle114"><h2 id="lastWorkoutTitle114">ÚLTIMO TREINO</h2><div class="history-reference-context"><strong>'+esc(r.exerciseName)+'</strong><span>Semana anterior: '+esc(date(r.week))+' a '+esc(date(r.weekEnd))+'</span></div><div class="history-reference-status '+tone+'"><span>'+esc(status)+'</span>'+(r.planned?'<span>'+r.done+'/'+r.planned+' séries</span>':'')+'</div>'+sections+(r.sections.some(s=>s.series.some(v=>v.done&&v.value===null))?'<p class="history-reference-note">— Valor histórico não registrado.</p>':'')+'<div class="confirm-actions"><button type="button" class="btn primary">Fechar</button></div></section>';
+ overlay.innerHTML='<section class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="lastWorkoutTitle114"><h2 id="lastWorkoutTitle114">ÚLTIMO TREINO</h2><div class="history-reference-context"><strong>'+esc(r.exerciseName)+'</strong><span>Semana anterior: '+esc(date(r.week))+' a '+esc(date(r.weekEnd))+'</span></div><div class="history-reference-status '+tone+'"><span>'+esc(status)+'</span>'+(r.planned?'<span>'+r.done+'/'+r.planned+' séries</span>':'')+'</div>'+sections+(!r.sections.length?'<p class="history-reference-note">Não há registros de treino na semana anterior.</p>':'')+(r.sections.some(s=>s.series.some(v=>v.done&&v.value===null))?'<p class="history-reference-note">— Valor histórico não registrado.</p>':'')+'<div class="confirm-actions"><button type="button" class="btn primary">Fechar</button></div></section>';
  const close=overlay.querySelector('.confirm-actions button');close.onclick=closeLastWorkout114;
  overlay.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();closeLastWorkout114();}else if(event.key==='Tab'){event.preventDefault();close.focus();}});
  // Shared modal guard suppresses backdrop clicks; only close after a stationary
@@ -11006,13 +11006,10 @@ function weeklyHistoryReference152(ex,x=state){
  const identity=weeklyEvolutionIdentity(ex,x),group={...ex,ids:[identity]};
  const history=MeuTreinoTrainingHistory.historicalRecords(x);
  const w=weeklyRecords(group,period,history,x);
- // A session in the current week must not enable a previous-week reference.
- // Older history can only explain an empty reference; its loads are never displayed.
- const hasEarlierHistory=()=>history.some(r=>{
-  const older=r.week?!!MeuTreinoTrainingHistory.civilDate(r.week)&&r.week<key:new Date(r.finishedAt||r.startedAt||'')<period;
-  return older&&(r.exercises||[]).some(e=>weeklyEvolutionIdentity(e,x)===identity);
- });
- if(!w.records.length&&!w.planned.length&&!hasEarlierHistory())return null;
+ // Decision 51: compatible confirmed history from any week enables the
+ // consultation, but only the previous week's records/plans supply its content.
+ const hasHistory=()=>history.some(r=>(r.exercises||[]).some(e=>weeklyEvolutionIdentity(e,x)===identity));
+ if(!w.records.length&&!w.planned.length&&!hasHistory())return null;
  const value=v=>v==null||String(v).trim()===''?null:String(v).trim();
  const sections=w.records.map(r=>({trainingName:r.trainingName,day:r.day,date:r.displayDate,unit:r.aerobic?'time':'kg',
   series:Array.from({length:weeklyRecordedSeriesCount135(r)},(_,i)=>{const done=r.done[i]===true;return {number:i+1,done,value:value(done?r.loads[i]:r.exercise.plannedLoads?.[i])};})}));

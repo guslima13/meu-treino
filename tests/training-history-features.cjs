@@ -188,3 +188,18 @@ test('contagem histórica compartilhada inclui planejamento pareado e não inven
  const r=H.summarize(w,{counts:new Map([[e,3]]),missed:[2]});assert.equal(r.done,1);assert.equal(r.planned,5);assert.equal(r.exercisesPlanned,2);assert.equal(r.exercisesDone,0);assert.equal(r.status,'partial');assert.equal(JSON.stringify(w),before);
  assert.equal(H.recordedSeriesCount(['20',''],[true],3),3);
 });
+
+// Decisions 50 and 52: last valid plan, not deletion of completed sessions.
+test('decisão 50: última ficha válida substitui planejamento sem apagar sessões',()=>{
+ const date='2026-12-01',c=cal114(date),now=c.dayStartAt+3600000,x=state();
+ H.observeDay(x,{id:1,name:'A'},{Terça:[current]},c,now);
+ H.observeDay(x,{id:2,name:'B'},{Segunda:[current]},c,now+1);
+ const read=(f=null)=>H.dayStatus(x,date,H.query(x,{trainingId:f}).records,f,c.cutoffAt+1,'2026-12-02');
+ assert.equal(read().status,'rest');assert.equal(read(1).status,'unknown');assert.equal(read(2).status,'rest');
+ const completed=rec('a',date,[ex({completedSets:[true],loads:['20'],plannedLoads:[null]})]);x.completedWorkouts=[completed];
+ const before=JSON.stringify(x.completedWorkouts);assert.equal(read().status,'complete');assert.equal(read(1).status,'complete');assert.equal(JSON.stringify(x.completedWorkouts),before);
+});
+test('decisão 52: sessões completas e parciais agregadas como parcial',()=>{
+ const date='2026-12-01',a=rec('a',date,[ex({completedSets:[true],loads:['20'],plannedLoads:[null]})]),b=rec('b',date,[ex()],{trainingId:2}),x=state(a,b),q=H.query(x);
+ assert.equal(q.sessions,2);assert.equal(q.days,1);assert.equal(H.dayStatus(x,date,q.records,null,Date.parse('2026-12-02T12:00Z'),'2026-12-02').status,'partial');
+});

@@ -309,13 +309,10 @@ function weeklyHistoryReference152(ex,x=state){
  const identity=weeklyEvolutionIdentity(ex,x),group={...ex,ids:[identity]};
  const history=MeuTreinoTrainingHistory.historicalRecords(x);
  const w=weeklyRecords(group,period,history,x);
- // A session in the current week must not enable a previous-week reference.
- // Older history can only explain an empty reference; its loads are never displayed.
- const hasEarlierHistory=()=>history.some(r=>{
-  const older=r.week?!!MeuTreinoTrainingHistory.civilDate(r.week)&&r.week<key:new Date(r.finishedAt||r.startedAt||'')<period;
-  return older&&(r.exercises||[]).some(e=>weeklyEvolutionIdentity(e,x)===identity);
- });
- if(!w.records.length&&!w.planned.length&&!hasEarlierHistory())return null;
+ // Decision 51: compatible confirmed history from any week enables the
+ // consultation, but only the previous week's records/plans supply its content.
+ const hasHistory=()=>history.some(r=>(r.exercises||[]).some(e=>weeklyEvolutionIdentity(e,x)===identity));
+ if(!w.records.length&&!w.planned.length&&!hasHistory())return null;
  const value=v=>v==null||String(v).trim()===''?null:String(v).trim();
  const sections=w.records.map(r=>({trainingName:r.trainingName,day:r.day,date:r.displayDate,unit:r.aerobic?'time':'kg',
   series:Array.from({length:weeklyRecordedSeriesCount135(r)},(_,i)=>{const done=r.done[i]===true;return {number:i+1,done,value:value(done?r.loads[i]:r.exercise.plannedLoads?.[i])};})}));
