@@ -130,9 +130,20 @@ const path = require('node:path');
     });
     const cards=page.locator('#exerciseList .exercise');
     assert.equal(await cards.count(),3);
-    for(const card of await cards.all()){
-      assert.equal(Math.round((await card.boundingBox()).height),142,'Collapsed height');
-    }
+    const checkCollapsedSpacing=async card=>{
+      const g=await card.evaluate(e=>{
+        const box=e.getBoundingClientRect(),first=e.querySelector('.exnum').getBoundingClientRect(),last=e.querySelector('.exercise-meta > span:last-child').getBoundingClientRect();
+        const head=e.querySelector('.exhead').getBoundingClientRect(),style=getComputedStyle(e);
+        return {top:first.top-box.top,bottom:box.bottom-last.bottom,height:box.height,content:last.bottom-first.top,paddingTop:parseFloat(style.paddingTop),paddingBottom:parseFloat(style.paddingBottom),headBottom:head.bottom-last.bottom};
+      });
+      assert.equal(g.paddingTop,12,'Preserve upper padding');assert.equal(g.paddingBottom,g.paddingTop,'Equal vertical padding');
+      assert.ok(Math.abs(g.top-g.bottom)<=1,'Equal measured gaps: '+JSON.stringify(g));
+      assert.ok(g.height<142,'Collapsed card reduced: '+JSON.stringify(g));
+      return g;
+    };
+    const collapsedGeometry=[];
+    for(const card of await cards.all())collapsedGeometry.push(await checkCollapsedSpacing(card));
+    assert.ok(collapsedGeometry.every(g=>Math.abs(g.height-collapsedGeometry[0].height)<=1),'Equal card heights for equal content');
     const reference=cards.first().locator('.history-reference-btn');
     assert.equal(await reference.isVisible(),false,'Reference hidden with the other actions in a collapsed card');
     await page.evaluate(()=>toggleAllExerciseDetails());
@@ -176,9 +187,9 @@ const path = require('node:path');
     assert.equal(await cards.first().locator('.exhead>div').first().evaluate(e=>getComputedStyle(e).opacity),'0.88');
     assert.equal(await cards.first().locator('.saved-load-value').first().evaluate(e=>getComputedStyle(e).opacity),'1');
     await page.evaluate(()=>toggleAllExerciseDetails());
-    assert.equal(Math.round((await cards.first().boundingBox()).height),142);
+    await checkCollapsedSpacing(cards.first());
     assert.deepEqual(errors,[]);
-    console.log(JSON.stringify({viewport,cards:3,seriesCounts:[1,3,5],dimensions:'unchanged',hierarchy:'passed',completedContrast:'passed',pageErrors:errors.length}));
+    console.log(JSON.stringify({viewport,cards:3,seriesCounts:[1,3,5],dimensions:'collapsed balanced; expanded unchanged',hierarchy:'passed',completedContrast:'passed',pageErrors:errors.length}));
     await page.close();
   }
   // Exercita o mesmo gerador usado pelas duas visões de Minha Evolução.

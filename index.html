@@ -14720,7 +14720,7 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
 :where(button,input,select,textarea,summary,a[href],[tabindex]):focus-visible{outline:2px solid var(--accent,#d7ff00)!important;outline-offset:2px!important}
 .header-menu-item:focus-visible{outline:2px solid var(--accent,#d7ff00)!important;outline-offset:-2px!important}
 
-/* Reference only: preserve card heights, series, title and check/collapse grid. */
+/* Preserve expanded card heights, series, title and check/collapse grid. */
 #exerciseList .exercise .exhead>.actions{position:absolute!important;inset:auto 0 4px auto!important;display:flex!important;flex-flow:row nowrap!important;align-items:center!important;justify-content:flex-end!important;gap:6px!important;width:138px!important;height:30px!important;min-height:30px!important;max-height:30px!important;margin:0!important;padding:0!important;transform:none!important;translate:none!important;}
 #exerciseList .exercise.is-collapsed .exhead>.actions{display:none!important;}
 #exerciseList .exercise:not(.is-collapsed) .exhead>.actions>.history-reference-btn{visibility:visible!important;}
@@ -14749,6 +14749,23 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
 #lastWorkoutDialog114 .history-reference-note{font-size:11px;color:var(--muted);margin:10px 0 0}
 #lastWorkoutDialog114 .confirm-dialog{max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain}
 @media(max-width:350px){#lastWorkoutDialog114 .history-reference-series{grid-template-columns:repeat(min(var(--history-columns),3),minmax(0,1fr))}}
+
+/* Recolhido: o conteúdo define a altura, com o mesmo respiro acima e abaixo.
+   Não altera a posição do conteúdo nem a geometria dos cards expandidos. */
+#exerciseList .exercise.is-collapsed:not(.exercise-drag-source){
+ height:auto!important;min-height:0!important;max-height:none!important;
+ grid-template-rows:auto!important;align-content:start!important;
+ padding-block:12px!important;
+}
+#exerciseList .exercise.is-collapsed:not(.exercise-drag-source) .exhead{
+ height:auto!important;min-height:0!important;max-height:none!important;
+ grid-template-rows:auto!important;align-items:start!important;
+}
+#exerciseList .exercise.is-collapsed:not(.exercise-drag-source) .exhead>div:first-child{
+ height:auto!important;min-height:0!important;max-height:none!important;
+ padding:0!important;margin:0!important;align-self:start!important;
+}
+#exerciseList .exercise.is-collapsed:not(.exercise-drag-source) .exercise-meta{margin-bottom:0!important;}
 
 /* Meu Desempenho: shared page, tabs, filters, cards and dialog; only new layout scoped. */
 #performancePage114 h1,#settingsPage h1{font-size:clamp(23px,6.4vw,27px)!important;line-height:1.15!important;font-weight:800!important;letter-spacing:0!important;margin:-1px 0 19px!important;text-align:left!important;overflow-wrap:break-word}

@@ -49,7 +49,7 @@ function serve(dir){return http.createServer((req,res)=>{const pathname=new URL(
    await capture(label+'-dialogo');
    await modal.getByRole('button',{name:'Fechar',exact:true}).click();await modal.waitFor({state:'detached'});assert.equal(await page.evaluate(()=>JSON.stringify(state)),before,'Consulta não pode alterar dados');assert.equal(await ref.evaluate(e=>document.activeElement===e),true,'Foco restaurado');
   }
-  await collapse();if(v.strict)assert.equal(await ref.isVisible(),false,label+' recolhido');await capture(label+'-recolhido');await expand();
+  await collapse();if(v.strict){assert.equal(await ref.isVisible(),false,label+' recolhido');const gap=await cards.first().evaluate(e=>{const c=e.getBoundingClientRect(),a=e.querySelector('.exnum').getBoundingClientRect(),b=e.querySelector('.exercise-meta > span:last-child').getBoundingClientRect();return {top:a.top-c.top,bottom:c.bottom-b.bottom,height:c.height};});assert.ok(Math.abs(gap.top-gap.bottom)<=1&&gap.height<142,'Collapsed spacing: '+JSON.stringify(gap));}await capture(label+'-recolhido');await expand();
   manifest.push({commit:v.sha,viewport,mode,label,available,visible,readOnly:available&&visible});
  };
  if(mode==='ativo'){
