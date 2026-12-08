@@ -2,9 +2,9 @@
 
 Aplicativo PWA de treino com fichas, planejamento, execução, histórico, evolução, ajustes e backup, com dados locais ao navegador/dispositivo.
 
-**Oficial: 1.1.50/cache v61 (main `0d85b1d9efb846543fd5ca8f96fc31b150212341`). Candidata: 1.1.51/cache v62, sem autorização de publicação.** Endereço: https://guslima13.github.io/meu-treino/
+**Oficial: 1.1.51/cache v62 (main `0a886f29193e1af2b81f32c2cbe72426f4d2ff6f`). Candidata: 1.1.52/cache v63, sem autorização de publicação.** Endereço: https://guslima13.github.io/meu-treino/
 
-**Revisão em auditoria:** `audit/revisao-pos-150`. A candidata preserva IndexedDB v1, schema 114, backup formato 2, identidade e endereço do aplicativo. A publicação depende de autorização expressa, PR e workflow de GitHub Pages. Os registros datados abaixo são históricos; aprovação automatizada não equivale à autorização nem à homologação física.
+**Revisão em auditoria:** `audit/revisao-pos-151`. A candidata preserva IndexedDB v1, schema 114, backup formato 2, identidade e endereço do aplicativo. A publicação depende de autorização expressa, PR e workflow de GitHub Pages. Os registros datados abaixo são históricos; aprovação automatizada não equivale à autorização nem à homologação física.
 
 ## Manual e evidências
 - [Manual Oficial — 44 decisões aprovadas e regras anteriores auditadas](MANUAL_OFICIAL.md).
@@ -59,3 +59,6 @@ Base funcional e visual validada: `26581b9df3a24bf8c532b1c7deca306ec964dc2a` ([h
 
 ## Candidata 1.1.51/v62 — revisão pós-1.1.50 (07/12/2026)
 Nove apontamentos da homologação física, incluindo a autorização de alterar cargas e número de séries em todos os estados do treino. Último Treino usa identidade da Minha Evolução; calendário consulta a data registrada ou a finalização registrada no fuso do dispositivo; sem reescrever histórico. Preservados schema 114, IndexedDB v1, backup formato 2, identidade e URL da PWA. Base funcional `249014e7c53cae1a26e452ec4de4d054614647ab`: regressão 5/5 e homologação 13/14 (um job WebKit de armazenamento cancelado na instalação, não aprovado). Evidências: runs 47873995400 e 47873995113. Testes complementares e de atualização direta da oficial 1.1.50/v61 para 1.1.51/v62 necessários no novo HEAD. Sem merge/publicação sem autorização expressa.
+
+## Candidata 1.1.52/v63 — revisão pós-1.1.51
+Oito ajustes: consulta da semana anterior e valores históricos alinhados à Evolução, rótulo Não realizada, dimensões dos controles do cronômetro, equipamentos em verde-limão no resumo, critérios do calendário, espaçamento dos controles Reiniciar/Retomar e simetria dos cards recolhidos. Os 19 jobs do commit `0b255f5884614bce19bb7edf058bd10247804600` passaram antes da numeração definitiva. A nova bateria inclui atualização direta de 1.1.51/v62, com comparação integral do armazenamento, bloqueio durante treino, preservação dos caches alheios e reabertura offline. Resultados do novo commit ainda pendentes. Sem merge ou publicação sem autorização expressa.

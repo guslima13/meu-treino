@@ -182,3 +182,9 @@ test('ordinary card series edits in paused sessions preserve executed series and
  assert.equal(scope.apply(snapshot,'Quinta',0,{id:'a',sets:3,loads:['21','25','30']}),true);
  assert.equal(snapshot.workouts.Quinta[0].sets,3);assert.equal(snapshot.workouts.Quinta[0].note,'original');assert.deepEqual(JSON.parse(JSON.stringify(snapshot.weeklyChecks['2026-11-29'].Quinta_0)),[true,false,true]);assert.deepEqual(snapshot.sessions.Quinta.performedLoads,{a:{0:'20',2:'30'}});assert.deepEqual(snapshot.completedWorkouts,JSON.parse(before).completedWorkouts);assert.deepEqual(snapshot.exerciseCatalog,JSON.parse(before).exerciseCatalog);
 });
+
+test('contagem histórica compartilhada inclui planejamento pareado e não inventa cargas',()=>{
+ const e=ex({completedSets:[true],loads:['20'],plannedLoads:[null]});const w=rec('paired','2026-11-26',[e]);const before=JSON.stringify(w);
+ const r=H.summarize(w,{counts:new Map([[e,3]]),missed:[2]});assert.equal(r.done,1);assert.equal(r.planned,5);assert.equal(r.exercisesPlanned,2);assert.equal(r.exercisesDone,0);assert.equal(r.status,'partial');assert.equal(JSON.stringify(w),before);
+ assert.equal(H.recordedSeriesCount(['20',''],[true],3),3);
+});
