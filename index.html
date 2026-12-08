@@ -14822,7 +14822,7 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
 #performanceUndatedButton114{width:100%;min-height:44px}
 #performanceDetails114 .performance-reference-time{font-size:11px;color:var(--muted)}
 /* Opção C: barra fixa, sem alterar os controles principais do treino. */
-:root{--rest-dock-height:calc(64px + env(safe-area-inset-bottom,0px))}
+:root{--rest-dock-height:calc(61px + env(safe-area-inset-bottom,0px));--workout-footer-gap:12px}
 #restTimerDock[hidden]{display:none!important}
 #restTimerDock{position:fixed;z-index:8;left:0;right:0;bottom:0;background:var(--panel);border-top:1px solid #46564b;box-shadow:0 -6px 24px #0006;padding:6px max(12px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));}
 .rest-dock-inner{display:flex;align-items:center;gap:8px;max-width:948px;margin:auto;min-height:48px}
@@ -14837,6 +14837,18 @@ document.addEventListener('pointerdown',()=>{for(const el of document.querySelec
 #restTimerDock button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 #restTimerSpacer{height:0;pointer-events:none}
 #restTimerDock:not([hidden])+#restTimerSpacer{height:var(--rest-dock-height)}
+/* Match the 12px gap above the workout actions to the gap below their outer panel.
+   The spacer reserves only the actual fixed dock (48px content + 12px padding + 1px border).
+   No dock: keep the same gap above the usable bottom edge, plus the device safe area. */
+main:has(> .bottom-dashboard > #workoutQuickActions:not([hidden])):has(> .bottom-dashboard > .toolbar[hidden]){
+  padding-bottom:calc(var(--workout-footer-gap) + env(safe-area-inset-bottom,0px))!important;
+}
+main:has(> .bottom-dashboard > #workoutQuickActions:not([hidden])):has(> .bottom-dashboard > .toolbar[hidden]):has(> #restTimerDock:not([hidden])){
+  padding-bottom:var(--workout-footer-gap)!important;
+}
+main:has(> .bottom-dashboard > #workoutQuickActions:not([hidden])):has(> .bottom-dashboard > .toolbar[hidden]) > .bottom-dashboard{
+  margin-bottom:0!important;row-gap:var(--workout-footer-gap)!important;
+}
 body.summary-page-open #restTimerDock,body.summary-page-open #restTimerSpacer,body.catalog-page-open #restTimerDock,body.catalog-page-open #restTimerSpacer{display:none!important}
 body.rest-dock-visible:not(.summary-page-open):not(.catalog-page-open) .undo-toast{bottom:calc(max(18px,env(safe-area-inset-bottom)) + var(--rest-dock-height))}
 body.rest-dock-visible:not(.summary-page-open):not(.catalog-page-open) #pendingActionNotice.show{bottom:calc(max(18px,env(safe-area-inset-bottom)) + var(--rest-dock-height) + 58px)}
