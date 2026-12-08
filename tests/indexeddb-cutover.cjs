@@ -923,9 +923,9 @@ const server=http.createServer((req,res)=>{
   await page.clock.setFixedTime(new Date('2026-12-03T15:11:00Z'));
   assert.equal(await page.evaluate(()=>!!protectedWorkoutDay()),false);
   await page.locator('#safeUpdateDialog').waitFor({state:'visible',timeout:20000});
+  const preferencesBefore=await page.evaluate(()=>{const S=MeuTreinoLocalSettings;S.write(localStorage,{...S.read(localStorage),cards:'open',progress:'open',balance:true,timer:{mode:'manual',seconds:90,sound:false}});return localStorage.getItem(S.key);});
   const before=await rawRead(page),legacyBefore=await sourceRead(page),guardBefore=await page.evaluate(()=>localStorage.getItem('meuTreinoMigrationGuardV1'));assert.ok(guardBefore);
   const original=JSON.parse(before.values[K]);assert.equal(original.appSchema,114);assert.equal(original.completedWorkouts.length,1);assert.deepEqual(original.completedWorkouts[0].exercises[0].completedSets,[true,false]);
-  const preferencesBefore=await page.evaluate(()=>{const S=MeuTreinoLocalSettings;S.write(localStorage,{...S.read(localStorage),cards:'open',progress:'open',balance:true,timer:{mode:'manual',seconds:90,sound:false}});return localStorage.getItem(S.key);});
   await page.evaluate(()=>window.currentUpdateMarker=true);
   await page.locator('#safeUpdateDialog').getByRole('button',{name:'Atualizar',exact:true}).click();
   await page.waitForFunction(()=>window.currentUpdateMarker===undefined&&document.getElementById('mtSessionGate')?.hidden&&globalThis.MeuTreinoWorkoutUI?.active,null,{timeout:20000});await assertReady(page);
