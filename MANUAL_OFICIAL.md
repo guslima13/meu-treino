@@ -198,3 +198,6 @@ Ver [matriz de rastreabilidade das 53 decisões](docs/AUDITORIA_53_DECISOES.md).
 
 ### Homologação da auditoria integral
 Base `ada4522e53df9654602104ad1e3a926aed55d05a`, workflows 48081501070 e 48081501203, 19/19 jobs e 54/54 contratos de domínio aprovados. Ver seção de resultado na [matriz das 53 decisões](docs/AUDITORIA_53_DECISOES.md). Sem nova correção funcional indicada pelos resultados; preservadas pendências físicas e de identificação/atualização da próxima candidata. Não autoriza publicação.
+
+### Preparação da candidata 1.1.53/v64 — 08/12/2026
+Autorização expressa exclusivamente para preparação e homologação isoladas. Base funcional `ada4522e53df9654602104ad1e3a926aed55d05a` aprovada em 19/19 jobs e 54/54 contratos. Atualizar identificadores e expectativas, manter todas as provas de atualização anteriores e acrescentar transição direta da oficial 1.1.52/v63 (`67f495e7922b97d188a0549f4952ae86edbde491`) para 1.1.53/v64, incluindo preferências locais. Preservar schema 114, formato 2, banco IndexedDB v1, URL e regras. Resultados pendentes. Sem merge, release ou deploy.
