@@ -65,3 +65,5 @@ Oito ajustes: consulta da semana anterior e valores históricos alinhados à Evo
 
 ## Revisão isolada das 53 decisões — 08/12/2026
 Oficial 1.1.52/v63, main `67f495e7922b97d188a0549f4952ae86edbde491`, PR #25, [publicação 47981122053](https://github.com/guslima13/meu-treino/actions/runs/47981122053) aprovada. Consolidação 50–53 na branch `audit/decisoes-50-53`, commit `894239a3c3e35192b4452bb137ab64130882e4d1`, workflows 48078861384 e 48078861285: 19/19. [Auditoria integral](docs/AUDITORIA_53_DECISOES.md), revisão de aderência e nova validação pendente; sem autorização de publicação.
+
+**Resultado da revisão isolada:** base executável `ada4522e53df9654602104ad1e3a926aed55d05a`, regressão 48081501070 (5/5) e homologação 48081501203 (14/14), ambas aprovadas. Matriz atualizada com ressalvas físicas e próxima identificação/atualização ainda pendentes. Não publicada.
