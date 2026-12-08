@@ -192,3 +192,6 @@ Base oficial 1.1.52/v63, main `67f495e7922b97d188a0549f4952ae86edbde491`, PR #25
 
 ### Aderência na base oficial e intervenção
 50, 52 e 53 já aderentes nas situações decididas; acrescentar cobertura explícita. 51 divergia por ignorar histórico exclusivamente da semana atual; corrigir somente disponibilidade e mensagem de ausência, sem ampliar o período consultado. Sem mudança de schema, formato de backup, base de dados, preferências ou URL. A classificação histórica 35 E/8 P/1 N da matriz de 44 decisões não é automaticamente reclassificada por esta rodada; revisão de lacunas e homologação física permanecem distintas. Branch audit/decisoes-50-53, sem merge ou deploy. Numeração/cache permanecem os da base nesta etapa isolada; uma eventual candidata distribuível exigirá nova identificação e validação específica antes de autorização de publicação.
+
+## Auditoria integral pós-decisões 50–53 (08/12/2026)
+Ver [matriz de rastreabilidade das 53 decisões](docs/AUDITORIA_53_DECISOES.md). Regressão e homologação da consolidação aprovadas (48078861384/48078861285, 19/19). Correção isolada da validação de identificador de schema em backups e prova explícita de paridade Balanço/Meu Desempenho; nova execução necessária. Não reclassificar automaticamente pendências físicas. Não publicar.

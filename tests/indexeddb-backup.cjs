@@ -35,6 +35,14 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+(new
   check(session.previewBackup(JSON.stringify(old)).imported.appSchema===114,'Backup anterior sem campos opcionais');
   await rejects(()=>session.previewBackup('{'));
   await rejects(()=>session.previewBackup(JSON.stringify({...exported,appSchema:999})));
+  const beforeMalformed=session.storage.snapshot();
+  for(const appSchema of [null,true,false,{},[],'','114x','NaN','115',-1,113.5,'113.5']){
+   const raw=JSON.stringify({...exported,appSchema});
+   await rejects(()=>session.previewBackup(raw));
+   await rejects(()=>session.restoreBackup({raw,choices:{profile:true,layout:true,future:true},expectedRevision:session.revision,confirmed:true}));
+   check(auditCanonical138(session.storage.snapshot())===auditCanonical138(beforeMalformed),'Versão inválida não altera dados');
+  }
+  check(session.previewBackup(JSON.stringify({...old,appSchema:'112'})).imported.appSchema===114,'Versão histórica numérica em texto compatível');
   const target=structuredClone(exported);
   target.workouts.Segunda[0].loads=['30','35'];target.exerciseCatalog[0].loads=['30','35'];
   const hist={id:'restore-history-114',trainingId:original.trainingLibrary.current.id,trainingName:original.trainingLibrary.current.name,day:'Segunda',week:'2026-11-29',startedAt:'2026-11-30T10:00:00.000Z',finishedAt:'2026-11-30T10:30:00.000Z',durationMs:1800000,exercises:[{exerciseId:'integration-a',exerciseName:'Supino integração',muscle:'Peitoral',equipment:'Barra',execution:'Bilateral',grip:'Pronada',measureUnit123:'kg',completedSets:[true,false],loads:['20',''],plannedLoads:[null,'25'],average:20}]};

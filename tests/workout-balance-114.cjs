@@ -32,6 +32,8 @@ const server=http.createServer((req,res)=>{const p=path.resolve(root,'.'+(new UR
     assert.deepEqual(await modal.locator('.performance-field b').allTextContents(),[minutes,exDone+'/2',done+'/'+planned,percent+'%']);
     assert.match(await modal.locator('.performance-session-status').textContent(),new RegExp(status));
     assert.equal(await modal.getByRole('progressbar').getAttribute('aria-valuenow'),String(percent));
+    const parity=await page.evaluate(()=>{const w=state.completedWorkouts.find(w=>w.day==='Quinta'&&w.finishedAt===state.sessions.Quinta.finishedAt);if(!w)throw Error('Sessão finalizada indisponível');const r=weeklyPerformanceSummarizer152(state)(w);return [...[performanceDuration114(r.durationMs),performanceRatio114(r.exercisesDone,r.exercisesPlanned),performanceRatio114(r.done,r.planned),performancePercent114(r.percent)],r.status];});
+    assert.deepEqual(parity,[minutes,exDone+'/2',done+'/'+planned,percent+'%',status==='completo'?'complete':'partial'],'Balanço e Meu Desempenho: mesma sessão e indicadores');
     assert.equal(await modal.locator('h2').evaluate(e=>getComputedStyle(e).fontSize),'20px');
     const geom=await modal.locator('.confirm-dialog').evaluate(e=>{const r=e.getBoundingClientRect();return {x:r.left,y:r.top,right:r.right,bottom:r.bottom,w:e.scrollWidth-e.clientWidth};});
     assert.ok(geom.x>=0&&geom.y>=-1&&geom.right<=viewport.width+1&&geom.bottom<=viewport.height+1&&geom.w<=1,JSON.stringify(geom));

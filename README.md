@@ -62,3 +62,6 @@ Nove apontamentos da homologação física, incluindo a autorização de alterar
 
 ## Candidata 1.1.52/v63 — revisão pós-1.1.51
 Oito ajustes: consulta da semana anterior e valores históricos alinhados à Evolução, rótulo Não realizada, dimensões dos controles do cronômetro, equipamentos em verde-limão no resumo, critérios do calendário, espaçamento dos controles Reiniciar/Retomar e simetria dos cards recolhidos. Os 19 jobs do commit `0b255f5884614bce19bb7edf058bd10247804600` passaram antes da numeração definitiva. A nova bateria inclui atualização direta de 1.1.51/v62, com comparação integral do armazenamento, bloqueio durante treino, preservação dos caches alheios e reabertura offline. Resultados do novo commit ainda pendentes. Sem merge ou publicação sem autorização expressa.
+
+## Revisão isolada das 53 decisões — 08/12/2026
+Oficial 1.1.52/v63, main `67f495e7922b97d188a0549f4952ae86edbde491`, PR #25, [publicação 47981122053](https://github.com/guslima13/meu-treino/actions/runs/47981122053) aprovada. Consolidação 50–53 na branch `audit/decisoes-50-53`, commit `894239a3c3e35192b4452bb137ab64130882e4d1`, workflows 48078861384 e 48078861285: 19/19. [Auditoria integral](docs/AUDITORIA_53_DECISOES.md), revisão de aderência e nova validação pendente; sem autorização de publicação.
