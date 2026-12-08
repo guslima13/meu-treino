@@ -14,6 +14,17 @@ function performanceDateKey114(y,m,d){return String(y).padStart(4,'0')+'-'+Strin
 function historicalDisplayDate151(w){const original=MeuTreinoTrainingHistory.recordedDate(w);if(original)return original;const raw=w?.finishedAt;if(typeof raw!=='string'||!raw.trim()||!Number.isFinite(Date.parse(raw)))return null;return MeuTreinoTrainingHistory.civilDate(weeklyDateKey(new Date(raw)));}
 function performanceSnapshot114(){return state;}
 function performanceQuery114(snapshot,year=null,month=null){return MeuTreinoTrainingHistory.query(snapshot,{trainingId:performance114.ficha,year,month,dateFor:historicalDisplayDate151,summaryFor:weeklyPerformanceSummarizer152(snapshot)});}
+function performanceDayStatus152(snapshot,date,records){
+ const today=localDateKey(),d=MeuTreinoTrainingHistory.dayStatus(snapshot,date,records,performance114.ficha,Date.now(),today,historicalDisplayDate151);
+ const civil=new Date(date+'T12:00:00'),key=weeklyDateKey(weeklyStart(civil)),weekday=['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'][civil.getDay()];
+ const plan=(snapshot.weeklyPlans?.[key]||[]).filter(p=>p.day===weekday&&(performance114.ficha===null||p.trainingId===performance114.ficha));
+ const planned=plan.length>0;
+ if(date===today&&!d.finalized.length&&!d.running.length&&key===weekKey()){
+  const ficha=futureCurrent(snapshot)?.meta?.id,known=Object.hasOwn(snapshot.weeklyPlans||{},key),currentPlan=plan.some(p=>(p.trainingId===undefined||p.trainingId===ficha)&&planningCycle122(p)===planningCycle122(futureCurrent(snapshot)?.meta));
+  if(known&&(performance114.ficha===null||performance114.ficha===ficha))d.status=currentPlan?'pending':d.status==='pending'?'unknown':d.status;
+ }
+ return {...d,weeklyPlanned:planned};
+}
 function performancePicker114(id,options,value){
  const select=performanceEl114(id),markup=options.map(([v,t])=>'<option value="'+esc(String(v))+'">'+esc(t)+'</option>').join('');
  if(select.dataset.optionSignature!==markup){select.innerHTML=markup;select.dataset.optionSignature=markup;}
@@ -71,7 +82,7 @@ function closePerformanceDetails114(){
 function openPerformanceDetails114(date){
  if(performanceEl114('performanceDetails114')||performanceEl114('performancePage114').hidden||!MeuTreinoTrainingHistory.civilDate(date))return;
  const snap=performanceSnapshot114(),s=performanceQuery114(snap,performance114.year,performance114.month);
- const d=MeuTreinoTrainingHistory.dayStatus(snap,date,s.records,performance114.ficha,Date.now(),localDateKey(),historicalDisplayDate151);
+ const d=performanceDayStatus152(snap,date,s.records);
  if(!d.finalized.length&&!d.running.length&&!['missed','rest'].includes(d.status))return;
  showPerformanceDetails114(date,performanceDate114(date),d);
 }
@@ -100,11 +111,11 @@ function performanceCalendar114(snapshot,records){
  const length=y===9999&&m===12?31:Math.round((Date.parse(next+'T00:00:00Z')-Date.parse(performanceDateKey114(y,m,1)+'T00:00:00Z'))/86400000);
  let markup='<div class="performance-calendar" aria-label="Calendário mensal">'+['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'].map(x=>'<span class="performance-weekday">'+x+'</span>').join('')+'<span aria-hidden="true"></span>'.repeat(first);
  for(let i=1;i<=length;i++){
-  const date=performanceDateKey114(y,m,i),d=MeuTreinoTrainingHistory.dayStatus(snapshot,date,records,performance114.ficha,now,today,historicalDisplayDate151);
+  const date=performanceDateKey114(y,m,i),d=performanceDayStatus152(snapshot,date,records);
   const enabled=d.finalized.length||d.running.length||['missed','rest'].includes(d.status);
   const count=d.finalized.length,extra=d.running.length&&d.status!=='running'?' · Em andamento também':'';
   const glyph=performanceGlyph114[d.status]+(count>1?' '+count:'')+(extra?' ◷':'');
-  const label=i+(glyph?' '+glyph:'')+' · '+performanceMonths114[m-1]+' de '+y+' · '+performanceStatus114[d.status]+(count?' · '+count+' treino(s)':'')+extra;
+  const label=i+(glyph?' '+glyph:'')+' · '+performanceMonths114[m-1]+' de '+y+' · '+performanceStatus114[d.status]+(d.status==='unknown'&&d.weeklyPlanned?' · Previsto no plano semanal; sem confirmação nesta data':'')+(count?' · '+count+' treino(s)':'')+extra;
   markup+='<button type="button" class="performance-day '+d.status+(date===today?' today':'')+'" data-performance-date="'+date+'" aria-label="'+esc(label)+'" title="'+esc(label)+'" '+(date===today?'aria-current="date" ':'')+(enabled?'':'disabled')+'><span>'+i+'</span> <small aria-hidden="true">'+glyph+'</small></button>';
  }
  markup+='</div><div class="performance-legend">'+['complete','partial','missed','rest','running','unknown'].map(k=>'<span class="'+k+'"><b aria-hidden="true">'+performanceGlyph114[k]+'</b> '+performanceStatus114[k]+'</span>').join('')+'</div>';
@@ -138,7 +149,7 @@ function renderPerformance114(){
  if(s.firstDate)notes.push('Treinos registrados neste período: '+performanceDate114(s.firstDate)+' a '+performanceDate114(s.lastDate)+'.');
  if(s.undated)notes.push(s.undated+' sessão(ões) sem data original comprovada'+(s.excludedUndated?' fora deste recorte.':'; dias únicos podem estar incompletos.'));
  if(s.missingDuration||s.missingSets)notes.push('— indica informação insuficiente; valores desconhecidos não foram tratados como zero.');
- if(p==='month')notes.push('Faltas e descansos dependem de planejamento observado na própria data; datas futuras são neutras.');
+ if(p==='month')notes.push('Faltas e descansos dependem de planejamento observado na própria data; o plano semanal indica previsão, não comprova sozinho a data de execução. Datas futuras são neutras.');
  performanceEl114('performanceCoverage114').textContent=notes.join(' ');
  const legacy=performanceEl114('performanceUndated114');legacy.hidden=!s.undated;
  performanceEl114('performanceUndatedNote114').textContent=s.undated?s.undated+' treino(s) sem data civil original comprovada. Consulte os registros abaixo; não foram atribuídas datas presumidas ao calendário.':'';

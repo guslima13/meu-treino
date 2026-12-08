@@ -262,12 +262,16 @@ function weeklyRecords(group,weekDate,candidates=null,x=state){
  const pendingPlans=current?planned.filter(p=>!(p.finalized===true||((p.trainingId===undefined||p.trainingId===ficha)&&planningCycle122(p)===cycle&&sessions?.[p.day]?.week===key&&sessions[p.day].status==='finished'))):[];
  // A finalized plan without an exercise record can be recovered from legacy planning, even this week.
  // Pending plans must never consume a record from a previous completed session.
- const eligiblePlans=current?planned.filter(p=>!pendingPlans.includes(p)):planned;
+ const resumedRecords=new Set(Object.values(sessions).filter(s=>['active','paused'].includes(s?.status)).map(s=>s.actionRecovery?.record).filter(Boolean));
+ const isResumed=r=>resumedRecords.has(r.workout)||[...resumedRecords].some(w=>w.id&&w.id===r.workout.id);
+ const resumedPlans=pendingPlans.filter(p=>records.some(r=>isResumed(r)&&r.identity===weeklyEvolutionIdentity(p,x)&&r.day===p.day&&r.trainingId===p.trainingId&&planningCycle122(r)===planningCycle122(p)));
+ const eligiblePlans=current?planned.filter(p=>!pendingPlans.includes(p)||resumedPlans.includes(p)):planned;
  const coveredPlans=new Set(),usedRecords=new Set();
- for(const exact of [true,false])for(const p of eligiblePlans){if(coveredPlans.has(p))continue;const i=records.findIndex((r,i)=>!usedRecords.has(i)&&r.identity===weeklyEvolutionIdentity(p,x)&&r.day===p.day&&planningCycle122(r)===planningCycle122(p)&&(exact?r.trainingId===p.trainingId:r.trainingId===undefined||p.trainingId===undefined));if(i>=0){coveredPlans.add(p);usedRecords.add(i);const count=Number(p.sets);if(Number.isSafeInteger(count)&&count>0)records[i].plannedSets=count;}}
+ for(const exact of [true,false])for(const p of eligiblePlans){if(coveredPlans.has(p))continue;const i=records.findIndex((r,i)=>!usedRecords.has(i)&&(!resumedPlans.includes(p)||isResumed(r))&&r.identity===weeklyEvolutionIdentity(p,x)&&r.day===p.day&&planningCycle122(r)===planningCycle122(p)&&(exact?r.trainingId===p.trainingId:r.trainingId===undefined||p.trainingId===undefined));if(i>=0){coveredPlans.add(p);usedRecords.add(i);const count=Number(p.sets);if(Number.isSafeInteger(count)&&count>0)records[i].plannedSets=count;}}
  const missedPlans=eligiblePlans.filter(p=>!coveredPlans.has(p));
- const finished=current&&planned.length>0&&pendingPlans.length===0;
- return {key,records,finished,average:weeklyMean120(records,aerobic),planned,pendingPlans,missedPlans,known,current};
+ const unmatchedPending=pendingPlans.filter(p=>!coveredPlans.has(p));
+ const finished=current&&planned.length>0&&unmatchedPending.length===0;
+ return {key,records,finished,average:weeklyMean120(records,aerobic),planned,pendingPlans:unmatchedPending,missedPlans,known,current};
 }
 // Partition after matching records to plans, so a legacy plan cannot create duplicate sessions.
 function weeklyUnitKinds123(group,weeks,x=state){

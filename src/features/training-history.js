@@ -211,8 +211,10 @@
     else if(date<today&&evidence&&now>=evidence.calendar.cutoffAt){
       const undatedPossible=historicalRecords(snapshot).some(w=>{
         if(recordedDate(w)||(trainingId!==null&&w.trainingId!==trainingId))return false;
-        const t=finishedTime(w),d=Date.parse(date+'T00:00:00Z');
-        return t===null||w.week===evidence.calendar.week||t>=d-14*3600000&&t<d+38*3600000;
+        const t=finishedTime(w),start=stamp(w.startedAt),d=Date.parse(date+'T00:00:00Z');
+        if(t===null)return !w.week||w.week===evidence.calendar.week;
+        if(!dateFor(w)&&w.week===evidence.calendar.week)return true;
+        return t>=d-14*3600000&&(Number.isFinite(start)?start:t)<d+38*3600000;
       });
       status=undatedPossible?'unknown':evidence.planned?'missed':'rest';
     }

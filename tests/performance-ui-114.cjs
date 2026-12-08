@@ -27,6 +27,15 @@ const server=http.createServer((req,res)=>{const p=path.resolve(root,'.'+(new UR
  });
  await page.goto(url);await page.locator('#mtSessionGate').waitFor({state:'hidden',timeout:20000});
  await page.waitForFunction(()=>MeuTreinoWorkoutUI.active&&!MeuTreinoWorkoutUI.busy);
+ const alignment=await page.evaluate(()=>{
+  const x=structuredClone(state),record=x.completedWorkouts.find(w=>w.id==='d2'),ex=record.exercises[0];
+  const key=record.week;x.weeklyPlans||={};x.weeklyPlans[key]=[{id:ex.exerciseId,name:ex.exerciseName,muscle:ex.muscle,equipment:ex.equipment,execution:ex.execution,grip:ex.grip,measureUnit123:'kg',trainingId:record.trainingId,planningCycle:planningCycle122(record),day:record.day,sets:3,finalized:true,version:evolutionVersion({id:ex.exerciseId,...ex},x)}];
+  const before=JSON.stringify(x),summary=weeklyPerformanceSummarizer152(x)(record),date=historicalDisplayDate151(record);
+  const calendar=MeuTreinoTrainingHistory.dayStatus(x,date,[{...summary,date}],record.trainingId,Date.now(),localDateKey(),historicalDisplayDate151);
+  const evolution=weeklyRecords({ids:[weeklyEvolutionIdentity(ex,x)],muscle:ex.muscle},new Date(key+'T00:00:00'),null,x);
+  return {planned:summary.planned,done:summary.done,calendar:calendar.status,weekly:weeklyRecordedSeriesCount135(evolution.records.find(r=>r.workout.id==='d2')),unchanged:JSON.stringify(x)===before};
+ });
+ assert.deepEqual(alignment,{planned:3,done:1,calendar:'partial',weekly:3,unchanged:true});
  const before=await page.evaluate(()=>JSON.stringify(state.completedWorkouts));
  const menu=page.locator('#headerMenuTrigger');await menu.click();const item=page.locator('#performanceMenu114');assert.equal(await item.isVisible(),true);
  const order=await page.locator('#headerMenu .header-menu-item .menu-item-title').allTextContents();assert.equal(order[order.indexOf('MINHA EVOLUÇÃO')+1],'MEU DESEMPENHO');assert.equal(order[order.indexOf('MEU DESEMPENHO')+1],'AJUSTES FUTUROS');
