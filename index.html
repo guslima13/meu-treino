@@ -2597,14 +2597,19 @@ body.catalog-page-open{overflow:hidden}
   background:color-mix(in srgb,var(--accent) 9%,transparent);
 }
 .exercise-drag-floating{
-  position:fixed !important;z-index:2147483000 !important;
-  display:block !important;box-sizing:border-box !important;
-  margin:0 !important;pointer-events:none !important;
-  transform:scale(1.025) !important;transform-origin:top left !important;
-  transition:none !important;will-change:left,top;opacity:.99;
-  border:2px solid var(--accent) !important;
-  box-shadow:0 20px 50px #000c,0 0 0 3px color-mix(in srgb,var(--accent) 35%,transparent) !important;
+  position:fixed;z-index:2147483000;
+  display:flex;flex-direction:column;justify-content:center;gap:5px;
+  box-sizing:border-box;margin:0;padding:12px 16px;min-height:72px;
+  pointer-events:none;overflow:hidden;user-select:none;
+  background:#202420;color:#f5f7f5;border:1px solid var(--accent);border-radius:14px;
+  box-shadow:0 4px 12px #0005;
 }
+.exercise-drag-floating small,.exercise-drag-floating strong{
+  display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.exercise-drag-floating small{color:var(--accent);font-size:11px;font-weight:750;}
+.exercise-drag-floating strong{font-size:17px;line-height:1.25;}
+
 body.exercise-drag-active{cursor:grabbing;user-select:none;-webkit-user-select:none}
 .exercise.exercise-drag-source{pointer-events:none !important}
 
@@ -5980,7 +5985,7 @@ function setStorageValue(k,v){if(v===null)localStorage.removeItem(k);else localS
 function recoverInterruptedImport(){try{const raw=localStorage.getItem('smartWorkoutImportJournalV2');if(!raw)return;const previous=JSON.parse(raw);for(const [k,v] of Object.entries(previous)){if(['smartWorkoutData','smartWorkoutProfileV1',...backupSettingKeys()].includes(k)&&(v===null||typeof v==='string')){setStorageValue(k,v);if(localStorage.getItem(k)!==v)throw Error('Recuperação não confirmada');}}localStorage.removeItem('smartWorkoutImportJournalV2');setTimeout(()=>showCatalogNotice('Importação interrompida','A importação não foi concluída. Os dados anteriores foram recuperados.'),0);}catch(e){workoutStorageReadBlocked=true;}}
 function showSaveFailure110(){if(!unsaved110)return;saveWarning110=true;document.getElementById('auditSaveFailure')?.remove();auditDialog('auditSaveFailure','Falha ao salvar','Não foi possível salvar as últimas alterações. Não feche o aplicativo antes de tentar novamente ou exportar um backup com as alterações pendentes.',[['Exportar backup',()=>{auditExportPending();showSaveFailure110();},''],['Tentar novamente',()=>retrySave110(),'primary'],['Descartar alterações',()=>ruleConfirm('Descartar alterações','As alterações pendentes serão descartadas. Os últimos dados salvos serão mantidos.',()=>{unsaved110=null;unsavedUndo110=null;saveWarning110=false;location.reload();},()=>showSaveFailure110()),'danger']]);}
 
-function retrySave110(){if(!unsaved110)return;const candidate=unsaved110;try{if(!persistWorkoutTransaction(candidate)){showSaveFailure110();return;}state=candidate;unsaved110=null;saveWarning110=false;if(unsavedUndo110){showSavedUndo(unsavedUndo110);}unsavedUndo110=null;editingWorkout=!!state.editRollback;day=state.selectedDay||day;renderAllCatalogLists();refreshAllStyledSelects();render();}catch(e){showSaveFailure110();}}
+function retrySave110(){if(!unsaved110)return;const candidate=unsaved110;const completedDays=days.filter(d=>!workoutFullyMarked(d,state)&&workoutFullyMarked(d,candidate));try{if(!persistWorkoutTransaction(candidate)){showSaveFailure110();return;}state=candidate;unsaved110=null;saveWarning110=false;if(unsavedUndo110){showSavedUndo(unsavedUndo110);}unsavedUndo110=null;editingWorkout=!!state.editRollback;day=state.selectedDay||day;renderAllCatalogLists();refreshAllStyledSelects();render();completedDays.forEach(requestCompletedWorkoutFinish);}catch(e){showSaveFailure110();}}
 function showTabConflict(){hideUndo();unsavedUndo110=null;tabConflict=true;if(document.getElementById('tabConflictDialog'))return;const actions=[];if(unsaved110||durableState&&auditMeaningfulDifference(state,auditDurableSnapshot138()))actions.push(['Exportar backup',()=>{auditExportPending();showTabConflict();},'']);actions.push(['Atualizar sessão',()=>location.reload(),'primary']);auditDialog('tabConflictDialog','Sessão simultânea','O aplicativo identificou alterações em outra aba. Para proteger seus dados, esta sessão foi temporariamente bloqueada. Exporte um backup se houver alterações pendentes antes de atualizar.',actions);}
 
 // A geração vincula o pequeno rascunho à base exata; importações e gravações completas
@@ -6739,6 +6744,31 @@ function prepareStartedWorkout(state,day){
 
 const ACTION_DIALOG_MAX_MS=60000;
 
+// Read the exact persisted set marks (not the rounded UI percentage).
+function workoutFullyMarked(targetDay,source=state){
+ const session=source.sessions?.[targetDay];
+ const list=source.workouts?.[targetDay]||[];
+ if(!isWorkoutOpenStatus(session?.status)||!list.length)return false;
+ const marks=source.weeklyChecks?.[session.week||weekKey()]||{};
+ return list.every((exercise,i)=>Array.from({length:Number(exercise.sets)||1},(_,j)=>marks[targetDay+'_'+i]?.[j]===true).every(Boolean));
+}
+function requestCompletedWorkoutFinish(targetDay){
+ if(tabConflict||workoutStorageReadBlocked||storageRollbackPending||unsaved110||clockUnsafe110()||!workoutFullyMarked(targetDay))return;
+ const session=state.sessions[targetDay];
+ if(Date.now()>=+workoutDeadline(session)||document.getElementById('ruleConfirmation'))return;
+ const identity={startedAt:session.startedAt,week:session.week,trainingId:state.trainingLibrary.current.id};
+ ruleConfirm('Deseja encerrar o treino?','Todas as séries e exercícios foram concluídos.',()=>{
+  const current=state.sessions?.[targetDay];
+  if(current?.startedAt!==identity.startedAt||current?.week!==identity.week||state.trainingLibrary.current.id!==identity.trainingId||!workoutFullyMarked(targetDay))return;
+  finishWorkout({targetDay,confirmedCompletion:true});
+ });
+ const overlay=document.getElementById('ruleConfirmation');
+ if(overlay){
+  overlay.dataset.workoutCompletion=targetDay;
+  overlay.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();overlay.querySelector('.confirm-actions .btn:not(.primary)')?.click();}});
+ }
+}
+
 function finishWorkout(options={}){
 if(clockUnsafe110()){if(!options.automatic&&clockHeldWeek110!=null)showClock110();return;}
 if(state.buildMode)return;
@@ -6748,6 +6778,11 @@ if(state.buildMode)return;
   if(!session) return;
   if(!isWorkoutOpenStatus(session.status)) return;
   const cutoff=workoutDeadline(session);if(!options.automatic&&Number.isFinite(cutoff.getTime())&&Date.now()>=cutoff.getTime()){options={...options,automatic:true};forcedFinishedAt=cutoff.toISOString();}
+  if(!options.automatic&&workoutFullyMarked(targetDay)&&!options.confirmedCompletion){requestCompletedWorkoutFinish(targetDay);return;}
+  if(options.automatic){
+   const prompt=document.getElementById('ruleConfirmation');
+   if(prompt?.dataset.workoutCompletion===targetDay)prompt.remove();
+  }
   const wk=session.week||weekKey();
   const marks=(state.weeklyChecks[wk]||={});
   if(!(state.workouts[targetDay]||[]).some((e,i)=>(marks[targetDay+'_'+i]||[]).slice(0,Number(e.sets)||1).some(v=>v===true))){
@@ -7617,10 +7652,13 @@ if(state.buildMode)return;
 if(!isWorkoutOpenStatus(getWorkoutStatus().status)) return;
 
 
+const targetDay=day;
+const wasFullyMarked=workoutFullyMarked(targetDay);
 const restSession=globalThis.MeuTreinoRestUI?.sessionKey(day);
 const restWasDone=checksFor(day,i)[j]===true;
 const restConfirmed=()=>globalThis.MeuTreinoRestUI?.marked(restSession,v,restWasDone);
-if(globalThis.MeuTreinoWorkoutUI?.route('mark',{targetDay:day,index:i,set:j,done:v},restConfirmed))return;
+const promptAfterMark=()=>{if(!wasFullyMarked&&workoutFullyMarked(targetDay))requestCompletedWorkoutFinish(targetDay);};
+if(globalThis.MeuTreinoWorkoutUI?.route('mark',{targetDay:day,index:i,set:j,done:v},()=>{restConfirmed();promptAfterMark();}))return;
 const a=checksFor(day,i);
 const wasDone=a[j]===true;
 const motionProgress=motionProgressCapture128();
@@ -7679,6 +7717,7 @@ document.getElementById('weeklyDescription').textContent=weekly.done+' de '+week
 // Os botões de início/fim continuam sincronizados sem substituir os exercícios.
 renderWorkoutButtons();
 motionProgress128(motionProgress);motionCards128(motionBefore);
+promptAfterMark();
 
 }
 
@@ -7692,7 +7731,9 @@ const exercise=state.workouts[day][i];
 if(!exercise) return;
 
 
-if(globalThis.MeuTreinoWorkoutUI?.route('markExercise',{targetDay:day,index:i}))return;
+const targetDay=day,wasFullyMarked=workoutFullyMarked(targetDay);
+const promptAfterMark=()=>{if(!wasFullyMarked&&workoutFullyMarked(targetDay))requestCompletedWorkoutFinish(targetDay);};
+if(globalThis.MeuTreinoWorkoutUI?.route('markExercise',{targetDay,index:i},promptAfterMark))return;
 const alreadyDone=prepareExerciseMarks(state,day,i);
 
 // O check geral não altera a abertura/recolhimento do card.
@@ -7701,6 +7742,7 @@ if(!save())return;
 render();
 motionProgress128(motionProgress);
 if(!alreadyDone)motionCheck128(document.querySelector('#exerciseList .exercise[data-exercise-index="'+i+'"] .exercise-done-btn.done .check-mark'));
+promptAfterMark();
 
 }
 
@@ -8778,15 +8820,37 @@ function prepareFichaMove(x,sourceDay,index,targetDay){
  const target=x.workouts[targetDay],n=target.length;target.push(e);delete weekData(x)[targetDay+'_'+n];
  return x;
 }
+// Reordering is a permutation, not a structural edit: no exercise, load or
+// history record is added, removed or moved to a different training day.
+function reorderDayProgress(checks,targetDay,length,fromIndex,toIndex){
+ if(!checks)return;
+ const entries=Array.from({length},(_,i)=>checks[targetDay+'_'+i]);
+ const [moved]=entries.splice(fromIndex,1);entries.splice(toIndex,0,moved);
+ entries.forEach((value,i)=>{
+  const key=targetDay+'_'+i;
+  if(value===undefined)delete checks[key];else checks[key]=value;
+ });
+}
 function prepareFichaReorder(x,targetDay,fromIndex,toIndex){
- assertFichaStructure(x,targetDay,fromIndex);assertFichaStructure(x,targetDay,toIndex);
+ const list=days.includes(targetDay)?x.workouts?.[targetDay]:null;
+ if(!Array.isArray(list)||!Number.isInteger(fromIndex)||!Number.isInteger(toIndex)||
+    fromIndex<0||toIndex<0||fromIndex>=list.length||toIndex>=list.length)throw Error('Exercício indisponível');
  if(fromIndex===toIndex)return false;
- const list=x.workouts[targetDay],checks=weekData(x);
- const entries=list.map((_,i)=>Array.isArray(checks[targetDay+'_'+i])?checks[targetDay+'_'+i].slice():undefined);
+ const session=x.sessions?.[targetDay],currentWeek=weekKey();
+ const weeks=new Set([currentWeek]);
+ if(isWorkoutOpenStatus(session?.status)&&session.week)weeks.add(session.week);
+ for(const week of weeks)reorderDayProgress(x.weeklyChecks?.[week],targetDay,list.length,fromIndex,toIndex);
+ // Cancellation of a new session restores its pre-start marks in the new order.
+ reorderDayProgress(session?.preStartSnapshot?.progress,targetDay,list.length,fromIndex,toIndex);
+ // A resumed/restarted workout can restore the prior finalization. Keep the
+ // recovery list and its positional marks paired, without changing its record.
+ const recovery=session?.actionRecovery;
+ if(recovery?.workouts?.length===list.length&&recovery.workouts.every((e,i)=>e.id===list[i].id)){
+  reorderDayProgress(recovery.progress,targetDay,list.length,fromIndex,toIndex);
+  const [prior]=recovery.workouts.splice(fromIndex,1);recovery.workouts.splice(toIndex,0,prior);
+ }
+ // performedLoads is already keyed by exercise ID, and history remains immutable.
  const [e]=list.splice(fromIndex,1);list.splice(toIndex,0,e);
- const [v]=entries.splice(fromIndex,1);entries.splice(toIndex,0,v);
- Object.keys(checks).filter(k=>k.startsWith(targetDay+'_')).forEach(k=>delete checks[k]);
- entries.forEach((v,i)=>{if(v!==undefined)checks[targetDay+'_'+i]=v;});
  return x;
 }
 
@@ -8811,24 +8875,21 @@ function moveExerciseToPosition(fromIndex,toIndex){
      fromIndex===toIndex) return;
 
   const selected=day;
+  const collapseEntries=list.map((_,i)=>exerciseCollapseOverrides.get(selected+'_'+i));
+  const [movedCollapse]=collapseEntries.splice(fromIndex,1);collapseEntries.splice(toIndex,0,movedCollapse);
+  const afterCommit=()=>{
+   collapseEntries.forEach((value,i)=>{const key=selected+'_'+i;if(value===undefined)exerciseCollapseOverrides.delete(key);else exerciseCollapseOverrides.set(key,value);});
+  };
   if(globalThis.MeuTreinoWorkoutUI?.route('fichaStructure',{action:'reorder',targetDay:selected,index:fromIndex,toIndex,confirmed:true,selectedDay:selected},()=>{
-   const entries=list.map((_,i)=>exerciseCollapseOverrides.get(selected+'_'+i));const [moved]=entries.splice(fromIndex,1);entries.splice(toIndex,0,moved);
-   entries.forEach((value,i)=>{const key=selected+'_'+i;if(value===undefined)exerciseCollapseOverrides.delete(key);else exerciseCollapseOverrides.set(key,value);});auditRenderNavigation();
+   afterCommit();auditRenderNavigation();
   }))return;
   hideUndo();
-
-  const collapseEntries=list.map((_,index)=>exerciseCollapseOverrides.get(day+'_'+index));
-  const [movedCollapse]=collapseEntries.splice(fromIndex,1);collapseEntries.splice(toIndex,0,movedCollapse);
-  collapseEntries.forEach((value,index)=>{const key=day+'_'+index;if(value===undefined)exerciseCollapseOverrides.delete(key);else exerciseCollapseOverrides.set(key,value);});
-  prepareFichaReorder(state,day,fromIndex,toIndex);
-
-  save();
-  render();
+  prepareFichaReorder(state,selected,fromIndex,toIndex);
+  if(save()){afterCommit();render();}
 }
 
-// Reordenação exclusiva dos cards recolhidos.
-// O card original permanece conectado ao DOM para manter pointer capture;
-// uma cópia fixed acompanha o ponto exato do dedo/mouse em toda a viewport.
+// Reordenação por pressão longa, em cards abertos ou recolhidos.
+// A prévia é independente do card real e não copia controles, campos ou ícones.
 let exerciseDragBound=false;
 let activeExerciseDrag=null;
 let pendingExercisePress=null;
@@ -8850,13 +8911,18 @@ function beginExerciseDrag(press){
   placeholder.style.height=rect.height+'px';
   placeholder.setAttribute('aria-hidden','true');
 
-  const floating=card.cloneNode(true);
-  floating.classList.add('exercise-drag-floating');
+  const floating=document.createElement('div');
+  floating.className='exercise-drag-floating';
+  floating.setAttribute('aria-hidden','true');
+  const number=document.createElement('small');
+  number.textContent=card.querySelector('.exnum')?.textContent.trim()||'';
+  const title=document.createElement('strong');
+  title.textContent=card.querySelector('h3')?.textContent.trim()||'';
+  floating.append(number,title);
+  const offsetY=Math.min(Math.max(0,startY-rect.top),36);
   floating.style.width=rect.width+'px';
-  floating.style.height=rect.height+'px';
   floating.style.left=rect.left+'px';
-  floating.style.top=rect.top+'px';
-  floating.removeAttribute('data-exercise-index');
+  floating.style.top=(startY-offsetY)+'px';
 
   try{handle.setPointerCapture(pointerId);}catch(_){}
   card.parentNode.insertBefore(placeholder,card);
@@ -8878,8 +8944,8 @@ function beginExerciseDrag(press){
     originalStyle:press.originalStyle,
     pointerId,
     offsetX:startX-rect.left,
-    offsetY:startY-rect.top,
-    handle
+    offsetY,
+    handle,scrollFrame:0,pointerY:startY
   };
 }
 
@@ -8891,7 +8957,9 @@ function cancelPendingExercisePress(){
   pendingExercisePress=null;
 }
 
-function canReorderExercises(){return structuralEditAllowed()&&!workoutStorageReadBlocked&&!storageRollbackPending&&!unsaved110&&!tabConflict;}
+function canReorderExercises(){
+ return days.includes(day)&&(state.workouts[day]?.length||0)>1&&!clockUnsafe110()&&!workoutStorageReadBlocked&&!storageRollbackPending&&!unsaved110&&!tabConflict;
+}
 function bindExerciseDrag(){
   if(exerciseDragBound) return;
   const listElement=document.getElementById('exerciseList');
@@ -8916,7 +8984,7 @@ function bindExerciseDrag(){
     handle.classList.add('press-pending');
     pendingExercisePress=press;
     press.timer=setTimeout(()=>beginExerciseDrag(press),400);
-    // Importante: não cancelar o pointerdown. Um deslize antes de 1s
+    // Importante: não cancelar o pointerdown. Um deslize antes de 400ms
     // cancela a intenção de arrastar e não inicia a movimentação do card.
   },{passive:true});
 
@@ -8936,13 +9004,34 @@ function bindExerciseDrag(){
     drag.floating.style.left=(event.clientX-drag.offsetX)+'px';
     drag.floating.style.top=(event.clientY-drag.offsetY)+'px';
 
+    drag.pointerY=event.clientY;
+    updateDragPlaceholder(drag);
+    if(!drag.scrollFrame)drag.scrollFrame=requestAnimationFrame(()=>scrollDrag(drag));
+  }
+
+  function updateDragPlaceholder(drag){
     const cards=[...drag.listElement.querySelectorAll(':scope > .exercise:not(.exercise-drag-source)')];
     const next=cards.find(card=>{
       const r=card.getBoundingClientRect();
-      return event.clientY-drag.offsetY+drag.floating.getBoundingClientRect().height/2<r.top+r.height/2;
+      return drag.pointerY<r.top+r.height/2;
     });
-    if(next) drag.listElement.insertBefore(drag.placeholder,next);
-    else drag.listElement.insertBefore(drag.placeholder,drag.listElement.querySelector('.build-add-card'));
+    const anchor=next||drag.listElement.querySelector('.build-add-card');
+    if(drag.placeholder.nextElementSibling!==anchor)drag.listElement.insertBefore(drag.placeholder,anchor);
+  }
+
+  // Permite alcançar cards fora da tela sem soltar o dedo. Só rola após a
+  // pressão longa e apenas ao aproximar o ponteiro dos limites da tela.
+  function scrollDrag(drag){
+    drag.scrollFrame=0;
+    if(activeExerciseDrag!==drag)return;
+    if(!canReorderExercises()||drag.workoutDay!==day||!drag.card.isConnected){finishDrag(null,true);return;}
+    const edge=80,y=drag.pointerY,viewport=window.innerHeight;
+    const speed=y<edge?-Math.ceil((edge-y)/5):y>viewport-edge?Math.ceil((y-viewport+edge)/5):0;
+    if(!speed)return;
+    const prior=window.scrollY;
+    window.scrollBy({top:Math.max(-24,Math.min(24,speed)),behavior:'instant'});
+    if(window.scrollY!==prior)updateDragPlaceholder(drag);
+    drag.scrollFrame=requestAnimationFrame(()=>scrollDrag(drag));
   }
 
   function finishDrag(event,cancelled){
@@ -8966,6 +9055,7 @@ function bindExerciseDrag(){
     );
     const toIndex=order.indexOf(drag.placeholder);
     const fromIndex=drag.fromIndex;
+    if(drag.scrollFrame)cancelAnimationFrame(drag.scrollFrame);
 
     drag.card.classList.remove('exercise-drag-source');
     if(drag.originalStyle===null) drag.card.removeAttribute('style');
@@ -8978,8 +9068,6 @@ function bindExerciseDrag(){
 
     if(!cancelled && canReorderExercises() && drag.workoutDay===day && drag.card.isConnected && Number.isInteger(toIndex) && toIndex!==fromIndex){
       moveExerciseToPosition(fromIndex,toIndex);
-    }else{
-      render();
     }
   }
 

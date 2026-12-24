@@ -158,6 +158,31 @@ function prepareStartedWorkout(state,day){
 
 const ACTION_DIALOG_MAX_MS=60000;
 
+// Read the exact persisted set marks (not the rounded UI percentage).
+function workoutFullyMarked(targetDay,source=state){
+ const session=source.sessions?.[targetDay];
+ const list=source.workouts?.[targetDay]||[];
+ if(!isWorkoutOpenStatus(session?.status)||!list.length)return false;
+ const marks=source.weeklyChecks?.[session.week||weekKey()]||{};
+ return list.every((exercise,i)=>Array.from({length:Number(exercise.sets)||1},(_,j)=>marks[targetDay+'_'+i]?.[j]===true).every(Boolean));
+}
+function requestCompletedWorkoutFinish(targetDay){
+ if(tabConflict||workoutStorageReadBlocked||storageRollbackPending||unsaved110||clockUnsafe110()||!workoutFullyMarked(targetDay))return;
+ const session=state.sessions[targetDay];
+ if(Date.now()>=+workoutDeadline(session)||document.getElementById('ruleConfirmation'))return;
+ const identity={startedAt:session.startedAt,week:session.week,trainingId:state.trainingLibrary.current.id};
+ ruleConfirm('Deseja encerrar o treino?','Todas as séries e exercícios foram concluídos.',()=>{
+  const current=state.sessions?.[targetDay];
+  if(current?.startedAt!==identity.startedAt||current?.week!==identity.week||state.trainingLibrary.current.id!==identity.trainingId||!workoutFullyMarked(targetDay))return;
+  finishWorkout({targetDay,confirmedCompletion:true});
+ });
+ const overlay=document.getElementById('ruleConfirmation');
+ if(overlay){
+  overlay.dataset.workoutCompletion=targetDay;
+  overlay.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();overlay.querySelector('.confirm-actions .btn:not(.primary)')?.click();}});
+ }
+}
+
 function finishWorkout(options={}){
 if(clockUnsafe110()){if(!options.automatic&&clockHeldWeek110!=null)showClock110();return;}
 if(state.buildMode)return;
@@ -167,6 +192,11 @@ if(state.buildMode)return;
   if(!session) return;
   if(!isWorkoutOpenStatus(session.status)) return;
   const cutoff=workoutDeadline(session);if(!options.automatic&&Number.isFinite(cutoff.getTime())&&Date.now()>=cutoff.getTime()){options={...options,automatic:true};forcedFinishedAt=cutoff.toISOString();}
+  if(!options.automatic&&workoutFullyMarked(targetDay)&&!options.confirmedCompletion){requestCompletedWorkoutFinish(targetDay);return;}
+  if(options.automatic){
+   const prompt=document.getElementById('ruleConfirmation');
+   if(prompt?.dataset.workoutCompletion===targetDay)prompt.remove();
+  }
   const wk=session.week||weekKey();
   const marks=(state.weeklyChecks[wk]||={});
   if(!(state.workouts[targetDay]||[]).some((e,i)=>(marks[targetDay+'_'+i]||[]).slice(0,Number(e.sets)||1).some(v=>v===true))){

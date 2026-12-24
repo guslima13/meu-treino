@@ -56,10 +56,13 @@ if(state.buildMode)return;
 if(!isWorkoutOpenStatus(getWorkoutStatus().status)) return;
 
 
+const targetDay=day;
+const wasFullyMarked=workoutFullyMarked(targetDay);
 const restSession=globalThis.MeuTreinoRestUI?.sessionKey(day);
 const restWasDone=checksFor(day,i)[j]===true;
 const restConfirmed=()=>globalThis.MeuTreinoRestUI?.marked(restSession,v,restWasDone);
-if(globalThis.MeuTreinoWorkoutUI?.route('mark',{targetDay:day,index:i,set:j,done:v},restConfirmed))return;
+const promptAfterMark=()=>{if(!wasFullyMarked&&workoutFullyMarked(targetDay))requestCompletedWorkoutFinish(targetDay);};
+if(globalThis.MeuTreinoWorkoutUI?.route('mark',{targetDay:day,index:i,set:j,done:v},()=>{restConfirmed();promptAfterMark();}))return;
 const a=checksFor(day,i);
 const wasDone=a[j]===true;
 const motionProgress=motionProgressCapture128();
@@ -118,6 +121,7 @@ document.getElementById('weeklyDescription').textContent=weekly.done+' de '+week
 // Os botões de início/fim continuam sincronizados sem substituir os exercícios.
 renderWorkoutButtons();
 motionProgress128(motionProgress);motionCards128(motionBefore);
+promptAfterMark();
 
 }
 
@@ -131,7 +135,9 @@ const exercise=state.workouts[day][i];
 if(!exercise) return;
 
 
-if(globalThis.MeuTreinoWorkoutUI?.route('markExercise',{targetDay:day,index:i}))return;
+const targetDay=day,wasFullyMarked=workoutFullyMarked(targetDay);
+const promptAfterMark=()=>{if(!wasFullyMarked&&workoutFullyMarked(targetDay))requestCompletedWorkoutFinish(targetDay);};
+if(globalThis.MeuTreinoWorkoutUI?.route('markExercise',{targetDay,index:i},promptAfterMark))return;
 const alreadyDone=prepareExerciseMarks(state,day,i);
 
 // O check geral não altera a abertura/recolhimento do card.
@@ -140,6 +146,7 @@ if(!save())return;
 render();
 motionProgress128(motionProgress);
 if(!alreadyDone)motionCheck128(document.querySelector('#exerciseList .exercise[data-exercise-index="'+i+'"] .exercise-done-btn.done .check-mark'));
+promptAfterMark();
 
 }
 

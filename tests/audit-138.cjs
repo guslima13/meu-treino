@@ -309,7 +309,9 @@ const server=http.createServer((req,res)=>{
       await a.evaluate(()=>{returnDay();confirmResetDay();});
       assert.equal(await a.evaluate(()=>state.sessions.Segunda.status),'active');
       assert.equal(await a.evaluate(()=>checksFor('Segunda',0)[0]),true);
-      await a.evaluate(()=>{toggleSet(0,1,true);finishWorkout();});
+      await a.evaluate(()=>toggleSet(0,1,true));
+      await a.evaluate(()=>finishWorkout());
+      if(await a.locator('#ruleConfirmation[data-workout-completion]').count())await a.locator('#ruleConfirmation .primary').click();
       assert.deepEqual(await a.evaluate(()=>state.completedWorkouts.map(w=>w.id)),[id]);
       await a.evaluate(()=>{resetDay();confirmResetDay();});
       assert.equal(await a.evaluate(()=>state.sessions.Segunda.status),'active');
