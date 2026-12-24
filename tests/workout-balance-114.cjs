@@ -21,7 +21,7 @@ const server=http.createServer((req,res)=>{const p=path.resolve(root,'.'+(new UR
    const idle=()=>page.waitForFunction(()=>!MeuTreinoWorkoutUI.busy);
    const start=async()=>{await page.evaluate(()=>startWorkout());await page.waitForFunction(()=>state.sessions.Quinta?.status==='active'&&!MeuTreinoWorkoutUI.busy);};
    const mark=async(i,j)=>{await page.evaluate(([i,j])=>toggleSet(i,j,true),[i,j]);await page.waitForFunction(([i,j])=>state.weeklyChecks[state.sessions.Quinta.week]['Quinta_'+i]?.[j]===true&&!MeuTreinoWorkoutUI.busy,[i,j]);};
-   const finish=()=>page.evaluate(()=>finishWorkout());
+   const finish=async()=>{await page.evaluate(()=>finishWorkout());const prompt=page.locator('#ruleConfirmation[data-workout-completion] .primary');if(await prompt.count())await prompt.click();};
    const close=async()=>{await modal.getByRole('button',{name:'Fechar',exact:true}).click();await modal.waitFor({state:'detached'});};
    const record=()=>page.evaluate(()=>structuredClone(state.completedWorkouts));
    const reopen=async kind=>{await page.locator(kind==='return'?'#pauseWorkoutBtn':'#resetBtn').click();await page.locator(kind==='return'?'#returnConfirm .confirm-actions .primary':'#resetConfirm .confirm-actions .primary').click();await page.waitForFunction(()=>state.sessions.Quinta?.status==='active'&&!MeuTreinoWorkoutUI.busy);};

@@ -1,7 +1,7 @@
 name: Homologação — Configurações e Evolução do Peso
 on:
   push:
-    branches: ['audit/configuracoes-peso-homologacao', 'audit/revisao-pos-149', 'audit/revisao-pos-150', 'audit/revisao-pos-151', 'audit/decisoes-50-53']
+    branches: ['audit/configuracoes-peso-homologacao', 'audit/revisao-pos-149', 'audit/revisao-pos-150', 'audit/revisao-pos-151', 'audit/decisoes-50-53', 'fix/ordem-cards-encerramento']
 permissions:
   contents: read
 jobs:
@@ -63,6 +63,8 @@ jobs:
           node tests/indexeddb-history-cleanup.cjs ${{ matrix.engine }}
           node tests/performance-ui-114.cjs ${{ matrix.engine }}
           node tests/workout-balance-114.cjs ${{ matrix.engine }}
+          node tests/workout-order-completion.cjs ${{ matrix.engine }}
+          node tests/indexeddb-workout-ui.cjs ${{ matrix.engine }}
   rest-dock:
     runs-on: ubuntu-latest
     timeout-minutes: 15

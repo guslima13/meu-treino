@@ -207,3 +207,11 @@ Commit validado `74df4902e7005456600184974c0a12b8a5e1fe73`. Regressão 480917562
 
 ### Autorização de publicação — 08/12/2026
 O responsável autorizou expressamente a publicação oficial de 1.1.53/v64 e dispensou a homologação física desta candidata. A dispensa não equivale à aprovação física: permanecem riscos residuais de dispositivos reais, acessibilidade manual, quota física e interrupção física. Preservar todas as proteções existentes, schema 114, backup formato 2 e dados locais; publicação condicionada aos checks obrigatórios do PR e do deploy, sem bypass ou custos adicionais contratados. Base executável validada 74df4902e7005456600184974c0a12b8a5e1fe73, 19/19 jobs. Verificar após deploy; não declarar publicação antes de sucesso.
+
+
+## Ajustes funcionais e visuais solicitados — candidata 1.1.54/v65 (23/12/2026)
+- A reordenação por pressão longa dos cards de um mesmo dia é permitida fora do modo de edição, durante o treino e após a conclusão, com as proteções de integridade e armazenamento preservadas. A ordem não altera as marcações e cargas do exercício nem o histórico definitivo; exclusões, substituições e transferências entre dias continuam sujeitas às regras existentes.
+- Ao confirmar a última série (individualmente ou pelo comando de concluir o exercício), atingir 100% real das séries previstas e dos exercícios abre a confirmação visual padrão “Deseja encerrar o treino?”, com “Voltar” e “Confirmar”. Voltar conserva o treino em andamento e seus registros; Confirmar usa o fluxo de finalização existente. A finalização automática por prazo de segurança não muda.
+- Ao arrastar os cards, mostrar apenas uma prévia compacta da identificação, sem duplicação de controles, mantendo a identidade visual e permitindo rolagem durante o arraste.
+
+Esses ajustes foram solicitados para a próxima candidata; a autorização de publicação não se presume. A homologação física continua distinta da regressão automatizada.

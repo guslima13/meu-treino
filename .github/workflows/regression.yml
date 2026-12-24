@@ -24,7 +24,7 @@ jobs:
             command: node tests/audit-138.cjs
           - suite: visual
             browsers: chromium
-            command: node tests/cards-129.cjs
+            command: node tests/cards-129.cjs && node tests/workout-order-completion.cjs
           - suite: navegadores
             browsers: firefox webkit
             command: node tests/browser-138.cjs

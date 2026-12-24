@@ -81,7 +81,7 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+(new
   // Execute the actual legacy UI path with the identical operations.
   const confirmCancel=()=>{finishWorkout();const button=document.querySelector('#ruleConfirmation .primary');check(button,'Diálogo de cancelamento');button.onclick();};
   startWorkout();confirmCancel();startWorkout();toggleSet(0,0,true);finishWorkout();
-  resetDay();confirmResetDay();confirmCancel();returnDay();confirmResetDay();toggleSet(0,1,true);finishWorkout();
+  resetDay();confirmResetDay();confirmCancel();returnDay();confirmResetDay();toggleSet(0,1,true);finishWorkout();document.querySelector('#ruleConfirmation[data-workout-completion] .primary')?.click();
   const expected=normalizeState(JSON.parse(localStorage.getItem(K)));
   const strip=x=>{const y=structuredClone(x);delete y.id;return y;};
   check(expected.completedWorkouts.length===1,'Legado tem um registro');
