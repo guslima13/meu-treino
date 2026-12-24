@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http');
-const {chromium}=require('playwright');
+const playwright=require('playwright'),engine=process.argv[2]||'chromium';
 const root=path.resolve(__dirname,'..');
 const server=http.createServer((req,res)=>{
  const file=path.resolve(root,'.'+(new URL(req.url,'http://localhost').pathname==='/'?'/index.html':new URL(req.url,'http://localhost').pathname));
@@ -10,9 +10,9 @@ const server=http.createServer((req,res)=>{
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  let browser;
  try{
-  browser=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+  browser=await playwright[engine].launch(engine==='chromium'&&process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
   for(const indexedDB of [false,true]){
-   const page=await browser.newPage({viewport:{width:390,height:844},timezoneId:'UTC',serviceWorkers:'block',reducedMotion:'reduce',hasTouch:true});
+   const page=await browser.newPage({viewport:{width:390,height:844},timezoneId:'UTC',serviceWorkers:'block',reducedMotion:'reduce',hasTouch:engine==='chromium'});
    const errors=[];page.on('pageerror',e=>errors.push(String(e)));
    await page.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));
    await page.goto('http://127.0.0.1:'+server.address().port+'/?auditoria-legado=1');
@@ -48,10 +48,15 @@ const server=http.createServer((req,res)=>{
    assert.equal(await preview.count(),0);
    // Native touch long-press and drag (Chromium CDP, without a synthetic DOM pointer).
    await cards.first().scrollIntoViewIfNeeded();a=await cards.first().boundingBox();b=await cards.nth(1).boundingBox();
-   const cdp=await page.context().newCDPSession(page);
-   const t=(type,points)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:points});
-   await t('touchStart',[{x:a.x+18,y:a.y+36}]);await page.waitForTimeout(470);
-   await preview.waitFor();await t('touchMove',[{x:a.x+18,y:b.y+b.height-12}]);await t('touchEnd',[]);await settled();
+   if(engine==='chromium'){
+    const cdp=await page.context().newCDPSession(page);
+    const t=(type,points)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:points});
+    await t('touchStart',[{x:a.x+18,y:a.y+36}]);await page.waitForTimeout(470);
+    await preview.waitFor();await t('touchMove',[{x:a.x+18,y:b.y+b.height-12}]);await t('touchEnd',[]);await settled();await cdp.detach();
+   }else{
+    await page.mouse.move(a.x+18,a.y+36);await page.mouse.down();await page.waitForTimeout(470);
+    await preview.waitFor();await page.mouse.move(a.x+18,b.y+b.height-12,{steps:10});await page.mouse.up();await settled();
+   }
    assert.deepEqual((await read()).ids,['order-A','order-B','order-C']);
    // Start a workout and preserve marks/captured loads when moving the exercised card.
    await page.evaluate(()=>startWorkout());await settled();
@@ -74,8 +79,14 @@ const server=http.createServer((req,res)=>{
    await page.evaluate(()=>toggleExercise(0));await settled();
    await page.evaluate(()=>toggleExercise(1));await settled();
    assert.equal(await page.locator('#ruleConfirmation').count(),0);
-   await page.evaluate(()=>toggleSet(2,1,true));await settled();
    const prompt=page.locator('#ruleConfirmation[data-workout-completion]');
+   if(indexedDB){
+    await page.evaluate(()=>{window.originalOrderPut=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(...args){const request=window.originalOrderPut.apply(this,args);this.transaction.abort();return request;};toggleSet(2,1,true);});
+    await settled();await page.locator('#auditIndexedDBSaveFailure').waitFor();
+    assert.equal(await prompt.count(),0);assert.notEqual((await read()).marks[2][1],true);
+    await page.evaluate(()=>{IDBObjectStore.prototype.put=window.originalOrderPut;});
+    await page.locator('#auditIndexedDBSaveFailure').getByRole('button',{name:'Tentar novamente'}).click();await settled();
+   }else{await page.evaluate(()=>toggleSet(2,1,true));await settled();}
    await prompt.waitFor();
    assert.equal(await prompt.locator('h2').textContent(),'Deseja encerrar o treino?');
    assert.deepEqual(await prompt.locator('.confirm-actions button').allTextContents(),['Voltar','Confirmar']);
@@ -99,7 +110,7 @@ const server=http.createServer((req,res)=>{
    assert.equal(JSON.stringify((await read()).history),history);
    assert.deepEqual((await read()).ids,['order-B','order-C','order-A']);
    assert.deepEqual(errors,[]);
-   console.log(JSON.stringify({indexedDB,mouse:true,touch:true,activeReorder:true,confirmation:true,historyPreserved:true}));
+   console.log(JSON.stringify({engine,indexedDB,mouse:true,touch:engine==='chromium'?'native-CDP':'not-tested',activeReorder:true,confirmation:true,historyPreserved:true,completionRetry:indexedDB}));
    await page.close();
   }
  }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}

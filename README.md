@@ -2,9 +2,9 @@
 
 Aplicativo PWA de treino com fichas, planejamento, execução, histórico, evolução, ajustes e backup, com dados locais ao navegador/dispositivo.
 
-**Oficial: 1.1.52/cache v63 (main `67f495e7922b97d188a0549f4952ae86edbde491`). Candidata: 1.1.53/cache v64, sem autorização de publicação.** Endereço: https://guslima13.github.io/meu-treino/
+**Oficial: 1.1.53/cache v64 (main `ecc123b0dad05cfc91f31435150ec7866cbda202`). Candidata: 1.1.54/cache v65, sem autorização de publicação.** Endereço: https://guslima13.github.io/meu-treino/
 
-**Revisão em auditoria:** `audit/revisao-pos-151`. A candidata preserva IndexedDB v1, schema 114, backup formato 2, identidade e endereço do aplicativo. A publicação depende de autorização expressa, PR e workflow de GitHub Pages. Os registros datados abaixo são históricos; aprovação automatizada não equivale à autorização nem à homologação física.
+**Revisão em auditoria:** `fix/ordem-cards-encerramento` (PR #27). A candidata preserva IndexedDB v1, schema 114, backup formato 2, identidade e endereço do aplicativo. A publicação depende de autorização expressa, PR e workflow de GitHub Pages. Os registros datados abaixo são históricos; aprovação automatizada não equivale à autorização nem à homologação física.
 
 ## Manual e evidências
 - [Manual Oficial — 44 decisões aprovadas e regras anteriores auditadas](MANUAL_OFICIAL.md).
@@ -76,3 +76,7 @@ Commit validado `74df4902e7005456600184974c0a12b8a5e1fe73`. Regressão 480917562
 
 ### Autorização de publicação — 08/12/2026
 O responsável autorizou expressamente a publicação oficial de 1.1.53/v64 e dispensou a homologação física desta candidata. A dispensa não equivale à aprovação física: permanecem riscos residuais de dispositivos reais, acessibilidade manual, quota física e interrupção física. Preservar todas as proteções existentes, schema 114, backup formato 2 e dados locais; publicação condicionada aos checks obrigatórios do PR e do deploy, sem bypass ou custos adicionais contratados. Base executável validada 74df4902e7005456600184974c0a12b8a5e1fe73, 19/19 jobs. Verificar após deploy; não declarar publicação antes de sucesso.
+
+
+## Candidata 1.1.54/v65 — 23/12/2026
+Três ajustes solicitados pelo responsável: reordenação de cards no mesmo dia independentemente do modo e estado do treino; confirmação padronizada ao completar todas as séries, com Voltar e Confirmar; prévia compacta do arraste, sem duplicação de controles e com rolagem automática. Sem liberar exclusões, substituições ou transferências entre dias no treino ativo. Preservados schema 114, backup formato 2, IndexedDB v1, preferências e identidade da PWA. A base funcional da PR #27 (`22fb058575f7d944e16b4ee0779c1b33ecfbb6cf`) passou na regressão 5/5 ([run 51489110000](https://github.com/guslima13/meu-treino/actions/runs/51489110000)). Nova identificação e testes de transição direta de 1.1.53/v64, regressão e homologação ampliada pendentes nesta preparação. Sem autorização expressa para integração ou publicação; homologação física não demonstrada.
